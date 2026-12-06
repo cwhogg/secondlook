@@ -846,7 +846,7 @@
         <!-- 0 Symptom extraction -->
         <div class="tile openai">
           <div class="tile-head"><span class="t-num">0</span><span class="t-name">Symptom extraction</span></div>
-          <div class="t-model">gpt-4.1-mini · UMLS</div>
+          <div class="t-model">gpt-5.4-mini · UMLS</div>
           <div class="t-block"><div class="t-lbl in">In</div><ul class="t-list"><li>Free-text narrative</li><li>Demographics</li></ul></div>
           <div class="t-block"><div class="t-lbl out">Out</div><ul class="t-list"><li>Structured symptoms + codes</li><li>Excluded findings</li></ul></div>
         </div>
@@ -854,7 +854,7 @@
         <!-- 1 Triage -->
         <div class="tile openai">
           <div class="tile-head"><span class="t-num">1</span><span class="t-name">Triage</span></div>
-          <div class="t-model">gpt-4.1-nano</div>
+          <div class="t-model">gpt-5.4-mini</div>
           <div class="t-block"><div class="t-lbl in">In</div><ul class="t-list"><li>Mapped symptoms</li></ul></div>
           <div class="t-block"><div class="t-lbl out">Out</div><ul class="t-list"><li>Body systems</li><li>Acuity</li><li>Specialist ranking</li></ul></div>
         </div>
@@ -892,7 +892,7 @@
         <!-- 5 Claude evaluator -->
         <div class="tile anthropic">
           <div class="tile-head"><span class="t-num">5</span><span class="t-name">Claude evaluator</span></div>
-          <div class="t-model">claude-opus-4-7</div>
+          <div class="t-model">claude-opus-5-5</div>
           <div class="t-block"><div class="t-lbl in">In</div><ul class="t-list"><li>Deduped pool + KB criteria</li></ul></div>
           <div class="t-block"><div class="t-lbl out">Out</div><ul class="t-list"><li>Evidence scores 0–100</li><li>Criteria fulfillment checklist</li><li>Info gaps</li></ul></div>
         </div>
@@ -928,11 +928,11 @@
       <div class="conn"><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span></span></div>
 
       <!-- ===== ROW 2 ===== -->
-      <div class="row">
+      <div class="row" style="grid-template-columns: repeat(8, 1fr)">
         <!-- 6 Claude synth -->
         <div class="tile anthropic">
           <div class="tile-head"><span class="t-num">6</span><span class="t-name">Claude synthesiser</span></div>
-          <div class="t-model">claude-opus-4-7</div>
+          <div class="t-model">claude-opus-5-5</div>
           <div class="t-block"><div class="t-lbl in">In</div><ul class="t-list"><li>Evaluated pool</li></ul></div>
           <div class="t-block"><div class="t-lbl out">Out</div><ul class="t-list"><li>Full ranked pool</li><li>Consensus level</li><li>Calibration</li></ul></div>
         </div>
@@ -945,34 +945,42 @@
           <div class="t-block"><div class="t-lbl out">Out</div><ul class="t-list"><li>promote / demote</li><li>add / merge / flag-gap</li><li>w/ cited evidence</li></ul></div>
         </div>
 
-        <!-- 8 Family enrichment (v25: moved BEFORE finaliser) -->
+        <!-- 8 Common-explanations review (v30.2: separate track; starts once the ranking is final and runs alongside the narrative merge, clarifier and report) -->
+        <div class="tile anthropic">
+          <div class="tile-head"><span class="t-num">8</span><span class="t-name">Common review</span></div>
+          <div class="t-model">claude-opus-5-5</div>
+          <div class="t-block"><div class="t-lbl in">In</div><ul class="t-list"><li>Case + final ranking</li><li>Ruled-out common list</li></ul></div>
+          <div class="t-block"><div class="t-lbl out">Out</div><ul class="t-list"><li>Split of 100: common / ranked list / neither</li><li>Shown only if common leads</li><li>Never alters the ranking</li></ul></div>
+        </div>
+
+        <!-- 9 Family enrichment (v25: moved BEFORE finaliser) -->
         <div class="tile determ">
-          <div class="tile-head"><span class="t-num">8</span><span class="t-name">Family enrichment</span></div>
+          <div class="tile-head"><span class="t-num">9</span><span class="t-name">Family enrichment</span></div>
           <div class="t-model">deterministic + KB</div>
           <div class="t-block"><div class="t-lbl in">In</div><ul class="t-list"><li>Synth top-5 + KB family graph</li></ul></div>
           <div class="t-block"><div class="t-lbl out">Out</div><ul class="t-list"><li>Family cards</li><li>Differentiating test</li><li>Per-subtype findings</li></ul></div>
         </div>
 
-        <!-- 9 Claude finalizer (v25: now reads family data for umbrella-vs-subtype decisions) -->
+        <!-- 10 Claude finalizer (v25: now reads family data for umbrella-vs-subtype decisions) -->
         <div class="tile anthropic">
-          <div class="tile-head"><span class="t-num">9</span><span class="t-name">Claude finaliser</span></div>
-          <div class="t-model">claude-opus-4-7</div>
+          <div class="tile-head"><span class="t-num">10</span><span class="t-name">Claude finaliser</span></div>
+          <div class="t-model">claude-opus-5-5</div>
           <div class="t-block"><div class="t-lbl in">In</div><ul class="t-list"><li>Synth ranking + critique</li><li>Family enrichments (v25)</li></ul></div>
           <div class="t-block"><div class="t-lbl out">Out</div><ul class="t-list"><li>Final top 10</li><li>Umbrella vs subtype calls</li><li>changesFromFirstPass</li></ul></div>
         </div>
 
-        <!-- 10 Clarifier -->
+        <!-- 11 Clarifier -->
         <div class="tile anthropic">
-          <div class="tile-head"><span class="t-num">10</span><span class="t-name">Clarifier (v18)</span></div>
-          <div class="t-model">claude-sonnet-4-6</div>
+          <div class="tile-head"><span class="t-num">11</span><span class="t-name">Clarifier (v18)</span></div>
+          <div class="t-model">claude-sonnet-5-5</div>
           <div class="t-block"><div class="t-lbl in">In</div><ul class="t-list"><li>Top-10</li><li>Candidate questions (from 3)</li></ul></div>
           <div class="t-block"><div class="t-lbl out">Out</div><ul class="t-list"><li>1–5 yes/no rule in/rule out questions</li><li>affectsDiagnoses map</li></ul></div>
         </div>
 
-        <!-- 11 Report -->
+        <!-- 12 Report -->
         <div class="tile openai">
-          <div class="tile-head"><span class="t-num">11</span><span class="t-name">Report generator</span></div>
-          <div class="t-model">gpt-4.1-mini</div>
+          <div class="tile-head"><span class="t-num">12</span><span class="t-name">Report generator</span></div>
+          <div class="t-model">gpt-5.4-mini</div>
           <div class="t-block"><div class="t-lbl in">In</div><ul class="t-list"><li>Top-10 + enrichments</li><li>Patient hypothesis</li></ul></div>
           <div class="t-block"><div class="t-lbl out">Out</div><ul class="t-list"><li>differentialDiagnoses</li><li>recommendedTesting</li><li>nextSteps + redFlags</li></ul></div>
         </div>
@@ -1027,7 +1035,7 @@
       <div class="detail-step-head">
         <span class="detail-num">0</span>
         <span class="detail-name">Symptom extraction</span>
-        <span class="detail-tags"><span class="tag tag-openai">gpt-4.1-mini</span><span class="tag tag-determ">UMLS</span></span>
+        <span class="detail-tags"><span class="tag tag-openai">gpt-5.4-mini</span><span class="tag tag-determ">UMLS</span></span>
       </div>
       <div class="detail-body">
         <div class="detail-cell detail-in">
@@ -1050,7 +1058,7 @@
       <div class="detail-step-head">
         <span class="detail-num">1</span>
         <span class="detail-name">Triage — classify case</span>
-        <span class="detail-tags"><span class="tag tag-openai">gpt-4.1-nano</span></span>
+        <span class="detail-tags"><span class="tag tag-openai">gpt-5.4-mini</span></span>
       </div>
       <div class="detail-body">
         <div class="detail-cell detail-in"><div class="detail-lbl">Input</div><ul><li>Mapped symptoms</li><li>Demographics</li><li>Chief complaint description</li></ul></div>
@@ -1133,7 +1141,7 @@
       <div class="detail-step-head">
         <span class="detail-num">5</span>
         <span class="detail-name">Claude evaluator — score against criteria</span>
-        <span class="detail-tags"><span class="tag tag-anthropic">claude-opus-4-7</span></span>
+        <span class="detail-tags"><span class="tag tag-anthropic">claude-opus-5-5</span></span>
       </div>
       <div class="detail-body">
         <div class="detail-cell detail-in"><div class="detail-lbl">Input</div><ul><li>Deduped hypothesis pool</li><li>KB candidate profiles (criteria, symptoms, prevalence)</li></ul></div>
@@ -1148,7 +1156,7 @@
       <div class="detail-step-head">
         <span class="detail-num">6</span>
         <span class="detail-name">Claude synthesiser — rank everything</span>
-        <span class="detail-tags"><span class="tag tag-anthropic">claude-opus-4-7</span></span>
+        <span class="detail-tags"><span class="tag tag-anthropic">claude-opus-5-5</span></span>
       </div>
       <div class="detail-body">
         <div class="detail-cell detail-in"><div class="detail-lbl">Input</div><ul><li>Full evaluated hypothesis pool</li><li>Per-specialist confidence maps</li></ul></div>
@@ -1173,10 +1181,25 @@
     </div>
     <div class="detail-arrow">▼</div>
 
-    <!-- 8 Family enrichment (v25: moved BEFORE finaliser) -->
+    <!-- 8 Common-explanations review (v30.2) -->
     <div class="detail-step">
       <div class="detail-step-head">
         <span class="detail-num">8</span>
+        <span class="detail-name">Common-explanations review — separate track <span style="font-weight:400;color:var(--text-faint);font-size:11px">· v30.2</span></span>
+        <span class="detail-tags"><span class="tag tag-anthropic">claude-opus-5-5</span></span>
+      </div>
+      <div class="detail-body">
+        <div class="detail-cell detail-in"><div class="detail-lbl">Input</div><ul><li>Patient case (narrative, symptoms, absent findings, labs)</li><li>The final ranked list</li><li>Common conditions the synthesiser ruled out</li></ul></div>
+        <div class="detail-cell detail-action"><div class="detail-action-text">Starts once the ranking is final and runs alongside the narrative merge, clarifier and report. One head-to-head question: the chance that the main explanation is each of up to four COMMON conditions, the first-ranked condition, another ranked condition, or neither. The answers are rescaled to add up to 100; they are never compared with evidence scores. It never enters, reorders or rescores the ranked list. A deterministic gate (<code>lib/pipeline/common-gate.ts</code>) then decides what the patient sees ("common leads"): a block is shown only if "a common condition" is ahead of the whole ranked list AND ahead of "neither". No fixed cutoff. Fail-soft.</div></div>
+        <div class="detail-cell detail-out"><div class="detail-lbl">Output</div><ul><li><code>pipelineMetadata.commonReview</code>: the whole split, the verdict, and every candidate with evidence for and against and a settling test (admin view)</li><li><code>commonExplanations</code>: present only when common leads; lists the candidates more likely than the first-ranked condition (at most three) and what no common condition explains. Shown to the patient in words, without numbers.</li></ul></div>
+      </div>
+    </div>
+    <div class="detail-arrow">▼</div>
+
+    <!-- 9 Family enrichment (v25: moved BEFORE finaliser) -->
+    <div class="detail-step">
+      <div class="detail-step-head">
+        <span class="detail-num">9</span>
         <span class="detail-name">Family enrichment — umbrella-vs-subtype callout <span style="font-weight:400;color:var(--text-faint);font-size:11px">· v25</span></span>
         <span class="detail-tags"><span class="tag tag-determ">deterministic</span></span>
       </div>
@@ -1205,12 +1228,12 @@
     </div>
     <div class="detail-arrow">▼</div>
 
-    <!-- 9 Claude finaliser (v25: now reads family data) -->
+    <!-- 10 Claude finaliser (v25: now reads family data) -->
     <div class="detail-step">
       <div class="detail-step-head">
-        <span class="detail-num">9</span>
+        <span class="detail-num">10</span>
         <span class="detail-name">Claude finaliser — pick patient-facing top 10</span>
-        <span class="detail-tags"><span class="tag tag-anthropic">claude-opus-4-7</span></span>
+        <span class="detail-tags"><span class="tag tag-anthropic">claude-opus-5-5</span></span>
       </div>
       <div class="detail-body">
         <div class="detail-cell detail-in"><div class="detail-lbl">Input</div><ul><li>Claude's full ranking</li><li>o3 critique suggestions</li><li>Family enrichments (v25 — new)</li></ul></div>
@@ -1220,12 +1243,12 @@
     </div>
     <div class="detail-arrow">▼</div>
 
-    <!-- 10 Clarifier (v18) -->
+    <!-- 11 Clarifier (v18) -->
     <div class="detail-step">
       <div class="detail-step-head">
-        <span class="detail-num">10</span>
+        <span class="detail-num">11</span>
         <span class="detail-name">Clarifier — pick 1-5 rule in/rule out questions <span style="font-weight:400;color:var(--text-faint);font-size:11px">· v18 · fail-soft</span></span>
-        <span class="detail-tags"><span class="tag tag-anthropic">claude-sonnet-4-6</span></span>
+        <span class="detail-tags"><span class="tag tag-anthropic">claude-sonnet-5-5</span></span>
       </div>
       <div class="detail-body">
         <div class="detail-cell detail-in"><div class="detail-lbl">Input</div><ul><li>Final top-10 hypotheses</li><li>Candidate clarifying questions from specialists (Step 3)</li></ul></div>
@@ -1235,12 +1258,12 @@
     </div>
     <div class="detail-arrow">▼</div>
 
-    <!-- 11 Report -->
+    <!-- 12 Report -->
     <div class="detail-step">
       <div class="detail-step-head">
-        <span class="detail-num">11</span>
+        <span class="detail-num">12</span>
         <span class="detail-name">Report generator — assemble the patient view</span>
-        <span class="detail-tags"><span class="tag tag-openai">gpt-4.1-mini</span></span>
+        <span class="detail-tags"><span class="tag tag-openai">gpt-5.4-mini</span></span>
       </div>
       <div class="detail-body">
         <div class="detail-cell detail-in"><div class="detail-lbl">Input</div><ul><li>Final top-10 hypotheses</li><li>Family enrichments</li><li>Patient case + patient's own hypothesis</li></ul></div>
@@ -1262,7 +1285,7 @@
         <span class="detail-tags"><span class="tag tag-determ">UI</span></span>
       </div>
       <div class="detail-body">
-        <div class="detail-cell detail-in"><div class="detail-lbl">Input</div><ul><li>Questions from Step 10</li></ul></div>
+        <div class="detail-cell detail-in"><div class="detail-lbl">Input</div><ul><li>Questions from Step 11</li></ul></div>
         <div class="detail-cell detail-action"><div class="detail-action-text">Patient picks Yes / No / Don't know per question. "Don't know" is treated as no signal — that question is dropped.</div></div>
         <div class="detail-cell detail-out"><div class="detail-lbl">Output</div><ul><li>Array of <code>{ questionId, answer }</code></li></ul></div>
       </div>
@@ -1287,7 +1310,7 @@
       <div class="detail-step-head">
         <span class="detail-num">R3</span>
         <span class="detail-name">Re-run evaluator + synth</span>
-        <span class="detail-tags"><span class="tag tag-anthropic">claude-opus-4-7 ×2</span></span>
+        <span class="detail-tags"><span class="tag tag-anthropic">claude-opus-5-5 ×2</span></span>
       </div>
       <div class="detail-body">
         <div class="detail-cell detail-in"><div class="detail-lbl">Input</div><ul><li>Augmented hypothesis pool</li></ul></div>
@@ -1369,7 +1392,7 @@
 <!-- ========= PIPELINE ========= -->
 <section>
   <h2>The pipeline (v17)</h2>
-  <p>The diagnostic pipeline runs as a single SSE-streamed call at <code>/api/analyze-patient-v2</code>. The orchestrator (<code>lib/pipeline/orchestrator.ts</code>) coordinates ten stages. Most stages are LLM-driven; a few are deterministic (KB retrieval, dedup, family enrichment). Provider mix is per-stage: OpenAI for triage, specialists, and the o3 critic; Anthropic Claude for evaluator, synthesiser, finaliser, and clarifier.</p>
+  <p>The diagnostic pipeline runs as a single SSE-streamed call at <code>/api/analyze-patient-v2</code>. The orchestrator (<code>lib/pipeline/orchestrator.ts</code>) coordinates the stages below. Most stages are LLM-driven; a few are deterministic (KB retrieval, dedup, family enrichment). Provider mix is per-stage: OpenAI for triage, specialists, and the o3 critic; Anthropic Claude for evaluator, synthesiser, finaliser, and clarifier.</p>
 
   <div class="legend">
     <span><span class="tag tag-openai">OpenAI</span></span>
@@ -1385,7 +1408,7 @@
         <div class="stage-title">Symptom extraction <span class="sub">— parse free-text into structured terms</span></div>
       </div>
       <div class="stage-tags">
-        <span class="tag tag-openai">gpt-4.1-mini</span>
+        <span class="tag tag-openai">gpt-5.4-mini</span>
         <span class="tag tag-determ">UMLS</span>
       </div>
     </div>
@@ -1405,7 +1428,7 @@
         <div class="stage-title">Triage <span class="sub">— body systems, acuity, KB candidate retrieval</span></div>
       </div>
       <div class="stage-tags">
-        <span class="tag tag-openai">gpt-4.1-nano</span>
+        <span class="tag tag-openai">gpt-5.4-mini</span>
         <span class="tag tag-determ">KB retrieval</span>
       </div>
     </div>
@@ -1478,7 +1501,7 @@
         <div class="stage-title">Claude evaluator <span class="sub">— criteria-grounded scoring</span></div>
       </div>
       <div class="stage-tags">
-        <span class="tag tag-anthropic">claude-opus-4-7</span>
+        <span class="tag tag-anthropic">claude-opus-5-5</span>
       </div>
     </div>
     <div class="stage-body">
@@ -1496,7 +1519,7 @@
         <div class="stage-title">Claude synthesiser <span class="sub">— rank the full evaluated pool</span></div>
       </div>
       <div class="stage-tags">
-        <span class="tag tag-anthropic">claude-opus-4-7</span>
+        <span class="tag tag-anthropic">claude-opus-5-5</span>
       </div>
     </div>
     <div class="stage-body">
@@ -1529,6 +1552,24 @@
     <div class="stage-head">
       <div style="display:flex;gap:10px;align-items:flex-start;flex:1;">
         <div class="stage-num">7</div>
+        <div class="stage-title">Common-explanations review <span class="sub">— separate track for common conditions · v30.2</span></div>
+      </div>
+      <div class="stage-tags">
+        <span class="tag tag-anthropic">claude-opus-5-5</span>
+      </div>
+    </div>
+    <div class="stage-body">
+      <p>The specialists, the broadener and the synthesiser are told to consider rare and complex conditions only, so the report could not say when a common condition was the likelier answer. This step asks one head-to-head question in one call, started once the ranking is final so it runs alongside the narrative merge, clarifier and report and adds no waiting time: what is the chance that the main explanation is each common candidate, the first-ranked condition, another ranked condition, or neither? The answers are rescaled to add up to 100. <strong>It never enters, reorders or rescores the ranked list</strong>, so benchmark results for the ranking are unaffected by construction. A deterministic gate decides what the patient sees ("common leads"): a common block is shown only when "a common condition" is the most likely of the three outcomes, ahead of the whole ranked list <em>and</em> ahead of "neither". There is no fixed cutoff. Listed conditions must each be more likely than the first-ranked condition, at most three. Otherwise the patient sees no common block at all, and when one is shown it is in words, without numbers. The review's numbers are never compared with evidence scores, which measure criteria fulfilment and are not probabilities. After the clarifying questions the review is run again against the refined ranking. On 44 benchmark cases with known rare answers (two reviews each, 5 Dec 2026) the block would have been shown in none.</p>
+      <div class="stage-meta">
+        <span><span class="label">Files:</span> <code>lib/agents/common-explanations.ts</code>, <code>lib/pipeline/common-gate.ts</code>, <code>components/common-explanations-card.tsx</code></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="stage-head">
+      <div style="display:flex;gap:10px;align-items:flex-start;flex:1;">
+        <div class="stage-num">8</div>
         <div class="stage-title">Family enrichment <span class="sub">— umbrella vs subtype callout · v25</span></div>
       </div>
       <div class="stage-tags">
@@ -1543,11 +1584,11 @@
   <div class="stage">
     <div class="stage-head">
       <div style="display:flex;gap:10px;align-items:flex-start;flex:1;">
-        <div class="stage-num">8</div>
+        <div class="stage-num">9</div>
         <div class="stage-title">Claude finaliser <span class="sub">— select the patient-facing top 10</span></div>
       </div>
       <div class="stage-tags">
-        <span class="tag tag-anthropic">claude-opus-4-7</span>
+        <span class="tag tag-anthropic">claude-opus-5-5</span>
       </div>
     </div>
     <div class="stage-body">
@@ -1562,11 +1603,11 @@
   <div class="stage">
     <div class="stage-head">
       <div style="display:flex;gap:10px;align-items:flex-start;flex:1;">
-        <div class="stage-num">9</div>
+        <div class="stage-num">10</div>
         <div class="stage-title">Clarifier <span class="sub">— pick 1–5 follow-up questions</span></div>
       </div>
       <div class="stage-tags">
-        <span class="tag tag-anthropic">claude-sonnet-4-6</span>
+        <span class="tag tag-anthropic">claude-sonnet-5-5</span>
         <span class="tag tag-optional">v18, fail-soft</span>
       </div>
     </div>
@@ -1583,11 +1624,11 @@
   <div class="stage">
     <div class="stage-head">
       <div style="display:flex;gap:10px;align-items:flex-start;flex:1;">
-        <div class="stage-num">10</div>
+        <div class="stage-num">11</div>
         <div class="stage-title">Report generator <span class="sub">— format the patient-facing report</span></div>
       </div>
       <div class="stage-tags">
-        <span class="tag tag-openai">gpt-4.1-mini</span>
+        <span class="tag tag-openai">gpt-5.4-mini</span>
       </div>
     </div>
     <div class="stage-body">
@@ -1643,7 +1684,7 @@
   <div class="vline">
     <div class="vline-item">
       <h4>Question generation (pipeline stage 8.5)</h4>
-      <p>Specialists emit candidate questions per hypothesis during stage 3 (constrained to patient-answerable yes/no formats). Stage 10 picks the 1–5 with highest discriminating power across the top hypotheses.</p>
+      <p>Specialists emit candidate questions per hypothesis during stage 3 (constrained to patient-answerable yes/no formats). Stage 11 picks the 1–5 with highest discriminating power across the top hypotheses.</p>
     </div>
     <div class="vline-item">
       <h4>Patient answers (UX)</h4>

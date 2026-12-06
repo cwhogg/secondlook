@@ -261,7 +261,8 @@ export default function AnalysisPage() {
   const abortControllerRef = useRef<AbortController | null>(null)
   const hasStartedRef = useRef(false)
 
-  // ---- account: offer to save while waiting; ask again when the result is ready ----
+  // ---- account: the login is offered once the result is ready, not during the wait
+  // (owner's decision, 2026-12-06: ask after the visitor has seen the work done) ----
   const [me, setMe] = useState<Me | null>(null) // null = not known yet
   const [resultReady, setResultReady] = useState(false)
   useEffect(() => {
@@ -868,7 +869,7 @@ export default function AnalysisPage() {
     )
   }
 
-  // The result is ready and the visitor has no login: one more chance to keep it.
+  // The result is ready and the visitor has no login: offer to keep it, with a small way past.
   if (resultReady && me && !me.signedIn) {
     return (
       <div className="min-h-screen bg-[#f5f0eb] px-4 py-10 sm:py-16">
@@ -911,14 +912,7 @@ export default function AnalysisPage() {
               Signed in as <span className="font-semibold break-words">{me.account?.email}</span>. This report will be
               saved to your account when it is ready.
             </p>
-          ) : (
-            <SaveCard
-              source="waiting"
-              heading="Save your report while you wait"
-              intro={<WhySave />}
-              onDone={(account) => setMe({ signedIn: true, account })}
-            />
-          )
+          ) : null
         }
       />
       {/* Reassurance: the run now survives disconnects, so leaving is safe. */}

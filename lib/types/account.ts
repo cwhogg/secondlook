@@ -49,7 +49,7 @@ export interface AccountRunSummary {
 
 /** Counted per day for the admin funnel. No identity attached. */
 export type AccountStat =
-  | 'card_shown' // save card shown on the waiting screen
+  | 'card_shown' // reached the waiting screen without a login (the save card used to show there)
   | 'gate_shown' // "your result is ready" shown to someone not signed in
   | 'skipped' // chose "see result without saving"
   | 'signup'

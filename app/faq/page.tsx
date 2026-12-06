@@ -199,8 +199,9 @@ const SECTIONS: Section[] = [
             processed to generate your report and is not used to train any AI
             model. When you ask the assistant a question, SecondLook may also
             search public medical references (the U.S. National Library of
-            Medicine&rsquo;s PubMed and ClinVar, ClinicalTrials.gov, and the
-            FDA&rsquo;s drug-label database). Those searches contain only a
+            Medicine&rsquo;s PubMed, GeneReviews, ClinVar, LitVar and
+            MedlinePlus, ClinicalTrials.gov, and the FDA&rsquo;s drug-label
+            database). Those searches contain only a
             medical term, such as a condition or a gene variant, never your
             story.
           </>
@@ -315,8 +316,8 @@ const SECTIONS: Section[] = [
         q: "Do I need a login?",
         a: (
           <>
-            SecondLook works best with one, and it is free. While your
-            analysis runs, SecondLook asks for an email and a password. That
+            SecondLook works best with one, and it is free. When your
+            analysis is ready, SecondLook asks for an email and a password. That
             keeps your answers and report behind your password instead of in
             one browser, so they are not lost when you close the page. With
             it you can open your reports on any device, ask the assistant
@@ -335,9 +336,11 @@ const SECTIONS: Section[] = [
             Yes, with a free login. The SecondLook assistant answers from two
             kinds of material and marks which is which: your own report and
             what you entered, and sources it looks up for your question
-            (PubMed, ClinVar, ClinicalTrials.gov, FDA drug labels, and the
-            SecondLook knowledge base). Every statement about a condition
-            shows its source and date. When the sources do not settle
+            (PubMed, GeneReviews, MedlinePlus, ClinVar, ClinicalTrials.gov,
+            FDA drug labels, and the SecondLook knowledge base). It reads
+            guidelines, GeneReviews chapters and review articles ahead of
+            single studies, and says which kind of source it is using. Every
+            statement about a condition shows its source and date. When the sources do not settle
             something, the assistant says it is &ldquo;not established&rdquo;
             rather than guessing. Each answer is checked twice before you see
             it, and it can still be wrong, so treat it as preparation for a

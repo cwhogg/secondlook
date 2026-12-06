@@ -280,8 +280,8 @@ function ExampleAsk() {
 const NINE_STEPS: { icon: typeof Upload; label: string; ongoing?: boolean }[] = [
   { icon: Upload, label: "You tell your story" },
   { icon: ClipboardCheck, label: "You check what was read" },
-  { icon: UserPlus, label: "A free account keeps your case" },
   { icon: UsersRound, label: "Five specialists chosen for your case" },
+  { icon: UserPlus, label: "A free account keeps your result" },
   { icon: ListOrdered, label: "Ranked list, with the reasons" },
   { icon: CircleHelp, label: "Your answers refine it" },
   { icon: TestTubes, label: "Tests and a report for your doctor" },
@@ -634,7 +634,7 @@ export default function HomePage() {
           <SectionHead
             kicker="Your account"
             title="Your case, kept safe in a free account"
-            lede="While your analysis runs, SecondLook asks for an email and a password. That is all it takes to keep your case."
+            lede="When your analysis is ready, SecondLook asks for an email and a password. That is all it takes to keep your case."
           />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
             {[

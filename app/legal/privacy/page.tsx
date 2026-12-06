@@ -213,10 +213,12 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Public medical references searched by the assistant</strong> — when you
-                ask a question, we may search PubMed and ClinVar (U.S. National Library of
-                Medicine), ClinicalTrials.gov, and the FDA&rsquo;s drug-label database (openFDA).
-                Each search contains only a short medical term, such as a condition name, a drug
-                name, or a gene and variant. Your narrative, age, email address and other details
+                ask a question, we may search PubMed (including GeneReviews chapters), ClinVar,
+                LitVar and MedlinePlus (U.S. National Library of Medicine), ClinicalTrials.gov, and
+                the FDA&rsquo;s drug-label database (openFDA). Each search contains only a short
+                medical term, such as a condition name, a drug name, or a gene and variant. To
+                judge how well cited an article is, we also send the article&rsquo;s PubMed number,
+                and nothing else, to the NIH iCite service. Your narrative, age, email address and other details
                 are not sent, and the request comes from our servers, not your device. Note that a
                 gene variant you name is itself part of the search term.
               </li>

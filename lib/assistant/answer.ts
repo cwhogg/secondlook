@@ -27,14 +27,16 @@ import type {
 import { codeCheck } from './checks';
 import { runLookups, type LookupRequest } from './sources';
 
-const KINDS: SourceKind[] = ['clinvar', 'pubmed', 'clinicaltrials', 'fda', 'knowledge-base'];
-const MAX_LOOKUPS = 5;
+const KINDS: SourceKind[] = ['clinvar', 'pubmed', 'litvar', 'medlineplus', 'clinicaltrials', 'fda', 'knowledge-base'];
+const MAX_LOOKUPS = 6;
 
 const PLANNER_PROMPT = `You decide which reference lookups are needed to answer a question from a person about their SecondLook report (a ranked list of possible rare and complex conditions, written for discussion with their doctor).
 
 Available lookups, each takes ONE short search term:
 - "clinvar": a gene and variant, e.g. "FKRP[gene] AND A455D" or "GLA[gene] AND N215S". Use whenever a specific gene variant is named in the question or the record.
-- "pubmed": published studies, e.g. "limb-girdle muscular dystrophy R9 prognosis" or "myasthenia gravis ice pack test accuracy". Use for prognosis, natural history, how a test performs, how common something is, treatment evidence.
+- "litvar": a gene symbol and a variant and nothing else, e.g. "FKRP A455D" or "GLA N215S", or an rsID. Finds the papers that mention that exact variant. Use together with "clinvar" whenever a specific gene variant is named.
+- "pubmed": published literature, e.g. "limb-girdle muscular dystrophy R9 prognosis" or "myasthenia gravis ice pack test accuracy". Use for prognosis, natural history, how a test performs, how common something is, diagnosis and treatment evidence. Write topic words, not a sentence. Guidelines, GeneReviews chapters and reviews are returned ahead of single studies.
+- "medlineplus": a condition name, e.g. "Fabry disease". A plain-language description from the U.S. National Library of Medicine. Use when the person asks what a condition is or how it is inherited.
 - "clinicaltrials": a condition name, to find trials that are recruiting.
 - "fda": a condition or drug name, to find FDA-approved drug labels.
 - "knowledge-base": a condition name, for its diagnostic criteria and prevalence estimate.
@@ -63,6 +65,7 @@ Write your answer as a list of short statements. Each statement is one or two se
 Hard rules:
 - Never state anything about a condition, variant, test or treatment from memory. If it is not in a lookup result, it is "not-established".
 - Every number you write must appear in an item you cite.
+- Each lookup result states its source type. Rely first on a guideline, a GeneReviews chapter, a systematic review or a review; use a single study or a case report only when nothing stronger covers the point, and say that it is one study or one case.
 - Do not present a single study as settled fact. Do not generalise a study's finding beyond what its abstract says.
 - A ClinVar entry says whether a variant causes disease. It does not say how severe the disease will be; never infer severity from it.
 - The criteria-fit score in the report is not a probability. Never call it a chance or likelihood.
@@ -138,7 +141,7 @@ export async function answerQuestion(input: AnswerInput): Promise<AssistantMessa
   let sources: SourceItem[] = [];
   let lookups: AssistantMessage['lookups'] = [];
   if (requests.length > 0) {
-    const names: Record<SourceKind, string> = { clinvar: 'ClinVar', pubmed: 'PubMed', clinicaltrials: 'ClinicalTrials.gov', fda: 'FDA drug labels', 'knowledge-base': 'the knowledge base' };
+    const names: Record<SourceKind, string> = { clinvar: 'ClinVar', pubmed: 'PubMed', litvar: 'LitVar2', medlineplus: 'MedlinePlus', clinicaltrials: 'ClinicalTrials.gov', fda: 'FDA drug labels', 'knowledge-base': 'the knowledge base' };
     onStatus?.(`Looking up ${[...new Set(requests.map((r) => names[r.kind]))].join(', ')}…`);
     const result = await runLookups(requests);
     sources = result.sources;

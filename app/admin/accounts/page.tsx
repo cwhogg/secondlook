@@ -30,9 +30,9 @@ export default function AdminAccountsPage() {
   const reachedResult = (t.gate_shown || 0) + 0
   const funnel: [string, number, string][] = data
     ? [
-        ["Saw the save card on the waiting screen", offered, "Visitors without a login who reached the waiting screen"],
-        ["Created a login before the result", t.signup || 0, `${pct(t.signup || 0, offered)} of those who saw the card`],
-        ["Reached the result with no login", reachedResult, "Shown the \"Your result is ready\" step"],
+        ["Started an analysis without a login", offered, "Visitors without a login who reached the waiting screen"],
+        ["Shown \"Your result is ready\"", reachedResult, "Where the login is offered, once the analysis has finished"],
+        ["Created a login at that step", t.signup || 0, `${pct(t.signup || 0, reachedResult)} of those shown the step`],
         ["Chose \"See result without saving\"", t.skipped || 0, `${pct(t.skipped || 0, reachedResult)} of those shown that step`],
         ["Created a login later, from a results page", t.signup_after_result || 0, `${pct(t.signup_after_result || 0, t.skipped || 0)} of those who skipped`],
         ["Signed in to an existing login", t.signin || 0, ""],

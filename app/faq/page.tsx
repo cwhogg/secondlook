@@ -315,16 +315,18 @@ const SECTIONS: Section[] = [
         q: "Do I need a login?",
         a: (
           <>
-            No. You can run an analysis and see your result without one.
-            While your analysis runs, SecondLook offers a free login (an email
-            and a password) so your answers and report are not lost when you
-            close the page. With it you can open your reports on any device,
-            ask the assistant questions, and add new results later. If you
-            would rather not, choose &ldquo;See result without saving.&rdquo;
+            SecondLook works best with one, and it is free. While your
+            analysis runs, SecondLook asks for an email and a password. That
+            keeps your answers and report behind your password instead of in
+            one browser, so they are not lost when you close the page. With
+            it you can open your reports on any device, ask the assistant
+            questions, and add new results later. If you would rather not
+            create one, you can still see your result: choose &ldquo;See
+            result without saving.&rdquo;
           </>
         ),
         aPlain:
-          "No. You can run an analysis and see your result without one. A free login (email and password) keeps your answers and reports so you can open them on any device, ask the assistant questions, and add new results later.",
+          "SecondLook works best with a free login (email and password). It keeps your answers and reports behind your password so you can open them on any device, ask the assistant questions, and add new results later. If you would rather not create one, you can still see your result.",
       },
       {
         q: "Can I ask questions about my report?",

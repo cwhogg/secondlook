@@ -18,6 +18,8 @@ export interface LastRun {
 export function shapeAnalysisForSession(analysis: any) {
   return {
     differentialDiagnoses: analysis.differentialDiagnoses || [],
+    // "What published sources say" — present only when the lookup step produced checked statements.
+    sourcedFindings: analysis.sourcedFindings || undefined,
     // Present only when a common explanation passed the display gate.
     commonExplanations: analysis.commonExplanations || undefined,
     differentialClusters: analysis.differentialClusters || [],

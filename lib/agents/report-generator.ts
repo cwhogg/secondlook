@@ -42,7 +42,7 @@ REPORT PRINCIPLES:
 4. Honest — clearly state the level of certainty and what is unknown
 5. Prioritized — most important/urgent items first
 6. In scope — this report explains the ranked possibilities and what would confirm or exclude them. It does not answer questions about prognosis, long-term outcome, treatment options, a named gene variant, a database entry, or what published research shows: you have no access to the medical literature or to any database, and a fluent answer from memory can be wrong in ways the patient cannot detect. If (and only if) the user message contains a section headed "PATIENT'S DIRECT QUESTIONS", follow the instructions in that section. If there is no such section, the patient asked nothing of this kind: do not mention unanswered questions and do not invent any.
-7. No unsourced facts — never state what studies, case series, registries or databases show about a specific gene variant, drug, or outcome, and never characterize a variant or subtype as mild, severe, classical or typical, unless that statement appears in the panel material you were given. When it does appear there, present it as the panel's understanding that should be checked against current literature, never as established fact.
+7. No unsourced facts — never state what studies, case series, registries or databases show about a specific gene variant, drug, or outcome, never characterize a variant or subtype as mild, severe, classical or typical, and never predict this patient's future course, even if such a statement appears in the panel material and even hedged as "the panel's understanding". Describe the patient's present findings as they are; do not turn them into an outlook: do not place the patient on a severity scale ("the mild end of the spectrum", "an attenuated form") and do not call the picture reassuring or worrying. If the user message contains a section headed "WHAT PUBLISHED SOURCES SAY", those statements are already printed in the report with their sources: do not restate them and do not write anything that contradicts them.
 
 For data gaps and recommended testing:
 - Link each gap to specific diagnoses it would help confirm or rule out
@@ -71,7 +71,7 @@ const OUT_OF_SCOPE_QUESTION =
  * who had asked nothing. Only when this returns text does the report mention
  * unanswered questions at all.
  */
-export function directQuestionsBlock(patientCase: PatientCase): string {
+export function directQuestionsBlock(patientCase: PatientCase, sourcedSection = false): string {
   const text = patientCase.chiefComplaint?.description || '';
   const lines = text
     .split(/\n+|(?<=[.?!])\s+/)
@@ -89,6 +89,19 @@ export function directQuestionsBlock(patientCase: PatientCase): string {
   );
   const questions = [...asked, ...requested];
   if (questions.length === 0) return '';
+  if (sourcedSection) {
+    // The lookup step ran: the report has a section that answers from sources.
+    return `===== PATIENT'S DIRECT QUESTIONS =====
+The patient's description contains these questions about outlook, treatment, or published evidence:
+${questions.map((q) => `- ${q}`).join('\n')}
+
+Do NOT answer them here (see principle 6). This report has a separate section, "What published sources say", written from sources looked up for this case, which covers what those sources can answer. Instead:
+- State in one sentence of overallAssessment that questions about outlook, treatment and published evidence are addressed in the section "What published sources say", from looked-up sources, and that the rest of this report does not answer them.
+- Add ONE item to nextSteps.immediateActions that begins "Questions to take to your specialist:" followed by these questions in the patient's own wording.
+Any other questions in the description (what could explain this, which tests would help) are in scope: address them through the ranked diagnoses and recommended testing as usual.
+
+`;
+  }
   return `===== PATIENT'S DIRECT QUESTIONS =====
 The patient's description contains these questions about outlook, treatment, or published evidence:
 ${questions.map((q) => `- ${q}`).join('\n')}
@@ -121,11 +134,14 @@ export class ReportGenerator extends BaseAgent {
 
   async execute(input: AgentInput): Promise<AgentOutput> {
     const { patientCase, previousStageOutput } = input;
+    // Set by the orchestrator when the lookup step produced a sourced section.
+    const sourcedSection = (input as any).sourcedSectionAvailable === true;
+    const sourcedStatements: string[] = Array.isArray((input as any).sourcedStatements) ? (input as any).sourcedStatements : [];
     const synthesisOutput: AgentOutput = previousStageOutput;
     const synthesisData = (synthesisOutput as any).synthesisData || {};
     const hypotheses = synthesisOutput.hypotheses;
 
-    const userPrompt = this.buildPrompt(patientCase, hypotheses, synthesisData);
+    const userPrompt = this.buildPrompt(patientCase, hypotheses, synthesisData, sourcedSection, sourcedStatements);
 
     const result = await this.callWithTools(userPrompt, [
       {
@@ -255,8 +271,16 @@ export class ReportGenerator extends BaseAgent {
   private buildPrompt(
     patientCase: PatientCase,
     hypotheses: DiagnosisHypothesis[],
-    synthesisData: any
+    synthesisData: any,
+    sourcedSection = false,
+    sourcedStatements: string[] = [],
   ): string {
+    const sourcedBlock = sourcedStatements.length
+      ? `===== WHAT PUBLISHED SOURCES SAY (already printed in the report with sources — do not restate, do not contradict) =====
+${sourcedStatements.map((t) => `- ${t}`).join('\n')}
+
+`
+      : '';
     const confirmatoryHints = collectConfirmatoryHints(hypotheses);
     const confirmatoryBlock = formatConfirmatoryBlock(confirmatoryHints);
     const diagSummary = hypotheses
@@ -324,7 +348,7 @@ priority. If clinically relevant, frame it as: "To determine the exact subtype,
 [test] may help differentiate between subtypes." You may incorporate this into
 the overallAssessment narrative where appropriate.
 
-` : ''}${confirmatoryBlock}${directQuestionsBlock(patientCase)}===== YOUR TASK =====
+` : ''}${confirmatoryBlock}${sourcedBlock}${directQuestionsBlock(patientCase, sourcedSection)}===== YOUR TASK =====
 Generate the final diagnostic report.
 - Identify data gaps linked to specific diagnoses
 - Recommend specific tests with urgency levels

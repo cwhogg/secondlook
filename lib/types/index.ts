@@ -508,8 +508,24 @@ export interface CommonExplanationsBlock {
   split: { common: number; panel: number; neither: number; topRanked: number };
 }
 
+/**
+ * "What published sources say": statements looked up for this report and
+ * checked against the text they cite (lib/assistant/report-evidence.ts).
+ * Only statements that passed both checks are kept.
+ */
+export interface SourcedFindings {
+  generatedAt: string;
+  statements: Array<{ kind: 'condition' | 'not-established'; text: string; cites: string[] }>;
+  sources: Array<{ id: string; kind: string; sourceName: string; title: string; url?: string; date?: string }>;
+  /** What was searched, for the admin view. */
+  lookups: Array<{ kind: string; query: string; results: number; error?: string }>;
+  durationMs: number;
+}
+
 export interface AnalysisResult {
   differentialDiagnoses: DiagnosisHypothesis[];
+  /** Present when the lookup step ran and produced at least one checked statement. */
+  sourcedFindings?: SourcedFindings;
   /** Set only when a common explanation passed the display gate. */
   commonExplanations?: CommonExplanationsBlock;
   differentialClusters?: DifferentialCluster[];

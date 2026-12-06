@@ -197,8 +197,8 @@ const SECTIONS: Section[] = [
             standard API terms &mdash; not their public consumer products.
             Neither vendor uses API traffic for model training. Your case is
             processed to generate your report and is not used to train any AI
-            model. When you ask the assistant a question, SecondLook may also
-            search public medical references (the U.S. National Library of
+            model. When your report is prepared, and when you ask the assistant
+            a question, SecondLook also searches public medical references (the U.S. National Library of
             Medicine&rsquo;s PubMed, GeneReviews, ClinVar, LitVar and
             MedlinePlus, ClinicalTrials.gov, and the FDA&rsquo;s drug-label
             database). Those searches contain only a

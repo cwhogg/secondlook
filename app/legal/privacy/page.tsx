@@ -27,7 +27,8 @@ export default function PrivacyPage() {
             <p>
               SecondLook is a beta research preview operated by Woggner Strategies, LLC (dba
               HoggHealth). We collect the symptom narrative and demographic information you enter,
-              your IP address, browser type, and the AI-generated analysis output. We store it on
+              your IP address and the approximate location it indicates, browser type and
+              language, and the AI-generated analysis output. We store it on
               Vercel and Upstash, send portions to OpenAI and Anthropic so their language models
               can produce the analysis, and use the records to debug, improve, and evaluate the
               Service. You can use SecondLook without a login. If you create one, we also store
@@ -79,7 +80,12 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Technical information collected automatically:</strong> your IP address,
-                browser user-agent, and timestamps of your requests.
+                browser user-agent, and timestamps of your requests. When you start an analysis we
+                also record the approximate location our hosting provider estimates from your IP
+                address (country, region, city, postal code, approximate coordinates and time
+                zone), the network your request came from, your browser&rsquo;s language setting,
+                your device type, and the page you came from. This is stored with the analysis and
+                kept for the same period.
               </li>
               <li>
                 <strong>AI-generated output:</strong> the differential diagnosis ranking,
@@ -212,8 +218,9 @@ export default function PrivacyPage() {
                 .
               </li>
               <li>
-                <strong>Public medical references searched by the assistant</strong> — when you
-                ask a question, we may search PubMed (including GeneReviews chapters), ClinVar,
+                <strong>Public medical references searched for your report and by the
+                assistant</strong> — when your report is prepared, and when you ask the assistant
+                a question, we may search PubMed (including GeneReviews chapters), ClinVar,
                 LitVar and MedlinePlus (U.S. National Library of Medicine), ClinicalTrials.gov, and
                 the FDA&rsquo;s drug-label database (openFDA). Each search contains only a short
                 medical term, such as a condition name, a drug name, or a gene and variant. To

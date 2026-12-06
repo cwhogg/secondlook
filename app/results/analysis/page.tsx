@@ -9,7 +9,8 @@ import { TestUserGroundTruthBanner } from "@/components/test-user-ground-truth-b
 import { IntegrativeCTACard } from "@/components/integrative-cta-card"
 import { relatedGroups, type RelatedGroup } from "@/lib/results/related-groups"
 import { CommonExplanationsCard } from "@/components/common-explanations-card"
-import type { CommonExplanationsBlock } from "@/lib/types"
+import { SourcedFindingsCard } from "@/components/sourced-findings-card"
+import type { CommonExplanationsBlock, SourcedFindings } from "@/lib/types"
 import { AskAbout, AssistantStrip } from "@/components/assistant/ask-about"
 
 interface FamilyEnrichmentData {
@@ -75,6 +76,8 @@ export default function AnalysisResultsPage() {
   // Conditions the pipeline says share one presentation. Display only: the
   // list, its order and its scores are untouched (lib/results/related-groups.ts).
   const [groups, setGroups] = useState<RelatedGroup[]>([])
+  // "What published sources say" — absent unless the lookup step produced checked statements.
+  const [sourced, setSourced] = useState<SourcedFindings | null>(null)
   // Track which diagnosis cards are expanded. Default: only the top diagnosis
   // (index 0) is open so the list stays compact but the user sees the most
   // important condition immediately.
@@ -119,6 +122,7 @@ export default function AnalysisResultsPage() {
         if (Array.isArray(raw.commonExplanations?.shown) && raw.commonExplanations.shown.length > 0) {
           setCommonBlock(raw.commonExplanations)
         }
+        if (raw.sourcedFindings?.statements?.length) setSourced(raw.sourcedFindings)
 
         // Transform API response format into the shape this page expects
         if (raw.differentialDiagnoses && !raw.conditions) {
@@ -331,6 +335,9 @@ export default function AnalysisResultsPage() {
 
         {/* Common explanations — renders nothing unless one passed the gate */}
         <CommonExplanationsCard block={commonBlock} />
+
+        {/* What published sources say — renders nothing unless the report has the section */}
+        <SourcedFindingsCard findings={sourced} />
 
         {/* Closely related conditions: says which cards below go together and what separates them. */}
         {groups.map((g) => (

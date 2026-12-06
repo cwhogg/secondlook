@@ -12,6 +12,11 @@ interface ProdRunRecord {
   createdAt: string
   ip: string | null
   userAgent: string | null
+  client?: {
+    country?: string; region?: string; city?: string; continent?: string; postalCode?: string
+    latitude?: string; longitude?: string; timezone?: string; network?: string
+    language?: string; referer?: string; platform?: string; mobile?: boolean
+  }
   durationMs: number
   patientCase: any
   analysisResult: any
@@ -155,6 +160,23 @@ export default function AdminRunDetailPage() {
             <Field label="Patient" value={`${run.patientCase?.demographics?.age ? ageShort(run.patientCase.demographics.age) : "—"} ${run.patientCase?.demographics?.sex || ""}`.trim()} />
             <Field label="IP" value={run.ip || "—"} mono />
             <Field label="User agent" value={run.userAgent || "—"} truncate />
+            <Field
+              label="Location (estimated from IP)"
+              value={[run.client?.city, run.client?.region, run.client?.country].filter(Boolean).join(", ") || "not recorded"}
+            />
+            <Field label="Postal code · time zone" value={[run.client?.postalCode, run.client?.timezone].filter(Boolean).join(" · ") || "—"} />
+            <Field
+              label="Coordinates (approximate)"
+              value={run.client?.latitude && run.client?.longitude ? `${run.client.latitude}, ${run.client.longitude}` : "—"}
+              mono
+            />
+            <Field label="Network (AS number)" value={run.client?.network || "—"} mono />
+            <Field label="Browser language" value={run.client?.language || "—"} truncate />
+            <Field
+              label="Device"
+              value={[run.client?.platform, run.client?.mobile === undefined ? "" : run.client.mobile ? "mobile" : "desktop"].filter(Boolean).join(" · ") || "—"}
+            />
+            <Field label="Came from" value={run.client?.referer || "—"} truncate />
             <Field label="Symptoms" value={String(run.patientCase?.symptoms?.length || 0)} />
             <Field label="Refined" value={run.summary?.refined ? "yes" : "no"} />
           </dl>

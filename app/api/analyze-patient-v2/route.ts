@@ -5,7 +5,7 @@ import { BaseAgent } from '@/lib/agents/base-agent';
 import { SPECIALIST_TYPES } from '@/lib/agents/types';
 import { normalizeLabFlag } from '@/lib/lab-flags';
 import { z } from 'zod';
-import { saveProdRun, summarizeAnalysis, extractIp } from '@/lib/admin/prod-runs';
+import { saveProdRun, summarizeAnalysis, extractIp, extractRequestInfo } from '@/lib/admin/prod-runs';
 import { markRunning, markComplete, markError } from '@/lib/results/run-status';
 import { waitUntil } from '@vercel/functions';
 
@@ -256,6 +256,7 @@ export async function POST(request: NextRequest) {
           createdAt: startedAtIso,
           ip: extractIp(request.headers),
           userAgent: request.headers.get('user-agent'),
+          client: extractRequestInfo(request.headers),
           durationMs: Date.now() - startTime,
           patientCase: patientCase as any,
           analysisResult: result as any,

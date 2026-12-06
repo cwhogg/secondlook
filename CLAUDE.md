@@ -6,7 +6,7 @@ AI-powered rare disease diagnostic tool. Patients input symptoms through a multi
 
 - **Framework**: Next.js 14 (App Router) + React 19 + TypeScript
 - **Styling**: Tailwind CSS + Radix UI (shadcn/ui)
-- **AI**: OpenAI API and Anthropic API. Every model id lives in `lib/models.ts` — change models there, never inline. Currently: o3 (specialists, critic), gpt-5.4-mini (symptom parsing, triage, report), gpt-4.1 (document/photo reading, integrative specialists), Claude Opus 5.5 (evaluator, synthesizer, finalizer, common-explanations review, integrative synthesis), Claude Sonnet 5.5 (broadener, narrative merger, clarifier, test harness)
+- **AI**: OpenAI API and Anthropic API. Every model id lives in `lib/models.ts` — change models there, never inline. Currently: o3 (specialists, critic), gpt-5.4-mini (symptom parsing, triage, report), gpt-4.1 (document/photo reading, integrative specialists), Claude Opus 5.5 (evaluator, synthesizer, finalizer, common-explanations review, integrative synthesis), Claude Sonnet 5.5 (broadener, narrative merger, clarifier, test harness, assistant planner). The assistant writes with Claude Opus 5.5 and is checked by gpt-4.1
 - **Content**: MDX blog/FAQ system with gray-matter frontmatter
 - **Validation**: Zod
 - **Deployment**: Vercel
@@ -49,7 +49,7 @@ app/
     parse-symptoms/           # Narrative → symptoms + findings reported absent
     extract-document/ extract-labs/ extract-symptom-photo/
     umls-search/ consent/ feedback/ session-track/ generate-pdf/ generate-integrative-pdf/
-    admin/                    # All admin APIs call requireAdmin()
+    admin/                    # Admin APIs call requireAdmin() (exceptions listed under Conventions)
 
 lib/
   models.ts                   # Every model id + request-shape rules
@@ -127,6 +127,37 @@ Two rules that must hold:
 
 Measured 2026-12-05 on 44 benchmark cases with known rare answers, two reviews each: a block would have shown in 0 of 86 reviews. The other direction (cases whose answer really is common) has one test case only.
 
+## Accounts (optional login)
+
+Built 2026-12-06 on `feature/accounts` as step 1 of the larger update (step 2 is the health assistant). A visitor can create a login — email + password only — to keep their intake answers and reports, or see the result without one. Decisions are the owner's: login optional with a small "See result without saving" link; one adult per account (a parent enters a child's case under their own login); accounts idle for 12 months are deleted after an emailed notice; email goes through Resend.
+
+- `lib/accounts/` — `store.ts` (Upstash keys `acct:`, `asess:`, `areset:`, `claim:`, `aevt:`, `astat:`, `arl:`), `password.ts` (scrypt), `session.ts` (httpOnly `sl_session` cookie, `currentAccount`, `sameOrigin`), `claim.ts`, `delete.ts`, `email.ts` (Resend), `admin-report.ts`, `client.ts` (browser helpers). Types in `lib/types/account.ts`.
+- `app/api/account/*` — signup, signin, signout, me, claim, runs/[id], forgot, reset, export, delete, stat. Cookie-authenticated POSTs check `sameOrigin`; sign-up, sign-in and reset are rate-limited.
+- A run saved to an account has `accountId` on its `pr:<id>` record and **no expiry**; other runs keep the 90-day expiry. A login created while a run is in flight leaves `claim:<requestId>`, which `saveProdRun` honours, so the report reaches the account even if the tab closes. Integrative reports are listed on their clinical run (`integrativeIds`) and are kept, exported and deleted with it.
+- Screens: save card on `/analysis` (waiting), the "Your result is ready" step with the skip link, the not-saved strip on results pages (`components/account/`), `/sign-in`, `/forgot-password`, `/reset-password`, `/account` ("My reports": open, download, delete).
+- Tracking: daily counters (`astat:`) and per-account events feed `/admin/accounts` (login funnel, who came back after 1/7/30 days, account timeline).
+- `/api/cron/account-retention` (daily) sends the inactivity notice and deletes; it never deletes without a notice sent at least 25 days earlier.
+- Needs `RESEND_API_KEY` and `EMAIL_FROM` (see `.env.example`). Without the key, logins work but password reset says it is unavailable.
+- The consent wording is versioned in `app/api/consent/route.ts` and `app/step-5/page.tsx`; the privacy policy and terms were rewritten for logins and are pending the owner's legal review.
+
+## Assistant (questions about a saved report)
+
+Built 2026-12-06 on `feature/accounts` (steps 2 and 3 of the update). Needs a login; one conversation per saved report. It sits beside the pipeline and never changes a ranking.
+
+Answer flow, `lib/assistant/answer.ts`:
+1. **Plan** (`assistantPlanner`): which lookups the question needs, as short medical search terms only.
+2. **Look up** (`sources.ts`): ClinVar and PubMed (NCBI E-utilities, run one after another for the rate limit; optional `NCBI_API_KEY`), ClinicalTrials.gov v2, FDA drug labels (openFDA), the local knowledge base. Results become items `S1…`.
+3. **Write** (`assistantWriter`): short statements, each with a kind — `case` (cites record items `C…` from `record.ts`), `condition` (cites `S…`), `not-established`, `general`.
+4. **Code check** (`checks.ts`, tests in `checks.test.ts`): a statement needs a real citation of the right type; every number must appear in a cited item; uncited statements may not carry numbers or outcome/treatment claims.
+5. **Model check** (`assistantChecker`, a different vendor's model from the writer): reads each statement against its cited text; unsupported ones are removed. If this check cannot run, no answer is shown.
+
+Rules that must hold:
+- **Nothing about a condition, variant, test or treatment is stated from model memory.** No lookup result → "not established".
+- **Lookups carry medical terms only**, never the visitor's narrative.
+- Removed statements are stored with the conversation (`removed`, with the reason) for measurement and are never sent to the browser.
+
+Other pieces: `store.ts` (`acase:<accountId>:<runId>` — messages, additions, tick-offs; deleted and exported with the report), routes under `app/api/assistant/[runId]/` (state, `ask` SSE, `feedback`, `additions`, `checklist`, `update`), the page `app/assistant/page.tsx`, and `components/assistant/ask-about.tsx` ("Ask about this" on results and next steps). "Update my analysis" folds the visitor's additions into their saved intake and sends them back through Review → consent → the unchanged pipeline; the assistant then shows what moved (`compareRuns` in `access.ts`). Measures are on `/admin/accounts`.
+
 ### Low-confidence flag
 
 After finalization the orchestrator sets `lowConfidenceWarning` when all top-5 scores are < 40, consensus is weak/divergent, or reliability is low. It only drives a banner on the results page; nothing is injected into prompts.
@@ -169,6 +200,7 @@ pnpm dev          # http://localhost:3000
 pnpm build        # Production build
 pnpm lint         # ESLint
 node --test --experimental-strip-types lib/pipeline/common-gate.test.ts   # gate rules
+node --test --experimental-strip-types lib/assistant/checks.test.ts       # assistant provenance check
 ```
 
 ## Environment Variables
@@ -197,7 +229,7 @@ See `.env.example` for all options.
 - **Types**: All shared types live in `lib/types/`. Don't define inline types for API responses.
 - **Agents**: OpenAI agents extend `BaseAgent` (`callWithTools()` for structured output, `callPlain()` for JSON mode). Claude stages call `callAnthropic()` from `lib/anthropic.ts`. Every provider call goes through `fetchWithResilience` — no bare `fetch` to a model API.
 - **Age**: a string — whole years as a bare number ("34"), under one year with its unit ("6 weeks"). Use `lib/age.ts` helpers; never `parseInt(age)` or `${age}yo` directly.
-- **Admin APIs**: every route under `app/api/admin/` starts with `requireAdmin(request)`.
+- **Admin APIs**: every handler under `app/api/admin/` starts with `requireAdmin(request)`, with three deliberate exceptions: `login` and `verify-password` (they are the sign-in itself), and `GET test-cases` (reads are open because test cases are synthetic or published vignettes, never visitor data; its `POST` is checked). New admin routes get the check.
 - **Disease profiles**: One JSON file per disease in `lib/knowledge/diseases/`. Must pass Zod validation in `lib/knowledge/validation.ts`.
 - **Content**: Markdown in `content/{type}/` with YAML frontmatter. Status must be `published` to appear on site.
 - **Components**: shadcn/ui components in `components/ui/`. Custom components at `components/` root.
@@ -209,7 +241,7 @@ See `.env.example` for all options.
 - The V1 analysis endpoint (`/api/analyze-patient`) is a single GPT-4o call — kept as fallback; nothing calls it
 - The V2 pipeline streams progress via SSE (Server-Sent Events)
 - Per-analysis budget cap is $25, hard-coded in `app/api/analyze-patient-v2/route.ts` (`new DiagnosticPipeline(2500)`); `ANALYSIS_BUDGET_CENTS` in `lib/env.ts` is not read by that route. A typical run costs under $2
-- Intake data lives in `localStorage`/`sessionStorage` until submission. Each completed run (case + report) is saved server-side for 90 days in Upstash (`pr:<id>`), as the privacy policy states; refinements are saved onto the same record
+- Intake data lives in `localStorage`/`sessionStorage` until submission. Each completed run (case + report) is saved server-side for 90 days in Upstash (`pr:<id>`), as the privacy policy states; refinements are saved onto the same record. The finished report sits in the tab's `sessionStorage`; `lib/results/last-run.ts` keeps a pointer to the run (`sl_last_run`, the run id only) in `localStorage` so the results pages can fetch it again after the tab closes — keep that working when touching the results pages
 - Disease profile `confidenceInData` field tracks whether data has been human-reviewed
 - General-internist is always included in specialist panel and receives no KB profiles (un-anchored counterweight)
 - Geneticist is always included in specialist panel (rare diseases are disproportionately genetic in origin)

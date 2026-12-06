@@ -8,7 +8,9 @@ export const metadata: Metadata = {
     "Privacy Policy for SecondLook, an AI-powered rare-disease analysis beta operated by Woggner Strategies, LLC dba HoggHealth.",
 }
 
-const EFFECTIVE_DATE = "June 24, 2026"
+// Rewritten 2026-12-05 for optional logins (accounts). Drafted for the owner's
+// legal review; set the date to the day this version goes live.
+const EFFECTIVE_DATE = "December 5, 2026"
 
 export default function PrivacyPage() {
   return (
@@ -28,7 +30,12 @@ export default function PrivacyPage() {
               your IP address, browser type, and the AI-generated analysis output. We store it on
               Vercel and Upstash, send portions to OpenAI and Anthropic so their language models
               can produce the analysis, and use the records to debug, improve, and evaluate the
-              Service. <strong>We do not sell your data and we do not run advertising.</strong> We
+              Service. You can use SecondLook without a login. If you create one, we also store
+              your email address, a protected form of your password, and your answers and reports
+              in your account until you delete them. If you use the assistant, we store that
+              conversation with your report, and we search public medical references on your
+              behalf using medical terms only.{" "}
+              <strong>We do not sell your data and we do not run advertising.</strong> We
               are not a HIPAA-covered entity, have not undergone SOC 2 or HITRUST audit, and you
               should not use SecondLook for protected health information you would not be
               comfortable sharing through a non-regulated beta product. Read on for the details.
@@ -56,6 +63,21 @@ export default function PrivacyPage() {
                 feedback you submit through the in-product survey.
               </li>
               <li>
+                <strong>Account information, only if you create a login:</strong> your email
+                address; a salted, one-way hash of your password (we never store or see the
+                password itself); the dates the login was created and last used, and the days on
+                which you signed in; the version of the consent wording you agreed to; and the
+                intake answers and reports you save to the account.
+              </li>
+              <li>
+                <strong>Assistant activity, only if you use the assistant:</strong> the questions
+                you ask and the answers given, the sources each answer cited, statements our
+                automated checks removed before you saw the answer (kept so we can measure and
+                improve answer quality), whether you marked an answer useful, information you add
+                to your case (typed notes and the text read from files you upload; the files
+                themselves are not kept), and which next steps you tick off.
+              </li>
+              <li>
                 <strong>Technical information collected automatically:</strong> your IP address,
                 browser user-agent, and timestamps of your requests.
               </li>
@@ -70,8 +92,9 @@ export default function PrivacyPage() {
               </li>
             </ul>
             <p className="mt-2">
-              We do not require an account during the beta and do not collect your name, email
-              address, phone number, or address unless you contact us directly.
+              A login is optional. Without one, we do not collect your name, email address, phone
+              number, or address unless you contact us directly. With one, we collect your email
+              address; we still do not ask for your name, phone number, or address.
             </p>
           </Section>
 
@@ -80,6 +103,23 @@ export default function PrivacyPage() {
             <ul className="list-disc pl-5 space-y-1 text-gray-700 mt-2">
               <li>
                 Run the SecondLook AI diagnostic pipeline and return the analysis to you;
+              </li>
+              <li>
+                If you have a login, keep your answers and reports available to you when you sign
+                in, on any device;
+              </li>
+              <li>
+                Answer the questions you ask the assistant, using your report, what you added, and
+                public medical references we search for that question, and measure how often
+                answers are sourced, removed by our checks, or marked useful;
+              </li>
+              <li>
+                Send account emails: a password-reset link when you ask for one, and a notice
+                before an unused account is deleted. We do not send marketing email;
+              </li>
+              <li>
+                Count, in aggregate, how many visitors create a login and how often people come
+                back, so we can tell whether the Service is useful;
               </li>
               <li>Debug pipeline failures and individual analysis runs;</li>
               <li>
@@ -172,6 +212,29 @@ export default function PrivacyPage() {
                 .
               </li>
               <li>
+                <strong>Public medical references searched by the assistant</strong> — when you
+                ask a question, we may search PubMed and ClinVar (U.S. National Library of
+                Medicine), ClinicalTrials.gov, and the FDA&rsquo;s drug-label database (openFDA).
+                Each search contains only a short medical term, such as a condition name, a drug
+                name, or a gene and variant. Your narrative, age, email address and other details
+                are not sent, and the request comes from our servers, not your device. Note that a
+                gene variant you name is itself part of the search term.
+              </li>
+              <li>
+                <strong>Resend</strong> — delivers account emails (password-reset links and the
+                notice sent before an unused account is deleted). We send your email address and
+                the text of the message. No health information is included.{" "}
+                <a
+                  href="https://resend.com/legal/privacy-policy"
+                  className="text-[#8b2500] underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Resend privacy policy
+                </a>
+                .
+              </li>
+              <li>
                 <strong>@sparticuz/chromium (release tarball)</strong> — the headless Chromium
                 binary used for server-side PDF rendering is downloaded at function cold start
                 from the public GitHub release of the Sparticuz/chromium project. No user data
@@ -187,8 +250,41 @@ export default function PrivacyPage() {
           <Section title="6. How long we keep it">
             <ul className="list-disc pl-5 space-y-1 text-gray-700 mt-2">
               <li>
-                <strong>Analysis records</strong> (patient case + analysis output + IP):
-                <strong> 90 days</strong>, then automatically deleted from Upstash Redis.
+                <strong>Analysis records not saved to an account</strong> (patient case + analysis
+                output + IP): <strong>90 days</strong>, then automatically deleted from Upstash
+                Redis.
+              </li>
+              <li>
+                <strong>Analysis records and intake answers saved to an account</strong>: kept
+                until you delete the report, delete your account, or the account is deleted for
+                inactivity.
+              </li>
+              <li>
+                <strong>Assistant conversations and the information you add</strong>: kept with
+                the report they belong to, and deleted when you delete that report or your
+                account.
+              </li>
+              <li>
+                <strong>Accounts</strong>: an account that has not been signed in to for{" "}
+                <strong>12 months</strong> is deleted together with everything saved in it. We
+                email a notice about 30 days before, and signing in keeps the account.
+              </li>
+              <li>
+                <strong>Sign-in sessions</strong>: 30 days after last use.{" "}
+                <strong>Password-reset links</strong>: one hour, single use.
+              </li>
+              <li>
+                <strong>Integrative-perspective reports</strong>: kept with the analysis they were
+                made from. That is 90 days without a login, and until you delete the report or
+                your account with one.
+              </li>
+              <li>
+                <strong>Consent records</strong> (that you agreed, when, and to which wording):
+                up to 10 years, as evidence of consent.
+              </li>
+              <li>
+                <strong>Usage records</strong> (which steps a browser session reached): 30 days,
+                after which only daily totals are kept.
               </li>
               <li>
                 <strong>Feedback survey responses</strong>: <strong>365 days</strong>, then
@@ -234,6 +330,12 @@ export default function PrivacyPage() {
               comfortable sharing through a non-regulated beta product.
             </p>
             <p className="mt-2">
+              Passwords are stored only as a salted scrypt hash. Sign-in sessions and
+              password-reset links are stored in hashed form, and resetting your password signs
+              out every device. We do not currently verify email addresses at sign-up or offer
+              two-factor authentication, so choose a password you do not use elsewhere.
+            </p>
+            <p className="mt-2">
               No system is perfectly secure. We cannot guarantee that data will not be subject to
               unauthorized access despite our practices, and you use the Service at your own risk.
             </p>
@@ -243,8 +345,15 @@ export default function PrivacyPage() {
             <p>You can:</p>
             <ul className="list-disc pl-5 space-y-1 text-gray-700 mt-2">
               <li>
-                <strong>Use the Service without an account.</strong> We do not require account
-                creation.
+                <strong>Use the Service with or without a login.</strong> A login is optional; you
+                can see your result without one.
+              </li>
+              <li>
+                <strong>Download or delete your data yourself.</strong> If you have a login, the
+                My reports page lets you download everything saved in your account (reports,
+                assistant conversations and what you added), delete a single report, or delete the
+                account and everything in it. Deletion takes effect
+                immediately.
               </li>
               <li>
                 <strong>Request access or deletion</strong> of the analysis records associated
@@ -255,7 +364,7 @@ export default function PrivacyPage() {
                 >
                   privacy@SecondLookDx.com
                 </a>
-                . Because we do not require accounts, you will need to provide enough information
+                . For records not saved to an account, you will need to provide enough information
                 (e.g., the approximate date and time of the analysis, the IP address you used) for
                 us to identify the record. During the beta this is a manual process; we will aim
                 to respond within 30 days.
@@ -289,16 +398,25 @@ export default function PrivacyPage() {
               because there is no industry-standard interpretation of them.
             </p>
             <p className="mt-2">
+              If you sign in, we set one cookie that keeps you signed in for up to 30 days. Page
+              scripts cannot read it, and it is not used for advertising or cross-site tracking.
+            </p>
+            <p className="mt-2">
               We use your browser&rsquo;s local storage and sessionStorage to keep the multi-step
-              form responsive and to remember in-progress analyses. That data lives in your
-              browser only; clearing site data removes it.
+              form responsive, to remember in-progress analyses, and to remember which report you
+              last opened so it can be shown again in the same browser. That data lives in your
+              browser only; choosing &ldquo;Start new analysis&rdquo; or clearing site data
+              removes it. On a shared computer, do one of those when you finish.
             </p>
           </Section>
 
           <Section title="11. Children">
             <p>
-              The Service is not directed to children under 18 and we do not knowingly collect
-              personal information from children. If you believe a child has submitted information
+              The Service is not directed to children under 18, and only an adult may create a
+              login. A parent or legal guardian may enter information about their own
+              child&rsquo;s health; the login belongs to that adult, who is responsible for it. We
+              do not knowingly collect personal information directly from children. If you believe
+              a child has submitted information
               to us, contact{" "}
               <a href="mailto:privacy@SecondLookDx.com" className="text-[#8b2500] underline">
                 privacy@SecondLookDx.com

@@ -36,6 +36,11 @@ export async function GET(
       return NextResponse.json({
         status: 'complete',
         analysisResult: run.analysisResult,
+        // Present when the visitor answered the clarifying questions, so a
+        // reopened report shows the ranking they last saw.
+        refinedResult: run.refinedResult,
+        // The newest integrative-perspective report made from this run, if any.
+        integrativeId: run.integrativeIds?.[run.integrativeIds.length - 1],
         patientCase: run.patientCase,
         durationMs: run.durationMs,
         createdAt: run.createdAt,

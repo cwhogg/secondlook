@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic"
 import { Suspense, useState, useEffect, useRef } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Layout } from "@/components/layout"
+import { runIntegrative } from "@/lib/results/integrative-client"
 
 interface SpecialistProgress {
   specialty: string
@@ -43,45 +44,18 @@ function AnalysisIntegrativeInner() {
     ;(async () => {
       try {
         setPhase("specialists")
-        const res = await fetch("/api/analyze-integrative-v1", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", accept: "text/event-stream" },
-          body: JSON.stringify({ clinicalRequestId }),
-        })
-        if (!res.ok || !res.body) {
-          const detail = await res.text().catch(() => "")
-          throw new Error(`Request failed (${res.status}). ${detail.slice(0, 200)}`)
-        }
-        const reader = res.body.getReader()
-        const decoder = new TextDecoder()
-        let buffer = ""
-        while (!cancelled) {
-          const { value, done } = await reader.read()
-          if (done) break
-          buffer += decoder.decode(value, { stream: true })
-          const events = buffer.split("\n\n")
-          buffer = events.pop() || ""
-          for (const raw of events) {
-            const line = raw.split("\n").find((l) => l.startsWith("data: "))
-            if (!line) continue
-            let msg: any
-            try { msg = JSON.parse(line.slice(6)) } catch { continue }
-            if (msg.type === "progress" && msg.stage === "specialist-done" && msg.specialty) {
-              setDoneSpecialties((prev) => {
-                const next = new Set(prev); next.add(msg.specialty); return next
-              })
-            }
-            if (msg.type === "progress" && msg.stage === "synthesis") setPhase("synthesis")
-            if (msg.type === "result" && msg.requestId) {
-              setPhase("complete")
-              router.push(`/results/integrative/${msg.requestId}`)
-              return
-            }
-            if (msg.type === "error") {
-              throw new Error(msg.error || "Integrative pipeline error")
-            }
+        const id = await runIntegrative(clinicalRequestId, () => cancelled, (msg) => {
+          if (msg.type === "progress" && msg.stage === "specialist-done" && msg.specialty) {
+            setDoneSpecialties((prev) => {
+              const next = new Set(prev); next.add(msg.specialty); return next
+            })
           }
-        }
+          if (msg.type === "progress" && msg.stage === "synthesis") setPhase("synthesis")
+        })
+        if (cancelled) return
+        if (!id) throw new Error("The integrative panel did not finish. Please try again.")
+        setPhase("complete")
+        router.push(`/results/integrative/${id}`)
       } catch (err: any) {
         if (cancelled) return
         setPhase("error")

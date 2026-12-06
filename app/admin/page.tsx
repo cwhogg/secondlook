@@ -10,6 +10,13 @@ const tools = [
       "Every visitor's step-by-step progression through the intake flow — IP, last step, patient info, symptoms, dropoff. Complete sessions link straight to the analysis run.",
   },
   {
+    href: "/admin/accounts",
+    label: "Logins",
+    title: "Accounts & Return Visits",
+    description:
+      "How many visitors create a login or skip it, who comes back after 1, 7 and 30 days, and each account's timeline.",
+  },
+  {
     href: "/admin/runs",
     label: "Live",
     title: "Production Runs",

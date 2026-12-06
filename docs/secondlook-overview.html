@@ -1385,8 +1385,59 @@
 
   <div class="callout">
     <div class="label">Data residency</div>
-    <p>All patient data lives in the browser's <code>localStorage</code> and <code>sessionStorage</code> only. There is no server-side persistence of analyses, no user accounts. Starting a new analysis clears the cache.</p>
+    <p>Intake answers live in the browser's <code>localStorage</code> until the run starts, and the delivered report sits in the tab's <code>sessionStorage</code>. Every completed run is saved server-side (Upstash, <code>pr:&lt;id&gt;</code>): for 90 days without a login, or for the life of the account when the visitor creates a free login. A pointer in <code>localStorage</code> lets the results pages fetch the saved run again after the tab closes.</p>
   </div>
+</section>
+
+<!-- ========= ACCOUNTS + ASSISTANT (Dec 2026) ========= -->
+<section>
+  <h2>Accounts and the assistant (Dec 2026)</h2>
+  <p>Built beside the pipeline; no ranking stage is touched. A login is optional (email + password). The waiting screen offers it, the "Your result is ready" step offers it again with a "See result without saving" link, and a strip on the results pages offers it afterwards.</p>
+  <div class="journey">
+    <div class="journey-step">
+      <div class="num">Account</div>
+      <div class="title">Saved case</div>
+      <div class="detail">Intake answers, reports and integrative reports kept with the login until deleted. Idle accounts are deleted after 12 months, with an emailed notice. Download and delete from "My reports".</div>
+      <div class="route">/sign-in · /account · lib/accounts/</div>
+    </div>
+    <div class="journey-step">
+      <div class="num">A1</div>
+      <div class="title">Plan the lookups</div>
+      <div class="detail">Claude Sonnet decides which references the question needs. Search terms are medical terms only, never the narrative.</div>
+      <div class="route">assistantPlanner</div>
+    </div>
+    <div class="journey-step">
+      <div class="num">A2</div>
+      <div class="title">Look up</div>
+      <div class="detail">ClinVar, PubMed, ClinicalTrials.gov, FDA drug labels, knowledge base. Each result keeps its source, link and date.</div>
+      <div class="route">lib/assistant/sources.ts</div>
+    </div>
+    <div class="journey-step">
+      <div class="num">A3</div>
+      <div class="title">Write</div>
+      <div class="detail">Claude Opus writes short statements. Each is "about your case" (cites the record), "about the condition" (cites a lookup) or "not established".</div>
+      <div class="route">assistantWriter</div>
+    </div>
+    <div class="journey-step">
+      <div class="num">A4</div>
+      <div class="title">Code check</div>
+      <div class="detail">Deterministic: a real citation of the right type, and every number present in a cited item. Failures are removed.</div>
+      <div class="route">lib/assistant/checks.ts</div>
+    </div>
+    <div class="journey-step">
+      <div class="num">A5</div>
+      <div class="title">Model check</div>
+      <div class="detail">gpt-4.1 reads each statement against its cited text. Unsupported statements are removed and logged. No check, no answer.</div>
+      <div class="route">assistantChecker</div>
+    </div>
+    <div class="journey-step">
+      <div class="num">Update</div>
+      <div class="title">Add information</div>
+      <div class="detail">Notes and uploads are shown back, then saved. "Update my analysis" folds them into the intake and re-runs the unchanged pipeline from the Review step; the assistant shows what moved.</div>
+      <div class="route">/assistant · app/api/assistant/</div>
+    </div>
+  </div>
+  <p>Measures (login funnel, return visits, questions, statements removed, "not established", thumbs) are on <code>/admin/accounts</code>.</p>
 </section>
 
 <!-- ========= PIPELINE ========= -->

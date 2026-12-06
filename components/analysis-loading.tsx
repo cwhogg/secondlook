@@ -7,6 +7,8 @@ import type { PipelineProgress } from "@/lib/types/pipeline"
 
 interface AnalysisLoadingProps {
   progress: number
+  /** Shown between the progress bar and the stage list (the save-your-report card). */
+  aside?: React.ReactNode
   pipelineEvents: PipelineProgress[]
   preTriageSymptoms?: Array<{
     originalPhrase: string
@@ -554,7 +556,7 @@ function TimelineStage({
 
 // ===== MAIN COMPONENT =====
 
-export function AnalysisLoading({ progress, pipelineEvents, preTriageSymptoms }: AnalysisLoadingProps) {
+export function AnalysisLoading({ progress, pipelineEvents, preTriageSymptoms, aside }: AnalysisLoadingProps) {
   const timelineEndRef = useRef<HTMLDivElement>(null)
 
   // Track which stage is currently active so we can show a live mm:ss timer
@@ -631,6 +633,8 @@ export function AnalysisLoading({ progress, pipelineEvents, preTriageSymptoms }:
             />
           </div>
         </div>
+
+        {aside && <div className="mb-6">{aside}</div>}
 
         {/* Timeline Feed */}
         <div className="bg-white border border-[#d4c5b0] rounded-sm p-4 sm:p-5">

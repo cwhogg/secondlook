@@ -9,6 +9,9 @@ const LOCAL_KEYS = [
   "step3Data",
   "step4Data",
   "mappedSymptoms",
+  // Pointer to the last delivered report (lib/results/last-run.ts). Starting
+  // over is the visitor's way of discarding it from this browser.
+  "sl_last_run",
 ] as const
 
 const SESSION_KEYS = [

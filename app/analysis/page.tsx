@@ -8,6 +8,9 @@ import { mapSingleSymptom } from "@/lib/symptom-parser"
 import { composeAge } from "@/lib/age"
 import { trackEvent } from "@/lib/session-tracker"
 import type { PipelineProgress } from "@/lib/types/pipeline"
+import { readLastRun, rememberLastRun, restoreLastRun, shapeAnalysisForSession } from "@/lib/results/last-run"
+import { SaveCard, WhySave } from "@/components/account/save-card"
+import { countStep, getMe, saveCurrentRun, type Me } from "@/lib/accounts/client"
 
 interface Step1Data {
   age: string
@@ -137,22 +140,7 @@ function handleAnalysisResult(
   router: ReturnType<typeof useRouter>,
 ) {
   const processingTime = Date.now() - startTime
-  const analysisResults = {
-    differentialDiagnoses: analysis.differentialDiagnoses || [],
-    // Present only when a common explanation passed the display gate.
-    commonExplanations: analysis.commonExplanations || undefined,
-    differentialClusters: analysis.differentialClusters || [],
-    familyEnrichments: analysis.familyEnrichments || undefined,
-    excludedCommonDiagnoses: analysis.excludedCommonDiagnoses || [],
-    dataGaps: analysis.dataGaps || [],
-    recommendedTesting: analysis.recommendedTesting || [],
-    nextSteps: analysis.nextSteps || {},
-    overallAssessment: analysis.overallAssessment || "",
-    patientHypothesisAnalysis: analysis.patientHypothesisAnalysis || null,
-    pipelineMetadata: analysis.pipelineMetadata || null,
-    clarifyingQuestions: analysis.clarifyingQuestions || undefined,
-    lowConfidenceWarning: analysis.lowConfidenceWarning || undefined,
-  }
+  const analysisResults = shapeAnalysisForSession(analysis)
   const analysisMetadata = {
     timestamp: new Date().toLocaleString(),
     processingTime,
@@ -170,6 +158,9 @@ function handleAnalysisResult(
   // pending markers — the results page needs it for the integrative CTA
   // (both the manual button and the review-step opt-in auto-run).
   if (requestId) sessionStorage.setItem("clinicalRequestId", requestId)
+  // The tab's copy disappears when the tab closes; this pointer lets the
+  // results pages fetch the saved run again (lib/results/last-run.ts).
+  if (requestId) rememberLastRun({ requestId, completedAt: Date.now(), inputsKey: inputsFingerprint() })
   sessionStorage.removeItem("pendingAnalysisRequestId")
   sessionStorage.removeItem("pendingAnalysisStartedAt")
   clearPendingRun()
@@ -182,8 +173,14 @@ function handleAnalysisResult(
       top1Confidence: typeof top1?.confidenceScore === "number" ? top1.confidenceScore : undefined,
     },
   })
-  router.push("/results/analysis")
+  // The page decides what happens next: straight to the results for a
+  // signed-in visitor, or the "save your report" step for anyone else.
+  if (onResultReady) onResultReady()
+  else router.push("/results/analysis")
 }
+
+/** Set by the mounted page; see the note at the end of handleAnalysisResult. */
+let onResultReady: (() => void) | null = null
 
 // Durable pointer to the in-flight run, in localStorage so it survives a tab
 // close / browser restart (sessionStorage does not). Lets a returning visitor
@@ -264,6 +261,29 @@ export default function AnalysisPage() {
   const abortControllerRef = useRef<AbortController | null>(null)
   const hasStartedRef = useRef(false)
 
+  // ---- account: offer to save while waiting; ask again when the result is ready ----
+  const [me, setMe] = useState<Me | null>(null) // null = not known yet
+  const [resultReady, setResultReady] = useState(false)
+  useEffect(() => {
+    getMe().then((m) => {
+      setMe(m)
+      if (!m.signedIn) countStep("card_shown")
+    })
+    onResultReady = () => setResultReady(true)
+    return () => {
+      onResultReady = null
+    }
+  }, [])
+  // A signed-in visitor goes straight to the results; the run is saved to their account first.
+  useEffect(() => {
+    if (!resultReady || !me) return
+    if (me.signedIn) {
+      saveCurrentRun().finally(() => router.push("/results/analysis"))
+    } else {
+      countStep("gate_shown")
+    }
+  }, [resultReady, me, router])
+
   useEffect(() => {
     const startAnalysis = async () => {
       if (hasStartedRef.current) return
@@ -281,6 +301,13 @@ export default function AnalysisPage() {
         }
       } catch {
         /* storage unavailable — fall through and run */
+      }
+
+      // SAME CASE, ANALYSED EARLIER (tab or browser was closed since): the
+      // saved run is on the server. Reopen it; do not run the pipeline again.
+      if (readLastRun()?.inputsKey === inputsFingerprint() && (await restoreLastRun())) {
+        router.replace("/results/analysis")
+        return
       }
 
       // EARLY RESUME (returning visitor / reopened tab): if a recent run is
@@ -841,10 +868,59 @@ export default function AnalysisPage() {
     )
   }
 
+  // The result is ready and the visitor has no login: one more chance to keep it.
+  if (resultReady && me && !me.signedIn) {
+    return (
+      <div className="min-h-screen bg-[#f5f0eb] px-4 py-10 sm:py-16">
+        <div className="max-w-lg mx-auto">
+          <p className="text-center text-sm font-semibold uppercase tracking-wider text-[#1a7f4b]">Analysis complete</p>
+          <h1 className="mt-2 text-center font-serif text-3xl sm:text-4xl font-bold text-gray-900">Your result is ready</h1>
+          <SaveCard
+            source="gate"
+            className="mt-6"
+            heading="Save it before you look"
+            intro={<WhySave />}
+            onDone={() => router.push("/results/analysis")}
+          />
+          <p className="mt-5 text-center">
+            <button
+              onClick={() => {
+                countStep("skipped")
+                router.push("/results/analysis")
+              }}
+              className="text-sm text-gray-600 underline hover:text-[#8b2500]"
+            >
+              See result without saving
+            </button>
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <>
       <TestUserGroundTruthBanner />
-      <AnalysisLoading progress={progress} pipelineEvents={pipelineEvents} preTriageSymptoms={preTriageSymptoms} />
+      <AnalysisLoading
+        progress={progress}
+        pipelineEvents={pipelineEvents}
+        preTriageSymptoms={preTriageSymptoms}
+        aside={
+          me === null ? null : me.signedIn ? (
+            <p className="bg-white border border-[#d4c5b0] px-4 py-3 text-sm text-gray-800">
+              Signed in as <span className="font-semibold break-words">{me.account?.email}</span>. This report will be
+              saved to your account when it is ready.
+            </p>
+          ) : (
+            <SaveCard
+              source="waiting"
+              heading="Save your report while you wait"
+              intro={<WhySave />}
+              onDone={(account) => setMe({ signedIn: true, account })}
+            />
+          )
+        }
+      />
       {/* Reassurance: the run now survives disconnects, so leaving is safe. */}
       <div className="fixed bottom-0 inset-x-0 z-40 bg-[#faf6f0] border-t border-[#d4c5b0] px-4 py-2.5 text-center text-xs sm:text-sm text-[#6d1d00]">
         You can safely leave this page — your analysis keeps running and will be here when you come

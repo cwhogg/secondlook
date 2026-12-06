@@ -14,6 +14,7 @@ import { startNewAnalysis } from "@/lib/results/start-new-analysis"
 import { FeedbackModal } from "@/components/feedback-modal"
 import { CommonExplanationsCard } from "@/components/common-explanations-card"
 import type { CommonExplanationsBlock } from "@/lib/types"
+import { IntegrativeStrip } from "@/components/integrative-strip"
 
 interface EvidenceItem {
   finding: string
@@ -500,6 +501,9 @@ export default function PrintReportPage() {
         </div>
       </div>
 
+      <div className="print:hidden max-w-[7.5in] mx-auto px-6 sm:px-10 pt-6">
+        <IntegrativeStrip />
+      </div>
       <div className="print-container max-w-[7.5in] mx-auto px-6 sm:px-10 py-8 sm:py-10 font-serif text-[#1a1a1a]">
         {/* Cover header — branded, professional, with AI-generated badge */}
         <header className="print-cover-header avoid-break mb-8">

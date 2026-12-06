@@ -24,6 +24,8 @@
 import { Redis } from '@upstash/redis';
 import { timingSafeEqual } from 'crypto';
 import type { PatientCase, AnalysisResult } from '../types';
+import { addRunToAccount, getRunClaim } from '../accounts/store';
+import { deleteIntegrativeRun, persistIntegrativeRun } from './integrative-runs';
 
 const KEY_INDEX = 'pr:index';
 const KEY_PREFIX = 'pr:';
@@ -49,6 +51,13 @@ export interface ProdRunRecord {
   ip: string | null;
   userAgent: string | null;
   durationMs: number;
+  /**
+   * Set when the run belongs to an account. Such a run has no expiry: it is
+   * kept until the person deletes it or their account (see lib/accounts/).
+   */
+  accountId?: string;
+  /** Integrative-perspective reports made from this run (int:<id>), oldest first. */
+  integrativeIds?: string[];
   patientCase: PatientCase;
   analysisResult: AnalysisResult;
   /**
@@ -62,6 +71,8 @@ export interface ProdRunRecord {
     answers: unknown[];
     deltas: unknown[];
     refinedAt: string;
+    /** The common-explanations block gated against the refined ranking (absent = none shown). */
+    commonExplanations?: AnalysisResult['commonExplanations'];
   };
   // Denormalized fields for the list view so we don't have to hydrate the
   // full analysisResult to render a row.
@@ -82,6 +93,9 @@ export interface ProdRunSummary {
   id: string;
   createdAt: string;
   ip: string | null;
+  accountId?: string;
+  /** The newest integrative report made from this run, if any. */
+  integrativeId?: string;
   summary: ProdRunRecord['summary'];
 }
 
@@ -112,6 +126,8 @@ function toSummary(record: ProdRunRecord): ProdRunSummary {
     id: record.id,
     createdAt: record.createdAt,
     ip: record.ip,
+    ...(record.accountId ? { accountId: record.accountId } : {}),
+    ...(record.integrativeIds?.length ? { integrativeId: record.integrativeIds[record.integrativeIds.length - 1] } : {}),
     summary: record.summary,
   };
 }
@@ -142,8 +158,27 @@ function trimForStorage(analysisResult: AnalysisResult): AnalysisResult {
 }
 
 /**
- * Persist one analysis run. Best-effort: errors are logged and swallowed
- * so failures here never break the user's analysis response.
+ * Run a storage write up to three times. A single failed request to the
+ * store (timeout, brief outage) would otherwise lose the visitor's report:
+ * they would still see it in the open tab, but it could not be reopened.
+ */
+async function withRetry<T>(label: string, write: () => Promise<T>): Promise<T> {
+  const delays = [400, 1500];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await write();
+    } catch (err: any) {
+      if (attempt >= delays.length) throw err;
+      console.warn(`[prod-runs] ${label} failed (attempt ${attempt + 1}), retrying:`, err?.message);
+      await new Promise((r) => setTimeout(r, delays[attempt]));
+    }
+  }
+}
+
+/**
+ * Persist one analysis run. Each write is retried; if it still fails the
+ * error is logged and swallowed so it never breaks the user's analysis
+ * response.
  */
 export async function saveProdRun(record: ProdRunRecord): Promise<boolean> {
   const redis = getRedis();
@@ -152,10 +187,15 @@ export async function saveProdRun(record: ProdRunRecord): Promise<boolean> {
     return false;
   }
   try {
+    // A visitor who created a login while this run was in flight left a
+    // claim; the run is then saved to their account, without an expiry.
+    const claimedBy = record.accountId || (await getRunClaim(record.id).catch(() => null)) || undefined;
     const trimmed: ProdRunRecord = {
       ...record,
+      ...(claimedBy ? { accountId: claimedBy } : {}),
       analysisResult: trimForStorage(record.analysisResult),
     };
+    const expiry = claimedBy ? {} : { ex: TTL_SECONDS };
     const payload = JSON.stringify(trimmed);
     const score = Date.parse(record.createdAt) || Date.now();
     // Log payload size so we can see in Vercel logs when records get
@@ -167,11 +207,16 @@ export async function saveProdRun(record: ProdRunRecord): Promise<boolean> {
     // Write the full record + lightweight summary (both with TTL), then add
     // to the index. Index entries for already-expired records are dropped on
     // list(). The summary key is what the list view reads — see header note.
-    await redis.set(runKey(record.id), payload, { ex: TTL_SECONDS });
-    await redis.set(summaryKey(record.id), JSON.stringify(toSummary(trimmed)), {
-      ex: TTL_SECONDS,
-    });
-    await redis.zadd(KEY_INDEX, { score, member: record.id });
+    await withRetry(`save ${record.id}`, () =>
+      redis.set(runKey(record.id), payload, expiry),
+    );
+    await withRetry(`summary ${record.id}`, () =>
+      redis.set(summaryKey(record.id), JSON.stringify(toSummary(trimmed)), expiry),
+    );
+    await withRetry(`index ${record.id}`, () =>
+      redis.zadd(KEY_INDEX, { score, member: record.id }),
+    );
+    if (claimedBy) await addRunToAccount(claimedBy, record.id);
     console.log(`[prod-runs] saved ${record.id}`);
     return true;
   } catch (err: any) {
@@ -200,8 +245,12 @@ export async function saveRefinement(
       refinedResult: refined,
       summary: { ...record.summary, refined: true },
     };
-    await redis.set(runKey(id), JSON.stringify(updated), { keepTtl: true });
-    await redis.set(summaryKey(id), JSON.stringify(toSummary(updated)), { keepTtl: true });
+    await withRetry(`refinement ${id}`, () =>
+      redis.set(runKey(id), JSON.stringify(updated), { keepTtl: true }),
+    );
+    await withRetry(`refinement summary ${id}`, () =>
+      redis.set(summaryKey(id), JSON.stringify(toSummary(updated)), { keepTtl: true }),
+    );
     console.log(`[prod-runs] saved refinement for ${id}`);
     return true;
   } catch (err: any) {
@@ -265,9 +314,12 @@ export async function listProdRuns(
     const summary = toSummary(full);
     const ttl = await redis.ttl(runKey(id));
     redis
-      .set(summaryKey(id), JSON.stringify(summary), {
-        ex: typeof ttl === 'number' && ttl > 0 ? ttl : TTL_SECONDS,
-      })
+      .set(
+        summaryKey(id),
+        JSON.stringify(summary),
+        // -1 = no expiry (an account's run): keep it that way.
+        ttl === -1 ? {} : { ex: typeof ttl === 'number' && ttl > 0 ? ttl : TTL_SECONDS },
+      )
       .catch(() => {});
     out[i] = summary;
   }
@@ -292,6 +344,82 @@ export async function getProdRun(id: string): Promise<ProdRunRecord | null> {
   } catch {
     return null;
   }
+}
+
+/** Summaries for a known list of run ids, in the same order; ids with no saved summary are skipped. */
+export async function getProdRunSummaries(ids: string[]): Promise<ProdRunSummary[]> {
+  const redis = getRedis();
+  if (!redis || ids.length === 0) return [];
+  const raw = await redis.mget<(string | null)[]>(...ids.map(summaryKey));
+  const out: ProdRunSummary[] = [];
+  raw.forEach((r) => {
+    if (!r) return;
+    try {
+      out.push(typeof r === 'string' ? JSON.parse(r) : (r as any));
+    } catch {
+      /* skip an unreadable summary */
+    }
+  });
+  return out;
+}
+
+/**
+ * Give a saved run to an account and remove its expiry. Returns
+ * 'attached', 'not-found' (not saved yet, or expired) or 'taken' (it
+ * already belongs to a different account).
+ */
+export async function attachRunToAccount(
+  id: string,
+  accountId: string,
+): Promise<'attached' | 'not-found' | 'taken'> {
+  const redis = getRedis();
+  if (!redis) return 'not-found';
+  const record = await getProdRun(id);
+  if (!record) return 'not-found';
+  if (record.accountId && record.accountId !== accountId) return 'taken';
+  if (!record.accountId) {
+    const updated: ProdRunRecord = { ...record, accountId };
+    // SET without an expiry also clears the 90-day one.
+    await withRetry(`attach ${id}`, () => redis.set(runKey(id), JSON.stringify(updated)));
+    await withRetry(`attach summary ${id}`, () =>
+      redis.set(summaryKey(id), JSON.stringify(toSummary(updated))),
+    );
+  }
+  // Integrative reports made from this run are kept with it.
+  for (const intId of record.integrativeIds || []) await persistIntegrativeRun(intId).catch(() => {});
+  await addRunToAccount(accountId, id);
+  return 'attached';
+}
+
+/**
+ * Record that an integrative report was made from a clinical run, so it can
+ * be found again from the run (results pages, My reports, export) and is
+ * kept or deleted together with it.
+ */
+export async function linkIntegrativeToRun(clinicalRequestId: string, integrativeId: string): Promise<void> {
+  const redis = getRedis();
+  if (!redis) return;
+  const record = await getProdRun(clinicalRequestId);
+  if (!record || record.integrativeIds?.includes(integrativeId)) return;
+  const updated: ProdRunRecord = { ...record, integrativeIds: [...(record.integrativeIds || []), integrativeId] };
+  await withRetry(`link integrative ${clinicalRequestId}`, () =>
+    redis.set(runKey(clinicalRequestId), JSON.stringify(updated), { keepTtl: true }),
+  );
+  await withRetry(`link integrative summary ${clinicalRequestId}`, () =>
+    redis.set(summaryKey(clinicalRequestId), JSON.stringify(toSummary(updated)), { keepTtl: true }),
+  );
+  // A run that belongs to an account has no expiry; neither does its integrative report.
+  if (record.accountId) await persistIntegrativeRun(integrativeId).catch(() => {});
+}
+
+/** Permanently remove a saved run (account deletion, or a person deleting one report). */
+export async function deleteProdRun(id: string): Promise<void> {
+  const redis = getRedis();
+  if (!redis) return;
+  const record = await getProdRun(id);
+  for (const intId of record?.integrativeIds || []) await deleteIntegrativeRun(intId).catch(() => {});
+  await redis.del(runKey(id), summaryKey(id));
+  await redis.zrem(KEY_INDEX, id);
 }
 
 /**

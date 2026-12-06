@@ -29,6 +29,8 @@ import {
 } from "@/lib/results/where-to-get-it"
 import { startNewAnalysis } from "@/lib/results/start-new-analysis"
 import { TestUserGroundTruthBanner } from "@/components/test-user-ground-truth-banner"
+import { IntegrativeStrip } from "@/components/integrative-strip"
+import { AskAbout, AssistantStrip } from "@/components/assistant/ask-about"
 
 interface RecommendedTest {
   testType: string
@@ -134,6 +136,8 @@ export default function NextStepsPage() {
     <div className="min-h-screen bg-[#f5f0eb]">
       <TestUserGroundTruthBanner />
       <div className="max-w-4xl mx-auto px-4 py-6 sm:py-10 pb-28 sm:pb-32 space-y-6 sm:space-y-8">
+        <AssistantStrip />
+        <IntegrativeStrip />
         {/* Header */}
         <div className="bg-[#8b2500] text-white p-5 sm:p-8">
           <div className="mb-2">
@@ -198,6 +202,7 @@ export default function NextStepsPage() {
                           <h3 className="font-bold text-[#1a1a1a] text-lg sm:text-xl leading-tight">
                             {test.testName}
                           </h3>
+                          <AskAbout about={`Recommended test: ${test.testName}`} className="mt-1.5" />
                         </div>
                       </div>
 

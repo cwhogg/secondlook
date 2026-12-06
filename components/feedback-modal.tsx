@@ -287,7 +287,7 @@ export function FeedbackModal({
           <span className="text-xs text-gray-500">
             {email.trim()
               ? "I'll only use your email to follow up personally."
-              : "Your feedback is anonymous."}
+              : "We do not attach your name or email unless you add one."}
           </span>
           <button
             onClick={advance}

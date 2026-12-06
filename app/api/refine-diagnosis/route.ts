@@ -361,6 +361,7 @@ export async function POST(request: NextRequest) {
           answers,
           deltas,
           refinedAt: refinedAnalysis.refinement!.refinedAt,
+          commonExplanations: refinedAnalysis.commonExplanations,
         });
       } catch (saveErr: any) {
         console.warn(`[${requestId}] refinement persistence threw (non-fatal):`, saveErr?.message);

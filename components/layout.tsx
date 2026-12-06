@@ -4,6 +4,7 @@ import React from "react"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { AccountLink } from "@/components/account/account-link"
 import { TestUserGroundTruthBanner } from "@/components/test-user-ground-truth-banner"
 
 interface LayoutProps {
@@ -44,6 +45,7 @@ const Layout = React.forwardRef<HTMLDivElement, LayoutProps>(
                 </Link>
                 {title && <h1 className="text-lg font-semibold text-neutral-900 truncate hidden sm:block">{title}</h1>}
               </div>
+              <AccountLink className="text-sm font-semibold text-[#8b2500] hover:text-[#6d1d00] underline-offset-4 hover:underline whitespace-nowrap" />
             </div>
           </div>
         </header>

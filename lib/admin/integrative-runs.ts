@@ -58,3 +58,37 @@ export async function getIntegrativeRun(id: string): Promise<IntegrativeAnalysis
     return null;
   }
 }
+
+/** Remove the 90-day expiry: the report now belongs to an account and is kept until deleted. */
+export async function persistIntegrativeRun(id: string): Promise<void> {
+  const redis = getRedis();
+  if (!redis) return;
+  await redis.persist(runKey(id));
+}
+
+export async function deleteIntegrativeRun(id: string): Promise<void> {
+  const redis = getRedis();
+  if (!redis) return;
+  await redis.del(runKey(id));
+}
+
+/**
+ * One integrative run per clinical run at a time. Returns true when the
+ * caller may start one; false when another started within the last few
+ * minutes and has not finished.
+ */
+export async function beginIntegrativeRun(clinicalRequestId: string): Promise<boolean> {
+  const redis = getRedis();
+  if (!redis) return true;
+  try {
+    return (await redis.set(`intrun:${clinicalRequestId}`, '1', { nx: true, ex: 300 })) === 'OK';
+  } catch {
+    return true;
+  }
+}
+
+export async function endIntegrativeRun(clinicalRequestId: string): Promise<void> {
+  const redis = getRedis();
+  if (!redis) return;
+  await redis.del(`intrun:${clinicalRequestId}`).catch(() => {});
+}

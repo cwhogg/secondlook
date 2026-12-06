@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Sparkles, ArrowRight, Loader2, CheckCircle } from "lucide-react"
+import { findIntegrativeId, runIntegrative } from "@/lib/results/integrative-client"
 
 interface Props {
   clinicalRequestId: string
@@ -13,94 +14,103 @@ interface Props {
    * primary answer; the integrative report surfaces here when ready.
    */
   optedIn?: boolean
+  /**
+   * "card" is the full explanation (foot of the results page). "strip" is a
+   * one-row version for the top of the results, next-steps and report pages,
+   * so the integrative perspective is seen without scrolling past the list.
+   */
+  variant?: "card" | "strip"
 }
 
-type RunState = "idle" | "running" | "ready" | "error"
+type RunState = "checking" | "idle" | "running" | "ready" | "error"
 
-export function IntegrativeCTACard({ clinicalRequestId, optedIn = false }: Props) {
+export function IntegrativeCTACard({ clinicalRequestId, optedIn = false, variant = "card" }: Props) {
   const router = useRouter()
-  const [state, setState] = useState<RunState>("idle")
+  const [state, setState] = useState<RunState>("checking")
   const [integrativeId, setIntegrativeId] = useState("")
-  const startedRef = useRef(false)
 
-  // Auto-run for opted-in users. Dedup per clinical run via sessionStorage so
-  // a results-page reload doesn't kick a duplicate (and paid) run.
+  // Show an existing report first; otherwise auto-run for opted-in users. The
+  // server returns the saved report or refuses a second concurrent run, so
+  // several copies of this component (and a page reload) never pay twice.
   useEffect(() => {
-    if (!optedIn || !clinicalRequestId || startedRef.current) return
-    startedRef.current = true
-
-    const cacheKey = `integrativeRunFor:${clinicalRequestId}`
-    try {
-      const prior = sessionStorage.getItem(cacheKey)
-      if (prior) {
-        setIntegrativeId(prior)
-        setState("ready")
-        return
-      }
-    } catch {
-      /* sessionStorage unavailable — proceed to run */
-    }
-
+    if (!clinicalRequestId) return
+    // No "already started" guard here: React may run this effect twice in
+    // development, and the server makes a repeated start harmless.
     let cancelled = false
-    setState("running")
     ;(async () => {
+      const existing = await findIntegrativeId(clinicalRequestId)
+      if (cancelled) return
+      if (existing) {
+        setIntegrativeId(existing)
+        return setState("ready")
+      }
+      if (!optedIn) return setState("idle")
+      setState("running")
       try {
-        const res = await fetch("/api/analyze-integrative-v1", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", accept: "text/event-stream" },
-          body: JSON.stringify({ clinicalRequestId }),
-        })
-        if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`)
-        const reader = res.body.getReader()
-        const decoder = new TextDecoder()
-        let buffer = ""
-        while (!cancelled) {
-          const { value, done } = await reader.read()
-          if (done) break
-          buffer += decoder.decode(value, { stream: true })
-          const events = buffer.split("\n\n")
-          buffer = events.pop() || ""
-          for (const raw of events) {
-            const line = raw.split("\n").find((l) => l.startsWith("data: "))
-            if (!line) continue
-            let msg: any
-            try {
-              msg = JSON.parse(line.slice(6))
-            } catch {
-              continue
-            }
-            if (msg.type === "result" && msg.requestId) {
-              try {
-                sessionStorage.setItem(cacheKey, msg.requestId)
-              } catch {
-                /* ignore */
-              }
-              if (!cancelled) {
-                setIntegrativeId(msg.requestId)
-                setState("ready")
-              }
-              return
-            }
-            if (msg.type === "error") throw new Error(msg.error || "Pipeline error")
-          }
+        const id = await runIntegrative(clinicalRequestId, () => cancelled)
+        if (cancelled) return
+        if (id) {
+          setIntegrativeId(id)
+          setState("ready")
+        } else {
+          setState("error")
         }
       } catch {
         if (!cancelled) setState("error")
       }
     })()
-
     return () => {
       cancelled = true
     }
   }, [optedIn, clinicalRequestId])
 
-  if (!clinicalRequestId) return null
+  if (!clinicalRequestId || state === "checking") return null
 
   const runManually = () => {
     router.push(`/analysis-integrative?clinicalRequestId=${encodeURIComponent(clinicalRequestId)}`)
   }
   const openReport = () => {
     router.push(`/results/integrative/${integrativeId}`)
+  }
+
+  const button =
+    "inline-flex items-center gap-2 rounded-md bg-amber-800 px-5 py-2.5 text-sm font-medium text-white hover:bg-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
+  const action =
+    state === "running" ? (
+      <div className="inline-flex items-center gap-2 rounded-md bg-amber-100 px-5 py-2.5 text-sm font-medium text-amber-900">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        Preparing your integrative perspective… (~60–90 seconds)
+      </div>
+    ) : state === "ready" ? (
+      <button onClick={openReport} className={button}>
+        <CheckCircle className="h-4 w-4" />
+        {variant === "strip" ? "View your integrative report" : "Your integrative report is ready — view it"}
+      </button>
+    ) : (
+      <button onClick={runManually} className={button}>
+        {variant === "strip" ? "Add it, free" : "Run integrative panel"}
+        <ArrowRight className="h-4 w-4" />
+      </button>
+    )
+
+  if (variant === "strip") {
+    return (
+      <div className="print:hidden mb-6 sm:mb-8 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 px-4 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          <Sparkles className="h-5 w-5 text-amber-800 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="font-serif text-lg text-slate-900 leading-snug">
+              {state === "ready" ? "Your integrative-medicine perspective is ready" : "Also see an integrative-medicine perspective"}
+            </p>
+            <p className="text-sm text-slate-700">
+              Five complementary practitioners review the same case: root-cause ideas, tests and approaches to discuss
+              with a licensed practitioner. A complementary view, not a diagnosis.
+            </p>
+          </div>
+        </div>
+        <div className="shrink-0">{action}</div>
+      </div>
+    )
   }
 
   // Header copy shifts depending on whether they asked for this earlier.
@@ -128,39 +138,12 @@ export function IntegrativeCTACard({ clinicalRequestId, optedIn = false }: Props
             complementary view of your case, not a diagnosis.
           </p>
 
-          {state === "running" && (
-            <div className="inline-flex items-center gap-2 rounded-md bg-amber-100 px-5 py-2.5 text-sm font-medium text-amber-900">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Preparing your integrative perspective… (~60–90 seconds)
+          {state === "error" && (
+            <div className="mb-3 text-sm text-amber-900">
+              We couldn&rsquo;t start the integrative panel automatically. You can run it now:
             </div>
           )}
-
-          {state === "ready" && (
-            <button
-              onClick={openReport}
-              className="inline-flex items-center gap-2 rounded-md bg-amber-800 px-5 py-2.5 text-sm font-medium text-white hover:bg-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
-            >
-              <CheckCircle className="h-4 w-4" />
-              Your integrative report is ready — view it
-            </button>
-          )}
-
-          {(state === "idle" || state === "error") && (
-            <>
-              {state === "error" && (
-                <div className="mb-3 text-sm text-amber-900">
-                  We couldn&rsquo;t start the integrative panel automatically. You can run it now:
-                </div>
-              )}
-              <button
-                onClick={runManually}
-                className="inline-flex items-center gap-2 rounded-md bg-amber-800 px-5 py-2.5 text-sm font-medium text-white hover:bg-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
-              >
-                Run integrative panel
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </>
-          )}
+          {action}
 
           <div className="mt-4 text-xs text-slate-600 leading-relaxed">
             The clinical differential above remains the primary answer. This integrative report

@@ -170,9 +170,12 @@ const SECTIONS: Section[] = [
         a: (
           <>
             Yes. The text you enter is processed by AI models to generate your
-            report and is stored securely for up to 90 days so we can debug
-            errors and improve the pipeline. We do not sell your data, share it
-            for advertising, or make it accessible outside our team. The full
+            report. Without a login, it is stored securely for up to 90 days so
+            we can debug errors and improve the pipeline. If you create a free
+            login, your answers and reports are kept in your account until you
+            delete them, and you can download or delete everything at any
+            time. We do not sell your data, share it for advertising, or make
+            it accessible outside our team. The full
             details are in our{" "}
             <Link
               href="/legal/privacy"
@@ -184,7 +187,7 @@ const SECTIONS: Section[] = [
           </>
         ),
         aPlain:
-          "The text you enter is processed by AI models to generate your report and is stored securely for up to 90 days for debugging and pipeline improvement. We do not sell your data, share it for advertising, or make it accessible outside our team. Full details in the privacy policy.",
+          "The text you enter is processed by AI models to generate your report. Without a login, it is stored securely for up to 90 days for debugging and pipeline improvement. If you create a free login, your answers and reports are kept in your account until you delete them. We do not sell your data, share it for advertising, or make it accessible outside our team. Full details in the privacy policy.",
       },
       {
         q: "Which AI models process my case?",
@@ -194,11 +197,16 @@ const SECTIONS: Section[] = [
             standard API terms &mdash; not their public consumer products.
             Neither vendor uses API traffic for model training. Your case is
             processed to generate your report and is not used to train any AI
-            model.
+            model. When you ask the assistant a question, SecondLook may also
+            search public medical references (the U.S. National Library of
+            Medicine&rsquo;s PubMed and ClinVar, ClinicalTrials.gov, and the
+            FDA&rsquo;s drug-label database). Those searches contain only a
+            medical term, such as a condition or a gene variant, never your
+            story.
           </>
         ),
         aPlain:
-          "SecondLook uses OpenAI and Anthropic (Claude) models under their standard API terms. Neither vendor uses API traffic for model training. Your case is processed to generate your report and is not used to train any AI model.",
+          "SecondLook uses OpenAI and Anthropic (Claude) models under their standard API terms. Neither vendor uses API traffic for model training. Your case is processed to generate your report and is not used to train any AI model. When you ask the assistant a question, SecondLook may also search public medical references (PubMed, ClinVar, ClinicalTrials.gov, FDA drug labels) using only a medical term, never your story.",
       },
       {
         q: "Is this HIPAA-compliant?",
@@ -222,8 +230,11 @@ const SECTIONS: Section[] = [
         q: "Can I delete my data?",
         a: (
           <>
-            Yes. Request deletion at any time by emailing us and we&rsquo;ll
-            remove your case within 7 business days. See the{" "}
+            Yes. If you have a login, the My reports page lets you download
+            everything saved in your account, delete a single report, or
+            delete the account with everything in it, and it takes effect
+            immediately. Without a login, email us and we&rsquo;ll remove your
+            case within 7 business days. See the{" "}
             <Link
               href="/legal/privacy"
               className="text-[#8b2500] underline"
@@ -234,7 +245,7 @@ const SECTIONS: Section[] = [
           </>
         ),
         aPlain:
-          "Yes. Email us to request deletion; we remove your case within 7 business days. Contact details in the privacy policy.",
+          "Yes. With a login, you can download or delete your reports and your account yourself from the My reports page, effective immediately. Without a login, email us to request deletion; we remove your case within 7 business days. Contact details in the privacy policy.",
       },
     ],
   },
@@ -301,15 +312,64 @@ const SECTIONS: Section[] = [
           "Yes. You can upload a photograph of a visible finding (rash, redness, swelling) or a medical imaging study (X-ray, CT, MRI, ultrasound) on the Photos and Imaging step. SecondLook describes what is visible in clinical terms and adds it to the case narrative.",
       },
       {
-        q: "How much does SecondLook cost?",
+        q: "Do I need a login?",
         a: (
           <>
-            Free while we&rsquo;re in early access &mdash; no signup, no login,
-            no card required.
+            No. You can run an analysis and see your result without one.
+            While your analysis runs, SecondLook offers a free login (an email
+            and a password) so your answers and report are not lost when you
+            close the page. With it you can open your reports on any device,
+            ask the assistant questions, and add new results later. If you
+            would rather not, choose &ldquo;See result without saving.&rdquo;
           </>
         ),
         aPlain:
-          "Free while we are in early access. No signup, no login, no card required.",
+          "No. You can run an analysis and see your result without one. A free login (email and password) keeps your answers and reports so you can open them on any device, ask the assistant questions, and add new results later.",
+      },
+      {
+        q: "Can I ask questions about my report?",
+        a: (
+          <>
+            Yes, with a free login. The SecondLook assistant answers from two
+            kinds of material and marks which is which: your own report and
+            what you entered, and sources it looks up for your question
+            (PubMed, ClinVar, ClinicalTrials.gov, FDA drug labels, and the
+            SecondLook knowledge base). Every statement about a condition
+            shows its source and date. When the sources do not settle
+            something, the assistant says it is &ldquo;not established&rdquo;
+            rather than guessing. Each answer is checked twice before you see
+            it, and it can still be wrong, so treat it as preparation for a
+            conversation with your clinician.
+          </>
+        ),
+        aPlain:
+          "Yes, with a free login. The SecondLook assistant answers from your own report and from sources it looks up for your question (PubMed, ClinVar, ClinicalTrials.gov, FDA drug labels, and the SecondLook knowledge base). Statements about a condition show their source and date, and the assistant says 'not established' when the sources do not settle something. Answers are checked before you see them and can still be wrong; use them to prepare for a conversation with your clinician.",
+      },
+      {
+        q: "What happens when I get new test results?",
+        a: (
+          <>
+            Add them to your case from the assistant page, as a typed note or
+            an upload. SecondLook shows you what it read so you can correct
+            it before it is saved. The assistant then uses it when answering,
+            and &ldquo;Update my analysis&rdquo; runs a fresh analysis on your
+            original answers plus what you added and shows what moved. Your
+            earlier report is kept.
+          </>
+        ),
+        aPlain:
+          "Add them to your case from the assistant page, as a typed note or an upload. You check what was read before it is saved. The assistant then uses it, and 'Update my analysis' runs a fresh analysis on the fuller case and shows what moved. Your earlier report is kept.",
+      },
+      {
+        q: "How much does SecondLook cost?",
+        a: (
+          <>
+            Free while we&rsquo;re in early access, with no card required.
+            That includes the login and the assistant.
+          </>
+        ),
+        aPlain:
+          "Free while we are in early access, with no card required. That includes the login and the assistant.",
       },
     ],
   },

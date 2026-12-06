@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { AccountLink } from "@/components/account/account-link"
 import {
   ArrowRight,
   Shield,
@@ -94,7 +95,7 @@ const jsonLd = {
           name: "Is my health data secure?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "The text you enter is processed by AI models to generate your report and is stored securely for up to 90 days so we can debug errors and improve the pipeline. We do not sell your data, share it for advertising, or make it accessible outside our team. See our privacy policy and FAQ for details.",
+            text: "The text you enter is processed by AI models to generate your report. Without a login, it is stored securely for up to 90 days so we can debug errors and improve the pipeline. If you create a free login, your answers and reports are kept in your account until you delete them. We do not sell your data, share it for advertising, or make it accessible outside our team. See our privacy policy and FAQ for details.",
           },
         },
         {
@@ -102,7 +103,23 @@ const jsonLd = {
           name: "How much does SecondLook cost?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "SecondLook is currently free during our early access period. We want to make rare disease diagnostic guidance accessible to everyone while we continue to improve our platform.",
+            text: "SecondLook is currently free during our early access period, including the login and the assistant. We want to make rare disease diagnostic guidance accessible to everyone while we continue to improve our platform.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Do I need an account to use SecondLook?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "No. You can run an analysis and see your result without a login. Creating a free login, with an email and a password, keeps your answers and reports so you can open them on any device, ask the assistant questions, and add new results later. You can download or delete everything at any time.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Can I ask questions about my report?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Yes. With a free login, the SecondLook assistant answers questions about your report. It answers from your own report and from sources it looks up for your question, such as PubMed, ClinVar, ClinicalTrials.gov and FDA drug labels, shows each source, and says when something is not established. It is educational and does not replace your doctor.",
           },
         },
       ],
@@ -340,6 +357,7 @@ export default function HomePage() {
             >
               Resources
             </Link>
+            <AccountLink className="font-sans text-[0.82rem] font-medium text-[#5a5a5a] uppercase tracking-[0.03em] hover:text-[#1a1a1a] transition-colors" />
             <Link
               href="/step-1"
               className="font-sans text-[0.82rem] font-medium text-[#8b2500] uppercase tracking-[0.03em] pb-[2px] border-b border-[#8b2500] hover:text-[#6d1d00] hover:border-[#6d1d00] transition-colors"
@@ -388,7 +406,7 @@ export default function HomePage() {
 
             <div className="mt-3 sm:mt-5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
               <span className="font-sans text-[0.72rem] text-[#999] tracking-[0.02em]">
-                ~10 minutes. No login. No cost.
+                ~10 minutes. No login required. No cost.
               </span>
               <Link
                 href="/faq"
@@ -602,6 +620,49 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* After the report: login + assistant. */}
+      <section className="py-12 sm:py-16 bg-white border-y border-[#e5ddd3]">
+        <div className="max-w-[960px] mx-auto px-4 sm:px-8">
+          <div className="text-center mb-8 sm:mb-12">
+            <div className="inline-flex items-center gap-1.5 mb-4 px-3 py-1 bg-white border border-[#d4c5b0]">
+              <span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">
+                After your report
+              </span>
+            </div>
+            <h2 className="font-serif text-[1.6rem] sm:text-[2.2rem] font-normal text-[#1a1a1a] leading-tight mb-4">
+              A second look that stays with you
+            </h2>
+            <p className="font-serif-body text-base sm:text-lg text-[#5a5a5a] max-w-2xl mx-auto leading-relaxed">
+              A report raises questions. With a free login, SecondLook keeps your case and helps you work through it between appointments.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
+            {[
+              {
+                title: "Ask about your report",
+                body: "Why is this condition first? What does this test show? The SecondLook assistant answers from your own report and from sources it looks up for your question, such as PubMed, ClinVar and FDA drug labels. It shows each source, and says so when something is not established.",
+              },
+              {
+                title: "Keep it and come back",
+                body: "Your answers and reports are saved to your login, so you can open them on any device before an appointment. Tick off the tests and referrals as you go. Download or delete everything whenever you like.",
+              },
+              {
+                title: "Add new results",
+                body: "When a test comes back or something changes, add it to your case. You check what was read before it is saved, then update the analysis and see what moved.",
+              },
+            ].map((card) => (
+              <div key={card.title} className="bg-[#fdfbf8] border border-[#d4c5b0] p-5 sm:p-6">
+                <h3 className="font-serif text-lg sm:text-xl text-[#1a1a1a] mb-2">{card.title}</h3>
+                <p className="font-serif-body text-sm sm:text-base text-[#5a5a5a] leading-relaxed">{card.body}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-6 text-center font-sans text-[0.78rem] text-[#777] tracking-[0.01em]">
+            A login is optional. You can see your result without one. The assistant is educational and does not replace your doctor.
+          </p>
+        </div>
+      </section>
+
       {/* Divider */}
       <div className="py-8">
         <GoldDivider />
@@ -705,7 +766,7 @@ export default function HomePage() {
             You&rsquo;ve carried this long enough.
           </h2>
           <p className="font-serif-body text-[1.05rem] text-[#5a5a5a] leading-relaxed mb-9">
-            Ten minutes of your time. A ranked list of what might be going on, and the specific tests that could confirm each one. Free while we&rsquo;re in early access.
+            Ten minutes of your time. A ranked list of what might be going on, the specific tests that could confirm each one, and an assistant to help you make sense of it. Free while we&rsquo;re in early access.
           </p>
           <Link
             href="/step-1"

@@ -25,6 +25,12 @@ const CONSENT_TEXTS: Record<string, { analysis: string; acknowledgments: string 
     acknowledgments:
       'By clicking Start my analysis, you confirm you are 18 or older, that the information you entered is accurate and that you are authorized to submit it (about yourself, or about someone you legally represent), and you understand that SecondLook is an educational research preview — not a medical device, not a substitute for evaluation, diagnosis, or treatment by a licensed clinician, and does not create a clinician–patient relationship.',
   },
+  '2026-12-05-accounts-v3': {
+    analysis:
+      'I consent to AI analysis of the information I provided. My symptom narrative will be processed by OpenAI and Anthropic language models. It is stored for up to 90 days, or, if I create a login, in my account until I delete it.',
+    acknowledgments:
+      'By clicking Start my analysis, you confirm you are 18 or older, that the information you entered is accurate and that you are authorized to submit it (about yourself, or about someone you legally represent), and you understand that SecondLook is an educational research preview — not a medical device, not a substitute for evaluation, diagnosis, or treatment by a licensed clinician, and does not create a clinician–patient relationship.',
+  },
 };
 
 const bodySchema = z.object({

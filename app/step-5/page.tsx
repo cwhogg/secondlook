@@ -17,7 +17,7 @@ interface Step6Data {
 
 // Bump when the consent wording changes; stored with each submit so a
 // consent record can be tied to the exact text the user agreed to.
-const CONSENT_VERSION = "2026-08-23-clickwrap-v2"
+const CONSENT_VERSION = "2026-12-05-accounts-v3"
 
 export default function Step5() {
   const router = useRouter()
@@ -282,8 +282,8 @@ export default function Step5() {
                   />
                   <span className="text-gray-800">
                     I consent to AI analysis of the information I provided. My symptom narrative
-                    will be processed by OpenAI and Anthropic language models and stored for up to
-                    90 days. See the{" "}
+                    will be processed by OpenAI and Anthropic language models. It is stored for up
+                    to 90 days, or, if I create a login, in my account until I delete it. See the{" "}
                     <Link href="/legal/privacy" className="text-[#8b2500] underline" target="_blank">
                       Privacy Policy
                     </Link>{" "}

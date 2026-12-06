@@ -42,6 +42,12 @@ export const MODELS = {
   integrativeSynth: 'claude-opus-5-5',
 
   // ---- Content + test harness (Anthropic) ----
+  // Post-report assistant (lib/assistant/). The checker is deliberately a
+  // different vendor's model from the writer, so the two do not share blind spots.
+  assistantPlanner: 'claude-sonnet-5-5',
+  assistantWriter: 'claude-opus-5-5',
+  assistantChecker: 'gpt-4.1',
+
   harnessDefault: 'claude-sonnet-5-5',
   blogWriter: 'claude-sonnet-5-5',
 

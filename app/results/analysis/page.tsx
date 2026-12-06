@@ -9,6 +9,7 @@ import { TestUserGroundTruthBanner } from "@/components/test-user-ground-truth-b
 import { IntegrativeCTACard } from "@/components/integrative-cta-card"
 import { CommonExplanationsCard } from "@/components/common-explanations-card"
 import type { CommonExplanationsBlock } from "@/lib/types"
+import { AskAbout, AssistantStrip } from "@/components/assistant/ask-about"
 
 interface FamilyEnrichmentData {
   familyName: string
@@ -312,6 +313,14 @@ export default function AnalysisResultsPage() {
           </div>
         </div>
 
+        <AssistantStrip />
+
+        {/* Integrative perspective, where it is seen without scrolling past the list.
+            The full explanation is the card at the foot of the page. */}
+        {clinicalRequestId && (
+          <IntegrativeCTACard clinicalRequestId={clinicalRequestId} optedIn={integrativeOptIn} variant="strip" />
+        )}
+
         {/* Common explanations — renders nothing unless one passed the gate */}
         <CommonExplanationsCard block={commonBlock} />
 
@@ -382,6 +391,7 @@ export default function AnalysisResultsPage() {
               {isExpanded && (
               <div id={`diagnosis-body-${index}`} className="px-5 md:px-6 pb-5 md:pb-6 pt-0">
               <p className="text-sm sm:text-base text-gray-600 mb-4 sm:mb-6 leading-relaxed">{condition.description}</p>
+              <AskAbout about={`Condition on my list: ${condition.name}`} className="mb-4 sm:mb-6" />
 
               {/* Family enrichment callout */}
               {(() => {

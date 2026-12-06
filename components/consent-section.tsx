@@ -108,8 +108,8 @@ export function ConsentSection({
           <div className="text-sm text-[#6d1d00]">
             <p className="font-medium mb-1">Your Privacy is Protected</p>
             <p>
-              Your medical information is processed securely and is not stored permanently. This analysis is
-              confidential and for your personal use only.
+              Your medical information is processed securely. It is kept for up to 90 days, or in your account
+              until you delete it if you create a login. This analysis is for your personal use only.
             </p>
           </div>
         </div>

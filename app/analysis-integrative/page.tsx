@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic"
 
-import { Suspense, useState, useEffect, useRef } from "react"
+import { Suspense, useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Layout } from "@/components/layout"
 import { runIntegrative } from "@/lib/results/integrative-client"
@@ -29,7 +29,6 @@ function AnalysisIntegrativeInner() {
   const [phase, setPhase] = useState<"idle" | "specialists" | "synthesis" | "complete" | "error">("idle")
   const [errorMessage, setErrorMessage] = useState<string>("")
   const [doneSpecialties, setDoneSpecialties] = useState<Set<string>>(new Set())
-  const startedRef = useRef(false)
 
   useEffect(() => {
     if (!clinicalRequestId) {
@@ -37,9 +36,10 @@ function AnalysisIntegrativeInner() {
       setErrorMessage("Missing clinical run ID. Return to your results and click the integrative-perspective button again.")
       return
     }
-    if (startedRef.current) return
-    startedRef.current = true
-
+    // No "already started" guard: React runs this effect twice in development
+    // and cancels the first run, so a guard would leave the page waiting
+    // forever. The server makes a repeated start harmless (it reports the run
+    // in flight, or returns the saved report).
     let cancelled = false
     ;(async () => {
       try {

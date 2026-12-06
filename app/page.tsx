@@ -1,15 +1,10 @@
+import type React from "react"
 import Link from "next/link"
 import { AccountLink } from "@/components/account/account-link"
 import {
   ArrowRight,
-  Shield,
-  CheckCircle,
-  Lock,
   Sparkles,
-  Zap,
-  Heart,
   BookOpen,
-  FlaskConical,
   Upload,
   Search,
   Database,
@@ -19,9 +14,11 @@ import {
   CheckSquare,
   TestTubes,
   FileCheck,
-  ChevronDown,
-  AlertTriangle,
+  Check,
   Clock,
+  ShieldCheck,
+  Download,
+  Lock,
 } from "lucide-react"
 import { getAllContent } from "@/lib/content"
 
@@ -111,7 +108,7 @@ const jsonLd = {
           name: "Do I need an account to use SecondLook?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "No. You can run an analysis and see your result without a login. Creating a free login, with an email and a password, keeps your answers and reports so you can open them on any device, ask the assistant questions, and add new results later. You can download or delete everything at any time.",
+            text: "A free account, with an email and a password, is the best way to use SecondLook. It keeps your answers and reports behind your password, lets you open them on any device, ask questions about your report, and add new results later. You can download or delete everything at any time. If you would rather not create one, you can still see your result.",
           },
         },
         {
@@ -127,69 +124,196 @@ const jsonLd = {
   ],
 }
 
-// DNA Helix SVG Component
-function DNAHelix() {
+// Section header used by every section: boxed kicker, sentence-case h2, optional lede.
+function SectionHead({ kicker, title, lede }: { kicker: string; title: string; lede?: string }) {
   return (
-    <svg viewBox="0 0 400 480" xmlns="http://www.w3.org/2000/svg" fill="none" className="w-full max-w-[380px] h-auto">
-      {/* Outer frame */}
-      <rect x="40" y="20" width="320" height="440" stroke="#d4c5b0" strokeWidth="1" fill="none"/>
-      <rect x="48" y="28" width="304" height="424" stroke="#c9a96e" strokeWidth="0.5" fill="none"/>
+    <div className="text-center mb-8 sm:mb-12">
+      <div className="inline-flex items-center gap-1.5 mb-4 px-3 py-1 bg-white border border-[#d4c5b0]">
+        <span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">{kicker}</span>
+      </div>
+      <h2 className="font-serif text-[1.6rem] sm:text-[2.2rem] font-normal text-[#1a1a1a] leading-tight">{title}</h2>
+      {lede && (
+        <p className="mt-4 font-serif-body text-base sm:text-lg text-[#5a5a5a] max-w-2xl mx-auto leading-relaxed">{lede}</p>
+      )}
+    </div>
+  )
+}
 
-      {/* DNA-inspired double helix, left strand */}
-      <path d="M140,60 C140,100 260,120 260,160 C260,200 140,220 140,260 C140,300 260,320 260,360 C260,400 140,420 140,440"
-            stroke="#8b2500" strokeWidth="1.5" fill="none" opacity="0.8"/>
-      {/* DNA-inspired double helix, right strand */}
-      <path d="M260,60 C260,100 140,120 140,160 C140,200 260,220 260,260 C260,300 140,320 140,360 C140,400 260,420 260,440"
-            stroke="#c9a96e" strokeWidth="1.5" fill="none" opacity="0.7"/>
+// The example panels below illustrate what a visitor receives. They use one
+// made-up patient and are labelled "Example"; they are not a real case.
+function ExamplePanel({ title, children, shadow = true }: { title: string; children: React.ReactNode; shadow?: boolean }) {
+  return (
+    <div className={`bg-white border border-[#d4c5b0] font-sans text-[13px] leading-snug text-[#1a1a1a] ${shadow ? "sm:shadow-[10px_10px_0_#faf6f0,10px_10px_0_1px_#d4c5b0]" : ""}`}>
+      <div className="flex justify-between gap-3 px-4 py-2.5 border-b border-[#d4c5b0]">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5a5a5a]">{title}</span>
+        <span className="text-[11px] text-[#5a5a5a]">Example</span>
+      </div>
+      {children}
+    </div>
+  )
+}
 
-      {/* Cross rungs */}
-      <line x1="158" y1="90" x2="242" y2="90" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="168" y1="110" x2="232" y2="110" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="190" y1="130" x2="210" y2="130" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="168" y1="150" x2="232" y2="150" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="158" y1="170" x2="242" y2="170" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="168" y1="190" x2="232" y2="190" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="190" y1="210" x2="210" y2="210" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="168" y1="230" x2="232" y2="230" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="158" y1="250" x2="242" y2="250" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="168" y1="270" x2="232" y2="270" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="190" y1="290" x2="210" y2="290" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="168" y1="310" x2="232" y2="310" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="158" y1="330" x2="242" y2="330" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="168" y1="350" x2="232" y2="350" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="190" y1="370" x2="210" y2="370" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="168" y1="390" x2="232" y2="390" stroke="#d4c5b0" strokeWidth="0.75"/>
-      <line x1="158" y1="410" x2="242" y2="410" stroke="#d4c5b0" strokeWidth="0.75"/>
+const EXAMPLE_LIST = [
+  { name: "Myasthenia gravis", score: 85, why: "Eyelid droop and double vision that worsen through the day; chewing and arm weakness that recover with rest.", test: "Test to ask about: acetylcholine receptor antibody blood test" },
+  { name: "Lambert-Eaton myasthenic syndrome", score: 35, why: "Less likely: no dry mouth, and strength does not improve with brief effort." },
+  { name: "Congenital myasthenic syndrome", score: 20, why: "Less likely: began in adulthood, no family history." },
+]
 
-      {/* Small diamond accents along the helix */}
-      <rect x="196" y="86" width="8" height="8" transform="rotate(45 200 90)" fill="#8b2500" opacity="0.4"/>
-      <rect x="196" y="166" width="8" height="8" transform="rotate(45 200 170)" fill="#c9a96e" opacity="0.5"/>
-      <rect x="196" y="246" width="8" height="8" transform="rotate(45 200 250)" fill="#8b2500" opacity="0.4"/>
-      <rect x="196" y="326" width="8" height="8" transform="rotate(45 200 330)" fill="#c9a96e" opacity="0.5"/>
-      <rect x="196" y="406" width="8" height="8" transform="rotate(45 200 410)" fill="#8b2500" opacity="0.4"/>
+function ExampleReport() {
+  return (
+    <ExamplePanel title="Your ranked list">
+      {EXAMPLE_LIST.map((d, i) => (
+        <div key={d.name} className="grid grid-cols-[28px_1fr_auto] gap-3 px-4 py-3 border-b border-[#d4c5b0]">
+          <div className={`w-7 h-7 grid place-items-center font-semibold ${i === 0 ? "bg-[#8b2500] text-white" : "bg-[#faf1ea] text-[#8b2500]"}`}>{i + 1}</div>
+          <div className="min-w-0">
+            <div className="font-serif text-base font-medium leading-tight">{d.name}</div>
+            <div className="mt-1 text-[#5a5a5a]">{d.why}</div>
+            {d.test && <div className="mt-2 inline-block bg-[#faf1ea] text-[#8b2500] font-medium text-xs px-2 py-1">{d.test}</div>}
+          </div>
+          <div className="text-right">
+            <div className={`font-serif text-xl leading-none ${i === 0 ? "text-[#8b2500]" : "text-[#5a5a5a]"}`}>{d.score}%</div>
+            <div className="mt-1 w-14 h-1 bg-[#eee6da] ml-auto"><div className={`h-1 ${i === 0 ? "bg-[#8b2500]" : "bg-[#c9a96e]"}`} style={{ width: `${d.score}%` }} /></div>
+          </div>
+        </div>
+      ))}
+      <div className="flex justify-between gap-3 px-4 py-2.5 text-[#5a5a5a]">
+        <span>+ 7 more conditions</span>
+        <span className="text-[#8b2500] font-medium underline underline-offset-4">Ask about this</span>
+      </div>
+    </ExamplePanel>
+  )
+}
 
-      {/* Corner ornaments */}
-      <line x1="44" y1="24" x2="64" y2="24" stroke="#c9a96e" strokeWidth="1.5"/>
-      <line x1="44" y1="24" x2="44" y2="44" stroke="#c9a96e" strokeWidth="1.5"/>
+function ExampleDetail() {
+  return (
+    <ExamplePanel title="1 · Myasthenia gravis · 85%">
+      <div className="p-4">
+        <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#8b2500] mb-1">What fits</div>
+        <ul className="space-y-1">
+          {["Eyelid droop and double vision, worse by evening", "Chewing and speech tire, then recover with rest", "Arm and stair weakness without pain or numbness"].map((t) => (
+            <li key={t} className="flex gap-2"><Check className="h-3.5 w-3.5 mt-0.5 text-[#8b2500] flex-shrink-0" strokeWidth={2.5} /><span>{t}</span></li>
+          ))}
+        </ul>
+        <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5a5a5a] mt-3 mb-1">Still unknown</div>
+        <div className="flex gap-2"><span className="w-3.5 text-center text-[#5a5a5a] font-bold flex-shrink-0">?</span><span>No antibody test has been done yet</span></div>
+        <div className="mt-3 bg-[#faf1ea] px-3 py-2.5">
+          <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#8b2500] mb-0.5">Would confirm it</div>
+          Acetylcholine receptor antibody blood test, ordered by a neurologist
+        </div>
+      </div>
+    </ExamplePanel>
+  )
+}
 
-      <line x1="356" y1="24" x2="336" y2="24" stroke="#c9a96e" strokeWidth="1.5"/>
-      <line x1="356" y1="24" x2="356" y2="44" stroke="#c9a96e" strokeWidth="1.5"/>
+function ExampleSteps() {
+  const steps = [
+    { t: "Ask for an acetylcholine receptor antibody blood test", done: true },
+    { t: "Ask for a referral to a neurologist", done: false },
+    { t: "Take the printed report to the appointment", done: false },
+  ]
+  return (
+    <ExamplePanel title="Your next steps">
+      <div className="p-4">
+        <ul>
+          {steps.map((s) => (
+            <li key={s.t} className="grid grid-cols-[20px_1fr] gap-2.5 py-2 border-b border-[#e8ddd0] last:border-b-0">
+              <span className={`w-[18px] h-[18px] mt-px border-[1.5px] grid place-items-center ${s.done ? "bg-[#8b2500] border-[#8b2500]" : "border-[#5a5a5a]"}`}>
+                {s.done && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
+              </span>
+              <span className={s.done ? "line-through text-[#5a5a5a]" : ""}>{s.t}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 border border-[#e3b4a6] bg-[#fdf1ed] text-[#7a2410] px-3 py-2 text-[12.5px]">
+          <strong>Seek urgent care</strong> for trouble breathing or swallowing.
+        </div>
+      </div>
+    </ExamplePanel>
+  )
+}
 
-      <line x1="44" y1="456" x2="64" y2="456" stroke="#c9a96e" strokeWidth="1.5"/>
-      <line x1="44" y1="456" x2="44" y2="436" stroke="#c9a96e" strokeWidth="1.5"/>
+function Statement({ label, muted, children, chips }: { label: string; muted?: boolean; children: React.ReactNode; chips?: string[] }) {
+  return (
+    <div className={`border-l-2 pl-3 mb-3 ${muted ? "border-[#9a9a9a]" : "border-[#8b2500]"}`}>
+      <div className={`text-[10.5px] font-semibold uppercase tracking-[0.07em] mb-1 ${muted ? "text-[#5a5a5a]" : "text-[#8b2500]"}`}>{label}</div>
+      <p className="text-[13.5px]">{children}</p>
+      {chips && (
+        <div className="flex flex-wrap gap-1.5 mt-1.5">
+          {chips.map((c) => (
+            <span key={c} className="text-[11px] px-2 py-0.5 border border-[#d4c5b0] rounded-full text-[#5a5a5a] bg-[#f5f0eb]">{c}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
-      <line x1="356" y1="456" x2="336" y2="456" stroke="#c9a96e" strokeWidth="1.5"/>
-      <line x1="356" y1="456" x2="356" y2="436" stroke="#c9a96e" strokeWidth="1.5"/>
+function ExampleAsk() {
+  return (
+    <ExamplePanel title="Ask your experts" shadow={false}>
+      <div className="p-4">
+        <div className="bg-[#faf1ea] px-3 py-2.5 mb-3">
+          <strong>You added a result:</strong> acetylcholine receptor antibody test, positive.
+          <div className="mt-1 text-[#8b2500] font-medium">Analysis updated · Myasthenia gravis stays first, 85% → 94%</div>
+        </div>
+        <div className="ml-auto w-fit max-w-[88%] bg-[#8b2500] text-white px-3.5 py-2 mb-3.5 text-sm">What does the positive result change, and what happens next?</div>
+        <Statement label="About your case" chips={["Your new result", "Neurologist on your panel", "Your history"]}>
+          The positive antibody test supports the condition already first on your list. Your neurologist reviewer had named it as the test that would confirm the pattern in your history: weakness that tires and recovers.
+        </Statement>
+        <Statement label="About the condition" chips={["PubMed · review article ↗"]}>
+          Most people with generalized myasthenia gravis have these antibodies, and a chest scan is commonly done after a positive test to look at the thymus.
+        </Statement>
+        <Statement label="Not established" muted>
+          How quickly symptoms would improve with treatment in your case. That is a question for your neurologist.
+        </Statement>
+        <div className="flex items-center gap-2 border border-[#d4c5b0] px-3 py-2 text-[#5a5a5a]">
+          <span>Ask anything about your case…</span>
+          <span className="ml-auto bg-[#8b2500] text-white text-xs font-medium px-2.5 py-1">Ask</span>
+        </div>
+      </div>
+    </ExamplePanel>
+  )
+}
 
-      {/* Subtle cross motif at center */}
-      <line x1="200" y1="220" x2="200" y2="280" stroke="#8b2500" strokeWidth="1" opacity="0.25"/>
-      <line x1="170" y1="250" x2="230" y2="250" stroke="#8b2500" strokeWidth="1" opacity="0.25"/>
+// The nine pipeline steps as one small strip (3 × 3 on phones).
+const NINE_STEPS: { icon: typeof Upload; label: string }[] = [
+  { icon: Upload, label: "You tell your story" },
+  { icon: Search, label: "Clinical concepts extracted" },
+  { icon: Database, label: "Matched to 9k+ rare conditions" },
+  { icon: UsersRound, label: "Five specialists chosen for your case" },
+  { icon: ListOrdered, label: "Top-10 list ranked" },
+  { icon: MessageCircle, label: "Your answers refine it" },
+  { icon: CheckSquare, label: "List finalized" },
+  { icon: TestTubes, label: "Tests recommended" },
+  { icon: FileCheck, label: "Report delivered" },
+]
 
-      {/* Text along bottom */}
-      <text x="200" y="472" textAnchor="middle"
-            fontFamily="'Instrument Sans', Helvetica, sans-serif"
-            fontSize="7" fill="#c9a96e" letterSpacing="3">DIAGNOSTIC ANALYSIS</text>
-    </svg>
+function NineSteps() {
+  return (
+    <div className="bg-white border border-[#d4c5b0] px-4 sm:px-6 py-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">How it works · nine steps</div>
+        <div className="flex items-center gap-1.5 font-sans text-[11px] text-[#5a5a5a]">
+          <Clock className="h-3.5 w-3.5" strokeWidth={1.8} />
+          8&ndash;10 minutes on average
+        </div>
+      </div>
+      <ol className="grid grid-cols-3 lg:grid-cols-9 gap-x-2 gap-y-5">
+        {NINE_STEPS.map(({ icon: Icon, label }, i) => (
+          <li key={label} className="relative flex flex-col items-center text-center min-w-0">
+            {/* connector to the next step (within a row) */}
+            {i < NINE_STEPS.length - 1 && (
+              <span className={`absolute top-[18px] left-[calc(50%+22px)] right-[calc(-50%+22px)] h-px bg-[#d4c5b0] ${i % 3 === 2 ? "hidden lg:block" : ""}`} aria-hidden="true" />
+            )}
+            <span className="relative w-9 h-9 grid place-items-center bg-[#faf6f0] border border-[#d4c5b0]">
+              <Icon className="h-4 w-4 text-[#8b2500]" strokeWidth={1.7} />
+              <span className="absolute -top-2 -left-2 w-4 h-4 grid place-items-center bg-[#8b2500] text-white font-sans text-[9px] font-semibold">{i + 1}</span>
+            </span>
+            <span className="mt-2 font-sans text-[11px] leading-tight text-[#5a5a5a] max-w-[92px]">{label}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 
@@ -200,74 +324,6 @@ function GoldDivider({ wide = false }: { wide?: boolean }) {
       <div className="flex-1 h-px bg-[#c9a96e]" />
       <div className="w-[7px] h-[7px] bg-[#c9a96e] rotate-45 flex-shrink-0" />
       <div className="flex-1 h-px bg-[#c9a96e]" />
-    </div>
-  )
-}
-
-// Timeline Step Component
-function TimelineStep({
-  number,
-  title,
-  description
-}: {
-  number: string
-  title: string
-  description: string
-}) {
-  return (
-    <div className="relative pb-10 sm:pb-12 last:pb-0">
-      {/* Roman numeral */}
-      <div className="absolute -left-10 sm:-left-20 top-0 w-8 sm:w-10 text-center font-serif text-lg sm:text-2xl text-[#c9a96e]">
-        {number}
-      </div>
-      {/* Red dot */}
-      <div className="absolute -left-[11px] sm:-left-[11px] top-2 w-[5px] h-[5px] bg-[#8b2500] rounded-full" />
-      {/* Content */}
-      <h3 className="font-serif text-lg sm:text-xl font-medium text-[#1a1a1a] mb-2 leading-tight">{title}</h3>
-      <p className="font-serif-body text-sm sm:text-[15px] leading-relaxed text-[#5a5a5a] max-w-[520px]">{description}</p>
-    </div>
-  )
-}
-
-function FlowStep({
-  step,
-  title,
-  icon: Icon,
-  isLast,
-}: {
-  step: number
-  title: string
-  icon: typeof Upload
-  isLast?: boolean
-}) {
-  return (
-    <div className="flex flex-col items-center w-full">
-      {/* Card — fixed min-height + two-column structure so every step has
-          the exact same visual footprint regardless of title length. */}
-      <div className="w-full max-w-[560px] bg-white border border-[#d4c5b0] flex items-stretch min-h-[92px] sm:min-h-[96px]">
-        {/* Left fixed-width block: STEP N label + icon, on a cream
-            background separated by a divider. Consistent width across
-            all cards so titles align on the right. */}
-        <div className="flex-shrink-0 w-[88px] sm:w-[104px] bg-[#faf6f0] border-r border-[#d4c5b0] flex flex-col items-center justify-center gap-1.5 py-3">
-          <div className="font-sans text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6d4c30]">
-            Step {step}
-          </div>
-          <Icon className="h-5 w-5 sm:h-6 sm:w-6 text-[#8b2500]" strokeWidth={1.6} />
-        </div>
-        {/* Right block: title, vertically centered. */}
-        <div className="flex-1 flex items-center px-4 sm:px-5 py-3">
-          <div className="font-serif text-sm sm:text-base text-[#1a1a1a] leading-snug">
-            {title}
-          </div>
-        </div>
-      </div>
-      {/* Connector arrow to next step */}
-      {!isLast && (
-        <div className="flex flex-col items-center py-1.5 sm:py-2" aria-hidden="true">
-          <div className="w-px h-3 sm:h-4 bg-[#d4c5b0]" />
-          <ChevronDown className="h-3.5 w-3.5 text-[#c9a96e]" />
-        </div>
-      )}
     </div>
   )
 }
@@ -329,6 +385,14 @@ function ResourcesSection() {
 }
 
 export default function HomePage() {
+  const cta =
+    "inline-flex items-center gap-2 font-sans text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-white bg-[#8b2500] px-7 sm:px-9 py-4 hover:bg-[#6d1d00] transition-colors"
+  const sourceRef = (n: number) => (
+    <a href="#sources" className="align-super text-[10px] text-[#8b2500] hover:underline ml-0.5" aria-label={`Source ${n}`}>
+      [{n}]
+    </a>
+  )
+
   return (
     <div className="min-h-screen bg-[#f5f0eb]">
       <a
@@ -351,6 +415,12 @@ export default function HomePage() {
             <span className="text-[#8b2500]">Look</span>
           </Link>
           <div className="flex gap-4 sm:gap-9 items-baseline">
+            <a
+              href="#what-you-get"
+              className="font-sans text-[0.82rem] font-medium text-[#5a5a5a] uppercase tracking-[0.03em] hover:text-[#1a1a1a] transition-colors hidden md:inline"
+            >
+              What you get
+            </a>
             <Link
               href="/blog"
               className="font-sans text-[0.82rem] font-medium text-[#5a5a5a] uppercase tracking-[0.03em] hover:text-[#1a1a1a] transition-colors hidden sm:inline"
@@ -368,45 +438,33 @@ export default function HomePage() {
         </div>
       </nav>
 
-      {/* Hero Section */}
-      <section id="main-content" className="py-6 sm:py-20 md:py-[5rem]">
-        <div className="max-w-[1140px] mx-auto px-4 sm:px-8 grid grid-cols-1 md:grid-cols-[1fr_0.65fr] gap-4 sm:gap-12 items-center">
-          {/* Text Content */}
-          <div className="max-w-[600px]">
-            {/* Beta Test Badge */}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-4 mb-3 sm:mb-8">
-              <div className="flex items-center space-x-1.5 sm:space-x-2 border-2 border-[#8b2500] bg-[#8b2500] px-3 sm:px-4 py-1.5 sm:py-2">
-                <FlaskConical className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-white" />
-                <span className="font-sans text-[10px] sm:text-xs font-semibold text-white uppercase tracking-wider">
-                  Beta Test
-                </span>
-              </div>
+      {/* Hero: the pitch on the left, an example of what comes back on the right. */}
+      <section id="main-content" className="py-8 sm:py-16 md:py-[4.5rem]">
+        <div className="max-w-[1140px] mx-auto px-4 sm:px-8 grid grid-cols-1 md:grid-cols-[1.05fr_0.95fr] gap-9 md:gap-14 items-center">
+          <div className="max-w-[600px] min-w-0">
+            <div className="inline-flex items-center mb-4 sm:mb-5 px-3 py-1 bg-white border border-[#d4c5b0]">
+              <span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">
+                For symptoms no one has explained
+              </span>
             </div>
 
-            {/* Headline */}
-            <h1 className="font-serif text-[2rem] sm:text-[2.6rem] md:text-[3.4rem] font-normal leading-[1.12] text-[#1a1a1a] mb-3 sm:mb-7 tracking-[-0.01em]">
-              Find Your Rare Diagnosis <em className="text-[#8b2500]">in Minutes.</em>
+            <h1 className="font-serif text-[2rem] sm:text-[2.6rem] md:text-[3.1rem] font-normal leading-[1.12] text-[#1a1a1a] mb-4 sm:mb-6 tracking-[-0.01em]">
+              Still no answer to your medical mystery? Take a <em className="text-[#8b2500]">second look.</em>
             </h1>
 
-            {/* Subline */}
-            <p className="font-serif-body text-base sm:text-lg leading-[1.5] sm:leading-[1.75] text-[#5a5a5a] mb-5 sm:mb-10 max-w-[480px]">
-              SecondLook is built for people navigating undiagnosed illness — the ones who&rsquo;ve been told &ldquo;I don&rsquo;t know&rdquo; or &ldquo;it&rsquo;s probably nothing&rdquo; one too many times. For over 40% of cases, we name the correct diagnosis as the #1 match, so you can bring it to your doctor and ask &mdash; &ldquo;could this be it?&rdquo;
+            <p className="font-serif-body text-base sm:text-lg leading-[1.6] sm:leading-[1.75] text-[#5a5a5a] mb-6 sm:mb-8 max-w-[520px]">
+              Tell SecondLook what has been happening. In about ten minutes it returns a ranked list of rare and complex conditions that fit your story, the test that would confirm or rule out each one, and a panel of AI specialists you can keep asking as your case moves on.
             </p>
 
-            {/* CTA Button */}
-            <Link
-              href="/step-1"
-              data-primary-cta
-              className="inline-flex items-center gap-2 font-sans text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-white bg-[#8b2500] px-9 py-4 hover:bg-[#6d1d00] transition-colors"
-            >
+            <Link href="/step-1" data-primary-cta className={cta}>
               <Sparkles className="h-4 w-4" />
               <span>Get Your Analysis &mdash; Free</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
 
             <div className="mt-3 sm:mt-5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-              <span className="font-sans text-[0.72rem] text-[#999] tracking-[0.02em]">
-                ~10 minutes. No login required. No cost.
+              <span className="font-sans text-[0.72rem] text-[#777] tracking-[0.02em]">
+                About 10 minutes. Free during early access.
               </span>
               <Link
                 href="/faq"
@@ -415,374 +473,227 @@ export default function HomePage() {
                 Have questions? Read the FAQ &rarr;
               </Link>
             </div>
+
+            <p className="mt-5 pt-4 border-t border-[#d4c5b0] font-serif-body italic text-sm text-[#5a5a5a] max-w-[500px]">
+              SecondLook does not diagnose. It gives you and your doctor something specific to test.
+            </p>
           </div>
 
-          {/* DNA Helix Decoration. Mobile-only: shrunk to 140px max so the
-              illustration + headline + subline + CTA all fit on the first
-              viewport above the fold on a 390px-wide phone. Desktop layout
-              keeps the larger illustration at md breakpoint. */}
-          <div className="flex justify-center items-center order-first md:order-last">
-            <div className="max-w-[140px] sm:max-w-[380px]">
-              <DNAHelix />
-            </div>
+          <div className="min-w-0 md:pr-3">
+            <ExampleReport />
           </div>
         </div>
       </section>
 
-      {/* Outcome cards — pulled up from the benchmark section so the
-          pitch lands before the trust band. Reads as a natural extension
-          of the hero. */}
-      <section className="py-8 sm:py-12">
-        <div className="max-w-[1000px] mx-auto px-4 sm:px-8">
-          {/* Section header — same kicker + h2 pattern used lower down. */}
-          <div className="text-center mb-6 sm:mb-8">
-            <div className="inline-flex items-center gap-1.5 mb-4 px-3 py-1 bg-white border border-[#d4c5b0]">
-              <span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">
-                Outcomes
-              </span>
-            </div>
-            <h2 className="font-serif text-[1.6rem] sm:text-[2.2rem] font-normal text-[#1a1a1a] leading-tight">
-              What SecondLook does for you
-            </h2>
+      {/* Proof: the three measured outcomes, directly under the hero. */}
+      <section className="py-7 sm:py-9 bg-[#faf6f0] border-y border-[#d4c5b0]">
+        <div className="max-w-[1140px] mx-auto px-4 sm:px-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-0">
+            {[
+              { n: "over 40%", t: "of cases: the correct diagnosis is the top suggestion." },
+              { n: "6 in 10", t: "get the diagnosis, or the single test that would confirm it." },
+              { n: "8 in 10", t: "would reach an answer within the top 5 recommended tests." },
+            ].map((s, i) => (
+              <div key={s.n} className={`min-w-0 ${i > 0 ? "md:border-l md:border-[#d4c5b0] md:pl-7" : ""} md:pr-7`}>
+                <div className="font-serif text-[2rem] sm:text-[2.5rem] leading-none text-[#8b2500] mb-1.5">{s.n}</div>
+                <div className="font-serif-body text-sm sm:text-[15px] text-[#5a5a5a] leading-snug">{s.t}</div>
+              </div>
+            ))}
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white border border-[#d4c5b0] p-5 sm:p-6">
-              <div className="font-serif text-base sm:text-lg text-[#1a1a1a] leading-snug mb-3">
-                See the diagnosis your doctors may have missed.
-              </div>
-              <div className="font-serif text-[2rem] sm:text-[2.4rem] leading-none text-[#8b2500] mb-1">
-                over 40%
-              </div>
-              <div className="font-serif-body text-sm text-[#5a5a5a] leading-snug">
-                patients get the correct diagnosis as our top suggestion.
-              </div>
-            </div>
-            <div className="bg-white border border-[#d4c5b0] p-5 sm:p-6">
-              <div className="font-serif text-base sm:text-lg text-[#1a1a1a] leading-snug mb-3">
-                Walk into your next appointment with a clear next step.
-              </div>
-              <div className="font-serif text-[2rem] sm:text-[2.4rem] leading-none text-[#8b2500] mb-1">
-                6 in 10
-              </div>
-              <div className="font-serif-body text-sm text-[#5a5a5a] leading-snug">
-                patients get the diagnosis, or the single test that would confirm it.
-              </div>
-            </div>
-            <div className="bg-white border border-[#d4c5b0] p-5 sm:p-6">
-              <div className="font-serif text-base sm:text-lg text-[#1a1a1a] leading-snug mb-3">
-                Turn years of searching into a clear plan.
-              </div>
-              <div className="font-serif text-[2rem] sm:text-[2.4rem] leading-none text-[#8b2500] mb-1">
-                8 in 10
-              </div>
-              <div className="font-serif-body text-sm text-[#5a5a5a] leading-snug">
-                patients would reach an answer within our top 5 recommended tests.
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Trust-signal band (immediately after the outcome cards). */}
-      <section className="py-5 sm:py-6 bg-[#faf6f0] border-y border-[#d4c5b0]">
-        <div className="max-w-[820px] mx-auto px-4 sm:px-8">
-          <p className="font-serif-body text-center text-sm sm:text-[15px] text-[#5a5a5a] leading-relaxed">
+          <p className="mt-6 font-serif-body text-center text-sm text-[#5a5a5a] leading-relaxed">
             <span className="font-serif italic text-[#8b2500]">Validated</span> against Phenopacket2Prompt &mdash; the same rare-disease research benchmark used in{" "}
             <em>Nature Biotechnology</em>
-            <a
-              href="#sources"
-              className="align-super text-[10px] text-[#8b2500] hover:underline ml-0.5"
-              aria-label="Source 1"
-            >
-              [1]
-            </a>{" "}
-            and <em>European Journal of Human Genetics</em>
-            <a
-              href="#sources"
-              className="align-super text-[10px] text-[#8b2500] hover:underline ml-0.5"
-              aria-label="Source 2"
-            >
-              [2]
-            </a>
-            .
+            {sourceRef(1)} and <em>European Journal of Human Genetics</em>
+            {sourceRef(2)}.
           </p>
+        </div>
+      </section>
+
+      {/* What you get: the report, the plan, then the specialists you can keep asking. */}
+      <section id="what-you-get" className="py-12 sm:py-20 scroll-mt-4">
+        <div className="max-w-[1140px] mx-auto px-4 sm:px-8">
+          <SectionHead
+            kicker="What you get"
+            title="From your story to a plan you can act on"
+            lede="A ranked list, the tests that would settle it, and specialists who stay on your case."
+          />
+
+          {[
+            {
+              num: "I",
+              tag: "In about 10 minutes",
+              title: "A ranked list, with the reasons",
+              body: "Five AI specialists, chosen for your case, review your story against more than 9,000 rare-disease profiles and published diagnostic criteria. You see up to ten conditions in order, each with a score, what fits and what is still unknown. A few yes-or-no questions then sharpen the ranking.",
+              panel: <ExampleDetail />,
+            },
+            {
+              num: "II",
+              tag: "In your report",
+              title: "The test that would settle it",
+              body: "For each condition: the test that would confirm it or rule it out, the kind of specialist to see, and the signs that mean urgent care. Print the report or save it as a PDF and take it to your appointment.",
+              panel: <ExampleSteps />,
+            },
+          ].map((r) => (
+            <div key={r.num} className="grid grid-cols-1 md:grid-cols-[56px_1fr_1fr] gap-4 md:gap-10 items-center py-8 sm:py-10 border-t border-[#d4c5b0]">
+              <div className="font-serif text-2xl sm:text-[2.1rem] text-[#c9a96e] md:self-start leading-none">{r.num}</div>
+              <div className="min-w-0">
+                <div className="font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#6d4c30] mb-2">{r.tag}</div>
+                <h3 className="font-serif text-xl sm:text-[1.45rem] font-medium text-[#1a1a1a] leading-tight mb-2.5">{r.title}</h3>
+                <p className="font-serif-body text-[15px] sm:text-base text-[#5a5a5a] leading-[1.7]">{r.body}</p>
+              </div>
+              <div className="min-w-0 md:pr-3">{r.panel}</div>
+            </div>
+          ))}
+
+          {/* Ask your experts: the assistant, context and updates in one panel. */}
+          <div className="mt-2 border border-[#d4c5b0] border-t-2 border-t-[#8b2500] bg-white grid grid-cols-1 md:grid-cols-2">
+            <div className="p-6 sm:p-9 min-w-0">
+              <div className="flex items-baseline gap-4 mb-3">
+                <span className="font-serif text-2xl sm:text-[2.1rem] text-[#c9a96e] leading-none">III</span>
+                <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#8b2500]">With your free account</span>
+              </div>
+              <h3 className="font-serif text-[1.6rem] sm:text-[2rem] font-normal text-[#1a1a1a] leading-tight mb-3">
+                Ask your experts anything
+              </h3>
+              <p className="font-serif-body text-[15px] sm:text-base text-[#5a5a5a] leading-[1.7] mb-5">
+                The report is the start. The SecondLook assistant has everything the specialists found on your case, so you can keep asking: why this condition is first, what a test involves, what a new result means.
+              </p>
+              <ul className="space-y-4">
+                {[
+                  { h: "Answers that know your case", p: "It works from your history, your ranked list and what each specialist on your panel found. You never explain yourself twice." },
+                  { h: "A source on every answer", p: "Facts about a condition, test or treatment are looked up for your question in PubMed, ClinVar, ClinicalTrials.gov and FDA drug labels, and linked. When nothing settles a question, it says so." },
+                  { h: "New results folded in", p: "Add a test result or a change in symptoms. SecondLook updates the analysis, shows what moved, and answers from the new picture." },
+                ].map((x) => (
+                  <li key={x.h} className="grid grid-cols-[20px_1fr] gap-3">
+                    <Check className="h-4 w-4 mt-1 text-[#8b2500]" strokeWidth={2.5} />
+                    <div>
+                      <div className="font-serif text-[1.05rem] font-medium text-[#1a1a1a] leading-snug">{x.h}</div>
+                      <p className="font-serif-body text-sm sm:text-[15px] text-[#5a5a5a] leading-relaxed">{x.p}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="p-4 sm:p-7 bg-[#faf6f0] border-t md:border-t-0 md:border-l border-[#d4c5b0] min-w-0 flex items-center">
+              <div className="w-full"><ExampleAsk /></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* How SecondLook compares + the nine steps, small. */}
+      <section className="py-12 sm:py-16 bg-[#faf6f0] border-y border-[#d4c5b0]">
+        <div className="max-w-[1000px] mx-auto px-4 sm:px-8">
+          <SectionHead
+            kicker="How SecondLook compares"
+            title="Already asked ChatGPT or Claude?"
+            lede="A chatbot gives one answer from one model. SecondLook is a diagnostic pipeline built for rare disease."
+          />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 sm:mb-8">
+            {[
+              { h: "Five specialists chosen for your case", p: "A geneticist, a general internist and the three specialties that best match your symptoms each review it separately." },
+              { h: "Scored against diagnostic criteria", p: "Each candidate is checked against published criteria for that condition, not ranked by how confident a model sounds." },
+              { h: "Challenged before it reaches you", p: "A separate model critiques the ranking, and the list is revised before your report is written." },
+            ].map((x) => (
+              <div key={x.h} className="bg-white border border-[#d4c5b0] p-5 sm:p-6 min-w-0">
+                <div className="font-serif text-lg text-[#8b2500] leading-snug mb-2">{x.h}</div>
+                <p className="font-serif-body text-sm text-[#5a5a5a] leading-relaxed">{x.p}</p>
+              </div>
+            ))}
+          </div>
+          <NineSteps />
         </div>
       </section>
 
       {/* Who this is for */}
-      <section className="py-10 sm:py-14">
-        <div className="max-w-[900px] mx-auto px-4 sm:px-8">
-          <div className="text-center mb-8 sm:mb-10">
-            <div className="inline-flex items-center gap-1.5 mb-4 px-3 py-1 bg-white border border-[#d4c5b0]">
-              <span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">
-                Who it&rsquo;s for
-              </span>
-            </div>
-            <h2 className="font-serif text-[1.6rem] sm:text-[2.2rem] font-normal text-[#1a1a1a] leading-tight">
-              If any of these sound like you, we hope SecondLook can help.
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white border border-[#d4c5b0] p-5 sm:p-6">
-              <div className="font-serif text-lg text-[#8b2500] mb-2">Undiagnosed adults</div>
-              <p className="font-serif-body text-sm text-[#5a5a5a] leading-relaxed">
-                You&rsquo;ve seen multiple specialists over months or years and still don&rsquo;t have an answer that fits.
-              </p>
-            </div>
-            <div className="bg-white border border-[#d4c5b0] p-5 sm:p-6">
-              <div className="font-serif text-lg text-[#8b2500] mb-2">Parents navigating a child&rsquo;s illness</div>
-              <p className="font-serif-body text-sm text-[#5a5a5a] leading-relaxed">
-                Your child has symptoms no one seems to connect. You&rsquo;re looking for a way to think through the possibilities.
-              </p>
-            </div>
-            <div className="bg-white border border-[#d4c5b0] p-5 sm:p-6">
-              <div className="font-serif text-lg text-[#8b2500] mb-2">A diagnosis that doesn&rsquo;t feel right</div>
-              <p className="font-serif-body text-sm text-[#5a5a5a] leading-relaxed">
-                You have a diagnosis, but symptoms it doesn&rsquo;t explain. You want a second look at the picture.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Medical Notice */}
-      <section className="py-10 sm:py-14">
-        <div className="max-w-[700px] mx-auto px-4 sm:px-8">
-          <div className="border border-[#d4c5b0] border-t-2 border-t-[#8b2500] bg-white p-8 md:px-10">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 bg-[#8b2500] flex items-center justify-center flex-shrink-0">
-                <AlertTriangle className="h-6 w-6 text-white" />
-              </div>
-              <div>
-                <h3 className="font-serif text-lg font-medium text-[#1a1a1a] mb-2">Important Medical Notice</h3>
-                <p className="font-serif-body text-[0.9rem] leading-[1.75] text-[#5a5a5a]">
-                  <strong className="text-[#8b2500]">This analysis is AI-generated</strong> and is for educational purposes only. It does not replace professional medical advice, diagnosis, or treatment. Always consult with qualified healthcare providers for medical decisions, especially before acting on any AI-suggested diagnosis or test.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works - Flow Diagram */}
       <section className="py-12 sm:py-16">
-        <div className="max-w-[820px] mx-auto px-4 sm:px-8">
-          {/* Section Header */}
-          <div className="text-center mb-10 sm:mb-14">
-            <div className="inline-flex items-center gap-1.5 mb-4 px-3 py-1 bg-white border border-[#d4c5b0]">
-              <span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">
-                How it works
-              </span>
-            </div>
-            <h2 className="font-serif text-[1.6rem] sm:text-[2.2rem] font-normal text-[#1a1a1a] leading-tight mb-4">
-              How SecondLook works
-            </h2>
-            <p className="font-serif-body text-base sm:text-lg text-[#5a5a5a] max-w-2xl mx-auto leading-relaxed">
-              Here&rsquo;s what happens after you tell us your story: nine steps that turn it into a ranked list of possibilities and the specific tests that could confirm each one.
-            </p>
-          </div>
-
-          {/* Flow diagram */}
-          <div className="flex flex-col items-center">
-            {/* Evaluation time callout — same footprint as the step cards below */}
-            <div className="w-full max-w-[560px] bg-[#8b2500] text-white flex items-center justify-center gap-2.5 px-5 py-3.5 mb-6 sm:mb-8">
-              <Clock className="h-5 w-5 flex-shrink-0" strokeWidth={1.8} />
-              <p className="font-serif text-sm sm:text-base font-medium leading-snug text-center">
-                Each evaluation takes 8&ndash;10 minutes on average.
-              </p>
-            </div>
-            <FlowStep step={1} icon={Upload} title="Tell us your medical story and upload relevant history and data" />
-            <FlowStep step={2} icon={Search} title="SecondLook extracts clinical concepts" />
-            <FlowStep step={3} icon={Database} title="Map symptoms and concepts to candidates in our 9k+ rare disease knowledge base" />
-            <FlowStep step={4} icon={UsersRound} title="Activate 5 most relevant AI specialist agents in parallel to debate and select most likely diagnoses from profile" />
-            <FlowStep step={5} icon={ListOrdered} title="Synthesize and rank a top-10 differential diagnosis list" />
-            <FlowStep step={6} icon={MessageCircle} title="Refine diagnoses with 3–5 targeted patient questions" />
-            <FlowStep step={7} icon={CheckSquare} title="Finalize the top-10 differential and probabilities" />
-            <FlowStep step={8} icon={TestTubes} title="Recommend tests to rule diagnoses in or out" />
-            <FlowStep step={9} icon={FileCheck} title="Deliver the final report" isLast />
-          </div>
-
-          {/* Optional integrative add-on — pre-sells the review-step opt-in so
-              it doesn't read as a surprise upsell later in the flow. */}
-          <div className="mt-8 sm:mt-10 flex justify-center">
-            <div className="w-full max-w-[620px] border border-amber-200 bg-amber-50/60 px-5 py-4 flex items-start gap-3">
-              <Sparkles className="h-5 w-5 text-amber-700 flex-shrink-0 mt-0.5" strokeWidth={1.8} />
-              <p className="font-serif-body text-sm sm:text-base text-[#5a5a5a] leading-relaxed">
-                <span className="font-medium text-[#1a1a1a]">Optional whole-person view.</span>{" "}
-                Alongside your clinical differential, you can add an integrative-medicine
-                perspective — a panel of functional-medicine, naturopathic, TCM, Ayurvedic, and
-                mind-body practitioners who review your case in their own frameworks.
-                Complementary to your clinical answer, never a replacement.
-              </p>
-            </div>
+        <div className="max-w-[900px] mx-auto px-4 sm:px-8">
+          <SectionHead kicker="Who it&rsquo;s for" title="Built for the people still looking" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              { h: "Undiagnosed adults", p: "You’ve seen multiple specialists over months or years and still don’t have an answer that fits." },
+              { h: "Parents navigating a child’s illness", p: "Your child has symptoms no one seems to connect. You’re looking for a way to think through the possibilities." },
+              { h: "A diagnosis that doesn’t feel right", p: "You have a diagnosis, but symptoms it doesn’t explain. You want a second look at the picture." },
+            ].map((x) => (
+              <div key={x.h} className="bg-white border border-[#d4c5b0] p-5 sm:p-6">
+                <div className="font-serif text-lg text-[#8b2500] mb-2">{x.h}</div>
+                <p className="font-serif-body text-sm text-[#5a5a5a] leading-relaxed">{x.p}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* After the report: login + assistant. */}
+      {/* Your account */}
       <section className="py-12 sm:py-16 bg-white border-y border-[#e5ddd3]">
         <div className="max-w-[960px] mx-auto px-4 sm:px-8">
-          <div className="text-center mb-8 sm:mb-12">
-            <div className="inline-flex items-center gap-1.5 mb-4 px-3 py-1 bg-white border border-[#d4c5b0]">
-              <span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">
-                After your report
-              </span>
-            </div>
-            <h2 className="font-serif text-[1.6rem] sm:text-[2.2rem] font-normal text-[#1a1a1a] leading-tight mb-4">
-              A second look that stays with you
-            </h2>
-            <p className="font-serif-body text-base sm:text-lg text-[#5a5a5a] max-w-2xl mx-auto leading-relaxed">
-              A report raises questions. With a free login, SecondLook keeps your case and helps you work through it between appointments.
-            </p>
-          </div>
-          <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
+          <SectionHead
+            kicker="Your account"
+            title="Your case, kept safe in a free account"
+            lede="While your analysis runs, SecondLook asks for an email and a password. That is all it takes to keep your case."
+          />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
             {[
-              {
-                title: "Ask about your report",
-                body: "Why is this condition first? What does this test show? The SecondLook assistant answers from your own report and from sources it looks up for your question, such as PubMed, ClinVar and FDA drug labels. It shows each source, and says so when something is not established.",
-              },
-              {
-                title: "Keep it and come back",
-                body: "Your answers and reports are saved to your login, so you can open them on any device before an appointment. Tick off the tests and referrals as you go. Download or delete everything whenever you like.",
-              },
-              {
-                title: "Add new results",
-                body: "When a test comes back or something changes, add it to your case. You check what was read before it is saved, then update the analysis and see what moved.",
-              },
-            ].map((card) => (
-              <div key={card.title} className="bg-[#fdfbf8] border border-[#d4c5b0] p-5 sm:p-6">
-                <h3 className="font-serif text-lg sm:text-xl text-[#1a1a1a] mb-2">{card.title}</h3>
-                <p className="font-serif-body text-sm sm:text-base text-[#5a5a5a] leading-relaxed">{card.body}</p>
+              { icon: Lock, h: "Behind your password", p: "Your answers and reports are saved to your account, not left in one browser. Open them on any device before an appointment." },
+              { icon: Download, h: "Yours to control", p: "Download everything, or delete a report or your whole account, whenever you like." },
+              { icon: ShieldCheck, h: "Never sold", p: "SecondLook does not sell your data or share it for advertising." },
+            ].map(({ icon: Icon, h, p }) => (
+              <div key={h} className="bg-[#fdfbf8] border border-[#d4c5b0] p-5 sm:p-6">
+                <Icon className="h-5 w-5 text-[#8b2500] mb-3" strokeWidth={1.7} />
+                <h3 className="font-serif text-lg sm:text-xl text-[#1a1a1a] mb-2">{h}</h3>
+                <p className="font-serif-body text-sm sm:text-base text-[#5a5a5a] leading-relaxed">{p}</p>
               </div>
             ))}
           </div>
           <p className="mt-6 text-center font-sans text-[0.78rem] text-[#777] tracking-[0.01em]">
-            A login is optional. You can see your result without one. The assistant is educational and does not replace your doctor.
+            Not ready to create one? You can still see your result.
           </p>
-        </div>
-      </section>
 
-      {/* Divider */}
-      <div className="py-8">
-        <GoldDivider />
-      </div>
-
-      {/* Benchmark Performance */}
-      <section className="py-12 sm:py-16 bg-[#faf6f0] border-y border-[#d4c5b0]">
-        <div className="max-w-[1000px] mx-auto px-4 sm:px-8">
-          {/* Section Header — now leads the head-to-head comparison
-              because the outcome cards moved up above the trust band. */}
-          <div className="text-center mb-10 sm:mb-12">
-            <div className="inline-flex items-center gap-1.5 mb-4 px-3 py-1 bg-white border border-[#d4c5b0]">
-              <span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">
-                How SecondLook compares
-              </span>
+          <div className="mt-8 sm:mt-10 flex justify-center">
+            <div className="w-full max-w-[720px] border border-amber-200 bg-amber-50/60 px-5 py-4 flex items-start gap-3">
+              <Sparkles className="h-5 w-5 text-amber-700 flex-shrink-0 mt-0.5" strokeWidth={1.8} />
+              <p className="font-serif-body text-sm sm:text-base text-[#5a5a5a] leading-relaxed">
+                <span className="font-medium text-[#1a1a1a]">Optional whole-person view.</span>{" "}
+                Alongside your clinical list, you can add an integrative-medicine perspective: functional-medicine, naturopathic, TCM, Ayurvedic and mind-body practitioners review your case in their own frameworks. Complementary to your clinical answer, never a replacement.
+              </p>
             </div>
-            <h2 className="font-serif text-[1.6rem] sm:text-[2.2rem] font-normal text-[#1a1a1a] leading-tight mb-4">
-              Measured against the leading AI models
-            </h2>
-            <p className="font-serif-body text-base sm:text-lg text-[#5a5a5a] max-w-2xl mx-auto leading-relaxed">
-              On real published rare-disease cases &mdash; the same benchmark used in peer-reviewed research evaluating diagnostic AI.
-            </p>
-          </div>
-
-          {/* Have you tried ChatGPT / Claude already? — reframed comparison */}
-          <div className="bg-white border border-[#d4c5b0] p-5 sm:p-6">
-            <div className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500] mb-3">
-              Already tried ChatGPT or Claude?
-            </div>
-            <p className="font-serif text-lg sm:text-xl text-[#1a1a1a] leading-snug mb-2">
-              We&rsquo;re not a chatbot &mdash; we&rsquo;re a diagnostic pipeline built for rare disease.
-            </p>
-            <p className="font-serif-body text-sm sm:text-[15px] text-[#5a5a5a] leading-relaxed mb-4">
-              Instead of asking one AI for an answer, SecondLook runs your case through the 5 most relevant AI specialists in parallel, grounded in a knowledge base of 9,275 rare-disease profiles, and scores each candidate against formal diagnostic criteria. On the same rare-disease cases, we&rsquo;re <strong>30&ndash;35% more accurate</strong> at the #1 match than a single query to OpenAI o3 or Claude Opus 4.7.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-4 mt-4 pt-4 border-t border-[#e8ddd0]">
-              <div>
-                <div className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#6d4c30] mb-1">
-                  SecondLook
-                </div>
-                <div className="font-serif text-2xl sm:text-3xl text-[#8b2500]">42.0%</div>
-                <div className="font-sans text-[10px] text-[#8b7355] mt-1">correct at #1</div>
-              </div>
-              <div>
-                <div className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#6d4c30] mb-1">
-                  OpenAI o3
-                </div>
-                <div className="font-serif text-2xl sm:text-3xl text-[#5a5a5a]">31.5%</div>
-                <div className="font-sans text-[10px] text-[#8b7355] mt-1">correct at #1</div>
-              </div>
-              <div>
-                <div className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#6d4c30] mb-1">
-                  Claude Opus 4.7
-                </div>
-                <div className="font-serif text-2xl sm:text-3xl text-[#5a5a5a]">30.9%</div>
-                <div className="font-sans text-[10px] text-[#8b7355] mt-1">correct at #1</div>
-              </div>
-            </div>
-          </div>
-
-          {/* References — abbreviated */}
-          <div className="mt-6 sm:mt-8">
-            <div className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#6d4c30] mb-2">
-              Methodology
-            </div>
-            <ol className="font-serif-body text-xs sm:text-[13px] leading-relaxed text-[#777] space-y-1.5 list-decimal pl-5">
-              <li>
-                #1-match accuracy (over 40%) measured on a random sample of Phenopacket2Prompt cases (n=29). Independently re-verified across a larger 96-case random sample where SecondLook achieves 34% under the strictest paper-faithful Mondo grading.
-              </li>
-              <li>
-                Head-to-head comparison against OpenAI o3 and Claude Opus 4.7: identical rare-disease vignettes, LLM tier grader applied uniformly across all three systems (n=50).
-              </li>
-              <li>
-                &ldquo;One test to the answer&rdquo; and &ldquo;five tests to the answer&rdquo; measured on 96 random Phenopacket2Prompt cases. A test counts as confirmatory when a positive result would definitively establish the diagnosis under expert clinical judgment.
-              </li>
-              <li>
-                Phenopacket2Prompt is a public benchmark of 9,587 published rare-disease case reports with verified ground-truth diagnoses (doi:10.5281/zenodo.15065293), used in peer-reviewed research (Robinson et al., <em>European Journal of Human Genetics</em>, 2026).
-              </li>
-            </ol>
           </div>
         </div>
       </section>
-
-      {/* Divider */}
-      <div className="py-8">
-        <GoldDivider wide />
-      </div>
 
       {/* Resources Section */}
       <ResourcesSection />
 
-      {/* Divider */}
-      <div className="py-8">
+      <div className="py-6">
         <GoldDivider />
       </div>
 
-      {/* Final CTA Section */}
+      {/* Final CTA + medical notice */}
       <section className="py-12 sm:py-[4.5rem] text-center">
-        <div className="max-w-[520px] mx-auto px-4 sm:px-8">
+        <div className="max-w-[560px] mx-auto px-4 sm:px-8">
           <h2 className="font-serif text-[1.5rem] sm:text-[2rem] font-normal text-[#1a1a1a] mb-4 leading-snug">
             You&rsquo;ve carried this long enough.
           </h2>
           <p className="font-serif-body text-[1.05rem] text-[#5a5a5a] leading-relaxed mb-9">
-            Ten minutes of your time. A ranked list of what might be going on, the specific tests that could confirm each one, and an assistant to help you make sense of it. Free while we&rsquo;re in early access.
+            Ten minutes for a ranked list of what might be going on, the tests that could confirm it, and specialists you can keep asking. Free while SecondLook is in early access.
           </p>
-          <Link
-            href="/step-1"
-            data-primary-cta
-            className="inline-flex items-center gap-2 font-sans text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-white bg-[#8b2500] px-10 py-4 hover:bg-[#6d1d00] transition-colors"
-          >
+          <Link href="/step-1" data-primary-cta className={cta}>
             <Sparkles className="h-4 w-4" />
             <span>Get Your Analysis &mdash; Free</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
+        <div className="max-w-[700px] mx-auto px-4 sm:px-8 mt-12">
+          <div className="border border-[#d4c5b0] border-t-2 border-t-[#8b2500] bg-white px-6 py-5 text-left">
+            <h3 className="font-serif text-base font-medium text-[#1a1a1a] mb-1.5">Important medical notice</h3>
+            <p className="font-serif-body text-[0.88rem] leading-[1.7] text-[#5a5a5a]">
+              <strong className="text-[#8b2500]">This analysis is AI-generated</strong> and is for educational purposes only. It does not replace professional medical advice, diagnosis, or treatment. Always consult with qualified healthcare providers for medical decisions, especially before acting on any AI-suggested diagnosis or test.
+            </p>
+          </div>
+        </div>
       </section>
 
-      {/* Sources — footnote-style citations linked from the trust band
-          and other claims. Kept above the footer, below the CTA, so
-          skeptics can trace claims without ever leaving the page. */}
+      {/* Sources and methodology, linked from the proof band. */}
       <section
         id="sources"
         aria-label="Sources"
@@ -821,9 +732,23 @@ export default function HomePage() {
             .
           </li>
         </ol>
-        <p className="mt-4 font-serif-body text-[11px] sm:text-xs text-[#8b7355] leading-relaxed max-w-[720px]">
-          #1-match accuracy and head-to-head comparisons measured on random samples of Phenopacket2Prompt vignettes, scored by an LLM tier grader applied uniformly across SecondLook, OpenAI o3, and Claude Opus 4.7. Full methodology footnotes appear inside the &ldquo;How SecondLook compares&rdquo; section above.
-        </p>
+        <div className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#6d4c30] mt-6 mb-2">
+          Methodology
+        </div>
+        <ul className="font-serif-body text-[11px] sm:text-xs leading-relaxed text-[#8b7355] space-y-1.5 list-disc pl-5 max-w-[820px]">
+          <li>
+            Top-suggestion accuracy (over 40%) measured on a random sample of Phenopacket2Prompt cases (n=29). Independently re-verified across a larger 96-case random sample, where SecondLook achieves 34% under the strictest paper-faithful Mondo grading.
+          </li>
+          <li>
+            &ldquo;One test to the answer&rdquo; and &ldquo;five tests to the answer&rdquo; measured on 96 random Phenopacket2Prompt cases. A test counts as confirmatory when a positive result would definitively establish the diagnosis under expert clinical judgment.
+          </li>
+          <li>
+            Phenopacket2Prompt is a public benchmark of 9,587 published rare-disease case reports with verified ground-truth diagnoses, used in peer-reviewed research (Robinson et al., <em>European Journal of Human Genetics</em>, 2026).
+          </li>
+          <li>
+            The example panels on this page use a made-up patient to show the form of a report. They are not a real case, and the percentages in them are illustrative.
+          </li>
+        </ul>
       </section>
 
       {/* Divider */}

@@ -66,13 +66,18 @@ export function tierOf(c: Pick<PubmedCandidate, 'pubTypes' | 'bookTitle'>): Evid
   return 'study';
 }
 
-export function scoreCandidate(c: PubmedCandidate, nowYear: number): number {
+export interface RankOptions {
+  /** Do not favour recent papers. Used for papers about one gene variant, where the original description is often old and still the best source. */
+  ignoreAge?: boolean;
+}
+
+export function scoreCandidate(c: PubmedCandidate, nowYear: number, opts: RankOptions = {}): number {
   const tier = tierOf(c);
   let score = TIER_WEIGHT[tier];
   // Citation standing: 0 to 2. Papers too new to be rated sit in the middle.
   score += c.nihPercentile == null ? 1 : Math.max(0, Math.min(100, c.nihPercentile)) / 50;
   // Recency. GeneReviews chapters are revised in place, so they count as current.
-  const age = tier === 'genereviews' || !c.year ? 0 : nowYear - c.year;
+  const age = tier === 'genereviews' || !c.year || opts.ignoreAge ? 0 : nowYear - c.year;
   if (age <= 5) score += 1;
   else if (age <= 10) score += 0.5;
   else if (age > 20) score -= 1;
@@ -84,7 +89,7 @@ export function scoreCandidate(c: PubmedCandidate, nowYear: number): number {
 }
 
 /** The n candidates to read, best first. The most relevant plain-search hit is always kept. */
-export function pickTop(candidates: PubmedCandidate[], n: number, nowYear: number): PubmedCandidate[] {
+export function pickTop(candidates: PubmedCandidate[], n: number, nowYear: number, opts: RankOptions = {}): PubmedCandidate[] {
   // A paper found by both searches is one candidate that keeps both positions.
   const byId = new Map<string, PubmedCandidate>();
   for (const c of candidates) {
@@ -93,7 +98,7 @@ export function pickTop(candidates: PubmedCandidate[], n: number, nowYear: numbe
   }
   const unique = [...byId.values()];
   const ranked = unique
-    .map((c) => ({ c, s: scoreCandidate(c, nowYear) }))
+    .map((c) => ({ c, s: scoreCandidate(c, nowYear, opts) }))
     .sort((a, b) => b.s - a.s)
     .map((x) => x.c);
   const top = ranked.slice(0, n);

@@ -19,7 +19,7 @@
 import { fetchWithResilience } from '../llm-retry';
 import { findDiseaseByName } from '../knowledge';
 import type { LookupLog, SourceItem, SourceKind } from '../types/assistant';
-import { TIER_DESCRIPTION, TIER_LABEL, pickTop, tierOf, type PubmedCandidate } from './pubmed-rank';
+import { TIER_DESCRIPTION, TIER_LABEL, pickTop, tierOf, type PubmedCandidate, type RankOptions } from './pubmed-rank';
 
 const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
 // NCBI allows 3 requests a second without a key and 10 with one (free). Set NCBI_API_KEY to raise it.
@@ -27,9 +27,10 @@ const TOOL = `tool=secondlook&${process.env.NCBI_API_KEY ? `api_key=${encodeURIC
 const MAX_TEXT = 2400;
 const MAX_TEXT_GENEREVIEWS = 6000; // four labelled sections; the management and counselling parts come last
 
-// E-utilities allows 3 requests a second without a key and 10 with one, across
-// everything this server sends. Every E-utilities call takes a turn here.
-const EUTILS_GAP_MS = process.env.NCBI_API_KEY ? 110 : 350;
+// NCBI allows 3 requests a second without a key and 10 with one, across
+// everything this server sends. Every call to NCBI (E-utilities and LitVar2)
+// takes a turn here, with some room to spare.
+const EUTILS_GAP_MS = process.env.NCBI_API_KEY ? 125 : 400;
 let nextEutilsAt = 0;
 async function eutilsTurn(): Promise<void> {
   const now = Date.now();
@@ -54,8 +55,20 @@ async function getText(url: string, label: string): Promise<string> {
   if (!res.ok) throw new Error(`${label} ${res.status}`);
   return res.text();
 }
-const eJson = async (path: string, label: string) => { await eutilsTurn(); return getJson(`${EUTILS}/${path}`, label); };
-const eText = async (path: string, label: string) => { await eutilsTurn(); return getText(`${EUTILS}/${path}`, label); };
+/** One NCBI call in its turn; a "too many requests" answer is retried once after a pause. */
+async function ncbi<T>(call: () => Promise<T>): Promise<T> {
+  await eutilsTurn();
+  try {
+    return await call();
+  } catch (err: any) {
+    if (!/ 429$/.test(err?.message || '')) throw err;
+    await new Promise((r) => setTimeout(r, 1500));
+    await eutilsTurn();
+    return call();
+  }
+}
+const eJson = (path: string, label: string) => ncbi(() => getJson(`${EUTILS}/${path}`, label));
+const eText = (path: string, label: string) => ncbi(() => getText(`${EUTILS}/${path}`, label));
 const clip = (s: string, n = MAX_TEXT) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const unescape = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
 const strip = (s: string) =>
@@ -135,6 +148,7 @@ async function pubmedItems(
   ranks: { preferred?: string[]; general?: string[] },
   take: number,
   note?: string,
+  rank: RankOptions = {},
 ): Promise<Found[]> {
   const unique = [...new Set(ids)].slice(0, 60);
   if (unique.length === 0) return [];
@@ -147,7 +161,8 @@ async function pubmedItems(
     return i < 0 ? undefined : i;
   };
   const candidates: PubmedCandidate[] = unique
-    .filter((id) => summary?.result?.[id])
+    // A retired GeneReviews chapter is kept on the shelf "for historical reference only".
+    .filter((id) => summary?.result?.[id] && !/retired chapter/i.test(summary.result[id].title || ''))
     .map((id) => {
       const r = summary.result[id];
       const year = Number(String(r.pubdate || '').slice(0, 4));
@@ -161,7 +176,7 @@ async function pubmedItems(
         preferredRank: position(ranks.preferred, id),
       };
     });
-  const top = pickTop(candidates, take, new Date().getFullYear());
+  const top = pickTop(candidates, take, new Date().getFullYear(), rank);
   if (top.length === 0) return [];
 
   const xml = await eText(`efetch.fcgi?${TOOL}db=pubmed&rettype=abstract&retmode=xml&id=${top.map((c) => c.pmid).join(',')}`, 'pubmed');
@@ -200,9 +215,18 @@ async function pubmedItems(
 
 async function pubmed(query: string): Promise<Found[]> {
   // Three searches: the kinds of article to trust first, GeneReviews chapters, and a plain one.
-  const preferred = await pubmedIds(`(${query}) AND ${PREFERRED_TYPES}`, 10);
+  let preferred = await pubmedIds(`(${query}) AND ${PREFERRED_TYPES}`, 10);
   const chapters = await pubmedIds(`(${query}) AND GeneReviews[Book]`, 3);
-  const general = await pubmedIds(query, 6);
+  let general = await pubmedIds(query, 6);
+  // PubMed requires every word to match, so a long search term often finds
+  // nothing. If so, try again with its first four words, then its first three.
+  const words = query.split(/\s+/).filter(Boolean);
+  for (const n of [4, 3]) {
+    if (preferred.length + general.length > 0 || words.length <= n || /[\[\]()"]/.test(query)) break;
+    const shorter = words.slice(0, n).join(' ');
+    preferred = await pubmedIds(`(${shorter}) AND ${PREFERRED_TYPES}`, 10);
+    general = await pubmedIds(shorter, 6);
+  }
   const items = await pubmedItems([...chapters, ...preferred, ...general], { preferred: [...new Set([...chapters, ...preferred])], general }, 5);
   // A GeneReviews chapter is kept only when it is about the thing asked (its
   // title shares a meaningful word with the search), not when it merely mentions it.
@@ -215,10 +239,10 @@ const LITVAR = 'https://www.ncbi.nlm.nih.gov/research/litvar2-api';
 /** Papers that mention one specific gene variant, found by NCBI's LitVar2 text-mining rather than by keywords. */
 async function litvar(query: string): Promise<Found[]> {
   const term = query.replace(/\[[^\]]*\]/g, ' ').replace(/\bAND\b/g, ' ').replace(/\s+/g, ' ').trim();
-  const hits = await getJson(`${LITVAR}/variant/autocomplete/?query=${encodeURIComponent(term)}`, 'litvar');
+  const hits = await ncbi(() => getJson(`${LITVAR}/variant/autocomplete/?query=${encodeURIComponent(term)}`, 'litvar'));
   const v = (Array.isArray(hits) ? hits : []).find((h: any) => h?._id && h?.rsid);
   if (!v) return [];
-  const pubs = await getJson(`${LITVAR}/variant/get/${encodeURIComponent(v._id)}/publications`, 'litvar');
+  const pubs = await ncbi(() => getJson(`${LITVAR}/variant/get/${encodeURIComponent(v._id)}/publications`, 'litvar'));
   const pmids: string[] = (pubs?.pmids || []).map(String);
   const genes: string[] = v.gene || [];
   const gene = genes.find((g) => new RegExp(`\\b${g}\\b`, 'i').test(term)) || genes[0] || '';
@@ -240,12 +264,32 @@ async function litvar(query: string): Promise<Found[]> {
         .join(' '),
     ),
   };
-  // LitVar2's list is unordered. Ask PubMed which of those papers are most about the gene.
+  // LitVar2's list is unordered and includes large sequencing surveys that only list the
+  // variant in a table. Ask PubMed which of the papers name the variant in their title or
+  // abstract, then which name the gene, and read the six strongest of those. Age is not held
+  // against them: the paper that first described the people with a variant is often old and
+  // still the best account of it. If this part fails, the variant record alone is returned.
   const some = pmids.slice(0, 60);
-  const general = gene && some.length ? await pubmedIds(`${gene}[tiab] AND (${some.map((id) => `${id}[uid]`).join(' OR ')})`, 10) : [];
-  const papers = await pubmedItems(some, { general }, 3, `Listed by LitVar2 as a paper that mentions ${name} (${v.rsid}).`);
-  return [record, ...papers];
+  try {
+    const among = `(${some.map((id) => `${id}[uid]`).join(' OR ')})`;
+    const short = String(v.name || v.hgvs || '').replace(/^p\./, ''); // e.g. N215S
+    const m = short.match(/^([A-Z])(\d+)([A-Z*])$/);
+    const long = m && AMINO[m[1]] && (AMINO[m[3]] || m[3] === '*') ? `${AMINO[m[1]]}${m[2]}${AMINO[m[3]] || 'Ter'}` : ''; // e.g. Asn215Ser
+    const names = [short, long].filter(Boolean).map((n) => `${n}[tiab]`);
+    const namesVariant = some.length && names.length ? await pubmedIds(`(${names.join(' OR ')}) AND ${among}`, 15) : [];
+    const namesGene = some.length && gene ? await pubmedIds(`${gene}[tiab] AND ${among}`, 15) : [];
+    const onTopic = [...new Set([...namesVariant, ...namesGene])];
+    const papers = await pubmedItems(onTopic.length >= 3 ? onTopic : some, { general: onTopic }, 6, `Listed by LitVar2 as a paper that mentions ${name} (${v.rsid}).`, { ignoreAge: true });
+    return [record, ...papers];
+  } catch {
+    return [record];
+  }
 }
+
+const AMINO: Record<string, string> = {
+  A: 'Ala', R: 'Arg', N: 'Asn', D: 'Asp', C: 'Cys', Q: 'Gln', E: 'Glu', G: 'Gly', H: 'His', I: 'Ile',
+  L: 'Leu', K: 'Lys', M: 'Met', F: 'Phe', P: 'Pro', S: 'Ser', T: 'Thr', W: 'Trp', Y: 'Tyr', V: 'Val',
+};
 
 const slug = (s: string) => s.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 

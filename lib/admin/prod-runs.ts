@@ -45,11 +45,87 @@ function getRedis(): Redis | null {
 const runKey = (id: string) => `${KEY_PREFIX}${id}`;
 const summaryKey = (id: string) => `${KEY_SUMMARY_PREFIX}${id}`;
 
+/**
+ * Where and how a request was made, taken from the request headers. The
+ * location is Vercel's estimate from the IP address (approximate, city-level
+ * at best); no outside lookup is made. Owner's decision 2026-12-06: keep
+ * everything available.
+ */
+export interface RequestInfo {
+  country?: string; // ISO code, e.g. "SA"
+  region?: string; // region or state code within the country
+  city?: string;
+  continent?: string;
+  postalCode?: string;
+  latitude?: string;
+  longitude?: string;
+  timezone?: string;
+  /** Number of the network (autonomous system) the request came from. */
+  network?: string;
+  /** The browser's preferred languages (Accept-Language). */
+  language?: string;
+  /** The page the browser came from, without its query string. */
+  referer?: string;
+  /** Operating system and device type reported by the browser. */
+  platform?: string;
+  mobile?: boolean;
+}
+
+export function extractRequestInfo(headers: Headers): RequestInfo | undefined {
+  const get = (name: string, max = 120) => {
+    const v = headers.get(name);
+    if (!v) return undefined;
+    let out = v;
+    try {
+      out = decodeURIComponent(v); // Vercel URL-encodes city names
+    } catch {
+      /* keep as sent */
+    }
+    return out.slice(0, max);
+  };
+  let referer = get('referer', 300);
+  if (referer) {
+    try {
+      const u = new URL(referer);
+      referer = `${u.origin}${u.pathname}`;
+    } catch {
+      referer = undefined;
+    }
+  }
+  const mobile = headers.get('sec-ch-ua-mobile');
+  const info: RequestInfo = {
+    country: get('x-vercel-ip-country'),
+    region: get('x-vercel-ip-country-region'),
+    city: get('x-vercel-ip-city'),
+    continent: get('x-vercel-ip-continent'),
+    postalCode: get('x-vercel-ip-postal-code'),
+    latitude: get('x-vercel-ip-latitude'),
+    longitude: get('x-vercel-ip-longitude'),
+    timezone: get('x-vercel-ip-timezone'),
+    network: get('x-vercel-ip-as-number'),
+    language: get('accept-language'),
+    referer,
+    platform: get('sec-ch-ua-platform')?.replace(/"/g, ''),
+    ...(mobile ? { mobile: mobile === '?1' } : {}),
+  };
+  const kept = Object.fromEntries(Object.entries(info).filter(([, v]) => v !== undefined && v !== ''));
+  return Object.keys(kept).length ? (kept as RequestInfo) : undefined;
+}
+
+/** "Riyadh, 01, SA" from whatever parts are known. */
+export function placeLabel(info: RequestInfo | undefined): string | null {
+  if (!info) return null;
+  const parts = [info.city, info.region, info.country].filter(Boolean);
+  return parts.length ? parts.join(', ') : null;
+}
+
 export interface ProdRunRecord {
   id: string;
   createdAt: string; // ISO
   ip: string | null;
   userAgent: string | null;
+  /** Location and browser details of the request that started the run. Absent on runs saved before 2026-12-06. */
+  client?: RequestInfo;
   durationMs: number;
   /**
    * Set when the run belongs to an account. Such a run has no expiry: it is
@@ -93,6 +169,8 @@ export interface ProdRunSummary {
   id: string;
   createdAt: string;
   ip: string | null;
+  /** "City, region, country" of the request, when known. */
+  place?: string;
   accountId?: string;
   /** The newest integrative report made from this run, if any. */
   integrativeId?: string;
@@ -126,6 +204,7 @@ function toSummary(record: ProdRunRecord): ProdRunSummary {
     id: record.id,
     createdAt: record.createdAt,
     ip: record.ip,
+    ...(placeLabel(record.client) ? { place: placeLabel(record.client)! } : {}),
     ...(record.accountId ? { accountId: record.accountId } : {}),
     ...(record.integrativeIds?.length ? { integrativeId: record.integrativeIds[record.integrativeIds.length - 1] } : {}),
     summary: record.summary,

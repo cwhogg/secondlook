@@ -13,7 +13,8 @@ import {
 import { startNewAnalysis } from "@/lib/results/start-new-analysis"
 import { FeedbackModal } from "@/components/feedback-modal"
 import { CommonExplanationsCard } from "@/components/common-explanations-card"
-import type { CommonExplanationsBlock } from "@/lib/types"
+import { SourcedFindingsCard } from "@/components/sourced-findings-card"
+import type { CommonExplanationsBlock, SourcedFindings } from "@/lib/types"
 import { IntegrativeStrip } from "@/components/integrative-strip"
 
 interface EvidenceItem {
@@ -59,6 +60,7 @@ interface DataGap {
 }
 
 interface StoredAnalysis {
+  sourcedFindings?: SourcedFindings
   commonExplanations?: CommonExplanationsBlock
   differentialDiagnoses?: DiagnosisHypothesis[]
   recommendedTesting?: RecommendedTest[]
@@ -612,6 +614,9 @@ export default function PrintReportPage() {
             <p className="text-sm leading-relaxed text-gray-800">{analysis.overallAssessment}</p>
           </section>
         )}
+
+        {/* What published sources say — renders nothing unless the report has the section */}
+        <SourcedFindingsCard findings={analysis.sourcedFindings} print />
 
         {/* Common explanations — renders nothing unless one passed the gate */}
         <CommonExplanationsCard block={analysis?.commonExplanations} compact />

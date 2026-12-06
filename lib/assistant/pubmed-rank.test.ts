@@ -64,3 +64,10 @@ test('duplicates found by both searches are counted once', () => {
   const picked = pickTop([c('1', { preferredRank: 0 }), c('1', { relevanceRank: 2 }), c('2')], 4, 2026);
   assert.equal(picked.length, 2);
 });
+
+test('for variant papers, an old original description is not marked down for its age', () => {
+  const original = c('old', { year: 2004, nihPercentile: 60, relevanceRank: 0 });
+  const recent = c('new', { year: 2025, nihPercentile: 60, relevanceRank: 1 });
+  assert.ok(scoreCandidate(original, 2026) < scoreCandidate(recent, 2026));
+  assert.ok(scoreCandidate(original, 2026, { ignoreAge: true }) > scoreCandidate(recent, 2026, { ignoreAge: true }));
+});

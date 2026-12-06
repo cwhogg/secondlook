@@ -35,7 +35,7 @@ const PLANNER_PROMPT = `You decide which reference lookups are needed to answer 
 Available lookups, each takes ONE short search term:
 - "clinvar": a gene and variant, e.g. "FKRP[gene] AND A455D" or "GLA[gene] AND N215S". Use whenever a specific gene variant is named in the question or the record.
 - "litvar": a gene symbol and a variant and nothing else, e.g. "FKRP A455D" or "GLA N215S", or an rsID. Finds the papers that mention that exact variant. Use together with "clinvar" whenever a specific gene variant is named.
-- "pubmed": published literature, e.g. "limb-girdle muscular dystrophy R9 prognosis" or "myasthenia gravis ice pack test accuracy". Use for prognosis, natural history, how a test performs, how common something is, diagnosis and treatment evidence. Write topic words, not a sentence. Guidelines, GeneReviews chapters and reviews are returned ahead of single studies.
+- "pubmed": published literature, e.g. "limb-girdle muscular dystrophy R9 prognosis" or "myasthenia gravis ice pack test accuracy". Use for prognosis, natural history, how a test performs, how common something is, diagnosis and treatment evidence. Use two to four words: the condition and ONE aspect (PubMed needs every word to match, so longer terms find nothing). Ask separate lookups for separate aspects. Guidelines, GeneReviews chapters and reviews are returned ahead of single studies.
 - "medlineplus": a condition name, e.g. "Fabry disease". A plain-language description from the U.S. National Library of Medicine. Use when the person asks what a condition is or how it is inherited.
 - "clinicaltrials": a condition name, to find trials that are recruiting.
 - "fda": a condition or drug name, to find FDA-approved drug labels.
@@ -75,6 +75,15 @@ Hard rules:
 - If the question is not about their health or their report, write one "general" statement saying what you can help with.
 
 Return JSON only: {"statements":[{"kind":"case","text":"...","cites":["C3"]}]}`;
+
+const REPORT_MODE_RULES = `THIS ANSWER IS PRINTED IN THE WRITTEN REPORT, under the heading "What published sources say". Extra rules for it:
+- Write only "condition" and "not-established" statements. No "case" and no "general" statements. 4 to 8 statements.
+- If the person's history names a specific gene variant, start with what has been published about people who have that exact variant: how many people, in how many studies, and what course they had. If only severe cases, or only mild cases, have been published, say so plainly, and say that published cases may not represent everyone who has the variant. If nothing was found about the exact variant, write a "not-established" statement saying so.
+- Then cover the first-ranked condition from the strongest source types found: how it is confirmed, its usual course, and current treatment.
+- If the person asked direct questions in their history, cover those that the lookup results can answer; for the rest, one "not-established" statement.
+- State what the sources say plainly and without softening or strengthening it. Do not predict this person's own outcome.
+- Do not use or repeat any claim about studies, outcomes or variants that appears in the record; only lookup results count.
+- Do not write statements about what was not asked or not present (for example that no gene variant was named, or that the person asked no questions). Say nothing about those.`;
 
 const CHECKER_PROMPT = `You are checking an answer written for a patient. For each numbered statement you are given the statement and the exact text of the items it cites. Decide whether the cited text supports the statement.
 
@@ -129,11 +138,13 @@ export interface AnswerInput {
   /** Earlier turns, oldest first, as plain text. */
   history: { role: 'user' | 'assistant'; text: string }[];
   onStatus?: (text: string) => void;
+  /** 'report': the answer is printed in the report itself (see report-evidence.ts). */
+  mode?: 'report';
 }
 
 export async function answerQuestion(input: AnswerInput): Promise<AssistantMessage> {
   const started = Date.now();
-  const { question, about, record, history, onStatus } = input;
+  const { question, about, record, history, onStatus, mode } = input;
 
   onStatus?.('Working out what to look up…');
   const requests = await plan(question, about, record);
@@ -157,6 +168,7 @@ export async function answerQuestion(input: AnswerInput): Promise<AssistantMessa
       tail ? `EARLIER IN THIS CONVERSATION:\n${tail}` : '',
       `QUESTION: ${question}`,
       about ? `ASKED ABOUT THIS PART OF THE REPORT: ${about}` : '',
+      mode === 'report' ? REPORT_MODE_RULES : '',
       `RECORD ITEMS:\n${itemBlock(record, (r: RecordItem) => r.label)}`,
       `LOOKUP RESULTS:\n${itemBlock(sources, (s: SourceItem) => `${s.sourceName}${s.date ? `, ${s.date}` : ''}: ${s.title}`)}`,
       `LOOKUPS MADE:\n${(lookups || []).map((l) => `${l.kind}: "${l.query}" → ${l.error ? 'failed' : `${l.results} result(s)`}`).join('\n') || '(none)'}`,

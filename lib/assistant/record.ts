@@ -86,6 +86,15 @@ export function buildRecordItems(run: ProdRunRecord, additions: Addition[] = [])
         .join(' '),
     );
   }
+  if (report.sourcedFindings?.statements?.length) {
+    const src = new Map(report.sourcedFindings.sources.map((s) => [s.id, `${s.sourceName}${s.date ? ` ${s.date}` : ''}: ${s.title}`]));
+    add(
+      'Report: what published sources say',
+      report.sourcedFindings.statements
+        .map((s) => `${s.text}${s.cites.length ? ` [${s.cites.map((c) => src.get(c) || c).join('; ')}]` : ''}`)
+        .join(' | '),
+    );
+  }
   if (report.dataGaps?.length) {
     add('Report: information that is missing', report.dataGaps.map((g) => `${g.description} (${g.priority} priority)`).join(' | '));
   }

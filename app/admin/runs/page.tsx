@@ -19,6 +19,7 @@ interface RunRow {
   id: string
   createdAt: string
   ip: string | null
+  place?: string
   summary: RunSummary
 }
 
@@ -212,8 +213,9 @@ export default function AdminRunsPage() {
                     <td className="px-3 py-2 text-gray-700 whitespace-nowrap" title={when.toISOString()}>
                       {when.toLocaleString()}
                     </td>
-                    <td className="px-3 py-2 text-gray-700 font-mono text-xs">
-                      {r.ip || "—"}
+                    <td className="px-3 py-2 text-gray-700 text-xs">
+                      <span className="font-mono">{r.ip || "—"}</span>
+                      {r.place && <span className="block text-gray-500">{r.place}</span>}
                     </td>
                     <td className="px-3 py-2 text-gray-700 whitespace-nowrap">
                       {r.summary.age ? `${r.summary.age}y` : "—"}

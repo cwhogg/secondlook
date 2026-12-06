@@ -94,7 +94,7 @@ Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `
 
 ## Diagnostic Pipeline (V2)
 
-`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 30.2.0). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
+`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 30.3.0). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
 
 | # | Stage | Model role (`lib/models.ts`) | Purpose | On failure |
 |---|-------|------------------------------|---------|------------|
@@ -109,7 +109,7 @@ Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `
 | 7 | Critique | critic | Challenge to the ranking | skipped |
 | 8 | Family enrichment | code | Differentiating test for up to 2 disease families | — |
 | 9 | Finalize | claudeFinalizer | Applies critique, settles top 10. Skipped if the critique failed | synthesis ranking stands |
-| 10 | Narrative merge, low-confidence flag, clarifier ‖ Common-explanations review | narrative, code, clarifier ‖ commonReviewer | Unified reasoning text, banner flag, 1–5 yes/no questions ‖ head-to-head review of common conditions against the final ranking | each skipped |
+| 10 | Narrative merge, low-confidence flag, clarifier ‖ Common-explanations review ‖ Sourced findings | narrative, code, clarifier ‖ commonReviewer ‖ assistantPlanner/Writer/Checker | Unified reasoning text, banner flag, 1–5 yes/no questions ‖ head-to-head review of common conditions against the final ranking ‖ what looked-up sources say about a named variant and the first-ranked condition | each skipped |
 | 11 | Report | report | Recommended tests, next steps, gaps, overall assessment | run fails |
 | 12 | Assemble | code | Family variants appended, common-explanations gate applied, run saved (90 days) | — |
 
@@ -168,7 +168,12 @@ After finalization the orchestrator sets `lowConfidenceWarning` when all top-5 s
 
 ### Report scope
 
-The report generator and narrative merger have no literature or database access. Their prompts forbid answering a visitor's direct questions about prognosis, treatment or named gene variants, and forbid presenting recalled literature as fact. Those questions are listed for the visitor's specialist instead. Do not loosen this without adding real source lookup.
+Two rules, both set by the owner on 2026-12-06 after a report stated, from model memory, a claim about a gene variant's severity that the published literature contradicts:
+
+1. **What the literature says is looked up, never recalled.** `lib/assistant/report-evidence.ts` runs the assistant's plan → look up → write → code check → second-model check for the report itself and attaches `sourcedFindings` ("What published sources say": checked statements with their sources, shown on the results page and the printed report by `components/sourced-findings-card.tsx`). It starts once the ranking is final, runs beside stage 10, never feeds the ranking, and on failure the report simply has no such section. Its three model calls are not metered by the budget tracker (roughly $0.10–0.20 a run, my estimate).
+2. **The specialists', merger's and report writer's own text carries no literature claims at all, not even hedged.** The narrative merger and report generator prompts drop: what studies, case series or databases show about a variant, drug or outcome; calling a variant or subtype mild, severe or classical; claims about protein or enzyme function; predictions of the patient's course; and placing the patient on a severity scale or calling the picture reassuring. The report generator is given the sourced statements so it does not contradict them, and points direct questions about outlook to that section.
+
+Known limits: the lookup reads abstracts and can miss the key paper; the second check is a model; the ranked diagnosis *label* can itself lean mild or severe and varies run to run. Verified on one case (three reruns). Do not relax rule 2, and do not let rule 1's output be rewritten by another model.
 
 ### Specialist Agents
 
@@ -240,6 +245,7 @@ See `.env.example` for all options.
 - **Content**: Markdown in `content/{type}/` with YAML frontmatter. Status must be `published` to appear on site.
 - **Components**: shadcn/ui components in `components/ui/`. Custom components at `components/` root.
 - **API routes**: Use Zod for input validation. Return `requestId` in all responses.
+- **Run request details**: each saved run carries `client` (`RequestInfo` in `lib/admin/prod-runs.ts`): Vercel's location estimate from the IP (country, region, city, postal code, coordinates, time zone, network), browser language, device and referring page. Owner's decision 2026-12-06 to keep everything available; the privacy policy lists it. Shown on `/admin/runs`.
 - **UMLS mapping**: Use `searchUMLSWithFallbacks()` from `lib/umls-search.ts` — never write inline UMLS search logic.
 
 ## Important Notes

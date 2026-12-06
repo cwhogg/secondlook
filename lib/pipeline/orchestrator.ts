@@ -784,6 +784,21 @@ export class DiagnosticPipeline {
         return null;
       });
 
+      // ===== SOURCED FINDINGS (separate track) =====
+      // Looks up what published sources say about any gene variant the
+      // person named and about the first-ranked condition, and keeps only
+      // statements that pass the provenance checks (lib/assistant/
+      // report-evidence.ts). Started here so it runs alongside the narrative
+      // merge and clarifier. It never feeds the ranking; on any failure the
+      // report simply has no such section.
+      const sourcedStart = Date.now();
+      const sourcedFindingsPromise = import('../assistant/report-evidence')
+        .then(({ sourcedFindingsForReport }) => sourcedFindingsForReport(patientCase, finalRanking))
+        .catch((err: any) => {
+          log("orch.stage.sourced.fail", { msg: (err?.message || '').slice(0, 200) });
+          return null;
+        });
+
       // ===== STAGE 8.6: NARRATIVE MERGER (v28.1) =====
       // Rewrite the role-prefixed clinicalReasoning ("geneticist: ...
       // general-internist: ... [finalizer]: ...") into a single unified
@@ -916,12 +931,35 @@ export class DiagnosticPipeline {
         percentage: 92,
         data: null,
       });
+      // The report is told whether a sourced section exists, so it can point
+      // to it instead of saying the questions cannot be answered.
+      const sourcedFindings = await sourcedFindingsPromise;
+      stages.push({
+        stageName: 'sourced-findings',
+        durationMs: Date.now() - sourcedStart,
+        tokensUsed: 0, // not metered: three small calls (planner, writer, checker), outside the budget tracker
+        model: 'assistant planner + writer + checker',
+        agentName: 'report-evidence',
+        inputSummary: `History + top ${Math.min(5, finalRanking.length)} condition names`,
+        outputSummary: sourcedFindings
+          ? `${sourcedFindings.statements.length} checked statements from ${sourcedFindings.sources.length} sources (${sourcedFindings.lookups.length} lookups)`
+          : 'no sourced section (nothing found, or the step failed)',
+      });
+      log("orch.stage.sourced.done", {
+        durationMs: Date.now() - sourcedStart,
+        statements: sourcedFindings?.statements.length ?? 0,
+        sources: sourcedFindings?.sources.length ?? 0,
+        lookups: sourcedFindings?.lookups.map((l) => `${l.kind}:${l.results}${l.error ? '!' : ''}`) ?? [],
+      });
+
       const reportStart = Date.now();
       const reportGenerator = new ReportGenerator();
       const reportResult = await reportGenerator.execute({
         patientCase,
         previousStageOutput: synthesisResult,
-      });
+        sourcedSectionAvailable: !!sourcedFindings,
+        sourcedStatements: sourcedFindings?.statements.map((s) => s.text) ?? [],
+      } as any);
       log("orch.stage.report.done", { dur: Date.now() - reportStart });
       this.budgetTracker.addUsage(reportResult.model, reportResult.tokensUsed);
       stages.push({
@@ -981,6 +1019,7 @@ export class DiagnosticPipeline {
 
       const analysisResult: AnalysisResult = {
         differentialDiagnoses: [...reportResult.hypotheses, ...familyExpansions],
+        sourcedFindings: sourcedFindings ?? undefined,
         commonExplanations,
         differentialClusters: synthesisDataFinal.differentialClusters || [],
         familyEnrichments: familyEnrichments.length > 0 ? familyEnrichments : undefined,
@@ -999,7 +1038,7 @@ export class DiagnosticPipeline {
         lowConfidenceWarning,
         pipelineMetadata: {
           commonReview: commonReview ?? undefined,
-          pipelineVersion: '30.2.0',
+          pipelineVersion: '30.3.0',
           stages,
           totalDurationMs: Date.now() - pipelineStart,
           totalTokensUsed: budgetSummary.totalTokens,

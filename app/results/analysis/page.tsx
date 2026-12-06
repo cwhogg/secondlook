@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Brain, Activity, AlertTriangle, Sparkles, Chevro
 import { startNewAnalysis } from "@/lib/results/start-new-analysis"
 import { TestUserGroundTruthBanner } from "@/components/test-user-ground-truth-banner"
 import { IntegrativeCTACard } from "@/components/integrative-cta-card"
+import { relatedGroups, type RelatedGroup } from "@/lib/results/related-groups"
 import { CommonExplanationsCard } from "@/components/common-explanations-card"
 import type { CommonExplanationsBlock } from "@/lib/types"
 import { AskAbout, AssistantStrip } from "@/components/assistant/ask-about"
@@ -38,6 +39,8 @@ interface AnalysisData {
     riskFactors: string[]
     recommendations: string[]
     expansionSource?: 'family' | 'variant'
+    /** The pipeline's own name, when the card shows a longer display name. */
+    canonicalName?: string
   }>
   recommendations: {
     immediateActions: string[]
@@ -69,6 +72,9 @@ export default function AnalysisResultsPage() {
   // Common explanations — only present when one fits better than the
   // top-ranked diagnosis (the pipeline withholds it otherwise).
   const [commonBlock, setCommonBlock] = useState<CommonExplanationsBlock | null>(null)
+  // Conditions the pipeline says share one presentation. Display only: the
+  // list, its order and its scores are untouched (lib/results/related-groups.ts).
+  const [groups, setGroups] = useState<RelatedGroup[]>([])
   // Track which diagnosis cards are expanded. Default: only the top diagnosis
   // (index 0) is open so the list stays compact but the user sees the most
   // important condition immediately.
@@ -139,7 +145,9 @@ export default function AnalysisResultsPage() {
               d.specialistRequired ? `See specialist: ${d.specialistRequired}` : null,
             ].filter(Boolean),
             expansionSource: d.expansionSource,
+            canonicalName: d.diagnosis || undefined,
           }))
+          setGroups(relatedGroups(conditions, raw.differentialClusters))
 
           const rareCount = (raw.differentialDiagnoses || []).filter((d: any) => d.rareDisease).length
           const avgConf =
@@ -324,10 +332,43 @@ export default function AnalysisResultsPage() {
         {/* Common explanations — renders nothing unless one passed the gate */}
         <CommonExplanationsCard block={commonBlock} />
 
+        {/* Closely related conditions: says which cards below go together and what separates them. */}
+        {groups.map((g) => (
+          <section
+            key={g.name}
+            aria-label="Closely related conditions"
+            className="mb-4 sm:mb-6 border border-[#d4c5b0] border-l-4 border-l-[#8b2500] bg-white p-4 sm:p-5"
+          >
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#8b2500]">
+              {g.members.length} of these conditions are closely related
+            </p>
+            <h2 className="mt-1 text-base sm:text-lg font-bold text-gray-900">{g.name}</h2>
+            <p className="mt-2 text-sm text-gray-700 leading-relaxed">
+              They can look the same from symptoms alone, so they appear as separate entries below. Read them as one
+              group; tests are what tell them apart.
+            </p>
+            <ul className="mt-2 space-y-0.5 text-sm text-gray-900">
+              {g.members.map((i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="text-[#8b2500]">&bull;</span>
+                  <span>{analysisData.conditions[i].name}</span>
+                </li>
+              ))}
+            </ul>
+            {g.distinguishingTests.length > 0 && (
+              <p className="mt-3 text-sm text-gray-700 leading-relaxed">
+                <span className="font-semibold text-gray-900">What tells them apart:</span>{" "}
+                {g.distinguishingTests.join("; ")}.
+              </p>
+            )}
+          </section>
+        ))}
+
         {/* Conditions List */}
         <div className="space-y-4 sm:space-y-6 md:space-y-8">
           {analysisData.conditions.map((condition, index) => {
             const isExpanded = expandedIndexes.has(index)
+            const group = groups.find((g) => g.members.includes(index))
             return (
             <div
               key={index}
@@ -366,6 +407,11 @@ export default function AnalysisResultsPage() {
                         }`}
                       >
                         {condition.severity} severity
+                      </span>
+                    )}
+                    {group && (
+                      <span className="px-2 sm:px-3 py-1 rounded-none text-xs sm:text-sm font-medium border border-[#d4c5b0] text-[#6d1d00] bg-white">
+                        Related group: {group.name}
                       </span>
                     )}
                   </div>

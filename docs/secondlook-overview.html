@@ -1392,7 +1392,7 @@
 <!-- ========= ACCOUNTS + ASSISTANT (Dec 2026) ========= -->
 <section>
   <h2>Accounts and the assistant (Dec 2026)</h2>
-  <p>Built beside the pipeline; no ranking stage is touched. A login is optional (email + password). The waiting screen offers it, the "Your result is ready" step offers it again with a "See result without saving" link, and a strip on the results pages offers it afterwards.</p>
+  <p>Built beside the pipeline; no ranking stage is touched. A login is optional (email + password). It is offered once the analysis has finished, on the "Your result is ready" step, with a small "See result without saving" link; a strip on the results pages offers it again afterwards. Nothing is asked during the wait.</p>
   <div class="journey">
     <div class="journey-step">
       <div class="num">Account</div>
@@ -1409,7 +1409,7 @@
     <div class="journey-step">
       <div class="num">A2</div>
       <div class="title">Look up</div>
-      <div class="detail">ClinVar, PubMed, ClinicalTrials.gov, FDA drug labels, knowledge base. Each result keeps its source, link and date.</div>
+      <div class="detail">PubMed (guidelines, GeneReviews chapters and reviews read first, then well-cited and recent papers), ClinVar, LitVar2 for named variants, MedlinePlus, ClinicalTrials.gov, FDA drug labels, knowledge base. Each result keeps its source, its type, link and date.</div>
       <div class="route">lib/assistant/sources.ts</div>
     </div>
     <div class="journey-step">

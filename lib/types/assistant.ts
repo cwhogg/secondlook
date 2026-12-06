@@ -8,7 +8,7 @@ export interface RecordItem {
   text: string;
 }
 
-export type SourceKind = 'clinvar' | 'pubmed' | 'clinicaltrials' | 'fda' | 'knowledge-base';
+export type SourceKind = 'clinvar' | 'pubmed' | 'litvar' | 'medlineplus' | 'clinicaltrials' | 'fda' | 'knowledge-base';
 
 /** One result of a lookup made for this question. Ids look like "S3". */
 export interface SourceItem {

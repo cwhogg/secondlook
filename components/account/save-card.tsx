@@ -61,7 +61,9 @@ export function SaveCard({ source, heading, intro, startMode = "signup", onDone,
         </div>
       </div>
 
-      <form onSubmit={submit} className="mt-5 space-y-3" noValidate>
+      {/* key={mode}: sign-up and sign-in are separate forms to the browser, so its password
+          manager offers "suggest a strong password" on one and "fill saved password" on the other. */}
+      <form key={mode} onSubmit={submit} className="mt-5 space-y-3" noValidate>
         <div>
           <label htmlFor={`${source}-email`} className="block text-sm font-semibold text-gray-900 mb-1">
             Email
@@ -70,7 +72,7 @@ export function SaveCard({ source, heading, intro, startMode = "signup", onDone,
             id={`${source}-email`}
             type="email"
             name="email"
-            autoComplete="email"
+            autoComplete="username"
             inputMode="email"
             required
             value={email}
@@ -89,11 +91,16 @@ export function SaveCard({ source, heading, intro, startMode = "signup", onDone,
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
             required
             minLength={mode === "signup" ? 8 : undefined}
+            {...(mode === "signup" ? { passwordrules: "minlength: 8;" } : {})}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className={input}
           />
-          {mode === "signup" && <p className="mt-1 text-xs text-gray-500">At least 8 characters.</p>}
+          {mode === "signup" && (
+            <p className="mt-1 text-xs text-gray-500">
+              At least 8 characters. Your phone or browser can suggest a strong one and remember it for you.
+            </p>
+          )}
         </div>
 
         {mode === "signup" && (

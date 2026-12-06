@@ -134,7 +134,7 @@ Built 2026-12-06 on `feature/accounts` as step 1 of the larger update (step 2 is
 - `lib/accounts/` — `store.ts` (Upstash keys `acct:`, `asess:`, `areset:`, `claim:`, `aevt:`, `astat:`, `arl:`), `password.ts` (scrypt), `session.ts` (httpOnly `sl_session` cookie, `currentAccount`, `sameOrigin`), `claim.ts`, `delete.ts`, `email.ts` (Resend), `admin-report.ts`, `client.ts` (browser helpers). Types in `lib/types/account.ts`.
 - `app/api/account/*` — signup, signin, signout, me, claim, runs/[id], forgot, reset, export, delete, stat. Cookie-authenticated POSTs check `sameOrigin`; sign-up, sign-in and reset are rate-limited.
 - A run saved to an account has `accountId` on its `pr:<id>` record and **no expiry**; other runs keep the 90-day expiry. A login created while a run is in flight leaves `claim:<requestId>`, which `saveProdRun` honours, so the report reaches the account even if the tab closes. Integrative reports are listed on their clinical run (`integrativeIds`) and are kept, exported and deleted with it.
-- Screens: save card on `/analysis` (waiting), the "Your result is ready" step with the skip link, the not-saved strip on results pages (`components/account/`), `/sign-in`, `/forgot-password`, `/reset-password`, `/account` ("My reports": open, download, delete).
+- Screens: the "Your result is ready" step on `/analysis`, shown when the run finishes (login offer with a small skip link; nothing is asked during the wait — owner's decision 2026-12-06), the not-saved strip on results pages (`components/account/`), `/sign-in`, `/forgot-password`, `/reset-password`, `/account` ("My reports": open, download, delete).
 - Tracking: daily counters (`astat:`) and per-account events feed `/admin/accounts` (login funnel, who came back after 1/7/30 days, account timeline).
 - `/api/cron/account-retention` (daily) sends the inactivity notice and deletes; it never deletes without a notice sent at least 25 days earlier.
 - Needs `RESEND_API_KEY` and `EMAIL_FROM` (see `.env.example`). Without the key, logins work but password reset says it is unavailable.
@@ -146,7 +146,7 @@ Built 2026-12-06 on `feature/accounts` (steps 2 and 3 of the update). Needs a lo
 
 Answer flow, `lib/assistant/answer.ts`:
 1. **Plan** (`assistantPlanner`): which lookups the question needs, as short medical search terms only.
-2. **Look up** (`sources.ts`): ClinVar and PubMed (NCBI E-utilities, run one after another for the rate limit; optional `NCBI_API_KEY`), ClinicalTrials.gov v2, FDA drug labels (openFDA), the local knowledge base. Results become items `S1…`.
+2. **Look up** (`sources.ts`): PubMed and ClinVar (NCBI E-utilities; every call queues in `eutilsTurn` for the rate limit; optional `NCBI_API_KEY`, not set as of 2026-12-06), LitVar2 (papers that mention a named variant), MedlinePlus Genetics / MedlinePlus (plain-language condition pages), ClinicalTrials.gov v2, FDA drug labels (openFDA), the local knowledge base. Results become items `S1…`. PubMed results are not taken in relevance order: `pubmed-rank.ts` (tests in `pubmed-rank.test.ts`) puts guidelines, GeneReviews chapters, systematic reviews and reviews first, then well-cited (NIH iCite) and recent papers, and always keeps the most relevant hit. GeneReviews chapters come through PubMed (`GeneReviews[Book]`).
 3. **Write** (`assistantWriter`): short statements, each with a kind — `case` (cites record items `C…` from `record.ts`), `condition` (cites `S…`), `not-established`, `general`.
 4. **Code check** (`checks.ts`, tests in `checks.test.ts`): a statement needs a real citation of the right type; every number must appear in a cited item; uncited statements may not carry numbers or outcome/treatment claims.
 5. **Model check** (`assistantChecker`, a different vendor's model from the writer): reads each statement against its cited text; unsupported ones are removed. If this check cannot run, no answer is shown.
@@ -157,6 +157,10 @@ Rules that must hold:
 - Removed statements are stored with the conversation (`removed`, with the reason) for measurement and are never sent to the browser.
 
 Other pieces: `store.ts` (`acase:<accountId>:<runId>` — messages, additions, tick-offs; deleted and exported with the report), routes under `app/api/assistant/[runId]/` (state, `ask` SSE, `feedback`, `additions`, `checklist`, `update`), the page `app/assistant/page.tsx`, and `components/assistant/ask-about.tsx` ("Ask about this" on results and next steps). "Update my analysis" folds the visitor's additions into their saved intake and sends them back through Review → consent → the unchanged pipeline; the assistant then shows what moved (`compareRuns` in `access.ts`). Measures are on `/admin/accounts`.
+
+### Related-conditions display
+
+`lib/results/related-groups.ts` (display only, owner's decision 2026-12-06): the results page shows a "closely related" panel and a tag on each card for conditions the pipeline's `differentialClusters` name together, plus any broader label made of the same words. It never changes `differentialDiagnoses`, its order or its scores. Changes to how duplicates and umbrella entries are *ranked* have not been made; they need a benchmark comparison first.
 
 ### Low-confidence flag
 
@@ -201,6 +205,8 @@ pnpm build        # Production build
 pnpm lint         # ESLint
 node --test --experimental-strip-types lib/pipeline/common-gate.test.ts   # gate rules
 node --test --experimental-strip-types lib/assistant/checks.test.ts       # assistant provenance check
+node --test --experimental-strip-types lib/assistant/pubmed-rank.test.ts  # which PubMed results are read first
+node --test --experimental-strip-types lib/results/related-groups.test.ts # related-conditions grouping on the results page
 ```
 
 ## Environment Variables

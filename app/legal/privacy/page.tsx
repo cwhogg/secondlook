@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 // Rewritten 2026-12-05 for optional logins (accounts). Drafted for the owner's
 // legal review; set the date to the day this version goes live.
-const EFFECTIVE_DATE = "December 5, 2026"
+const EFFECTIVE_DATE = "December 6, 2026"
 
 export default function PrivacyPage() {
   return (

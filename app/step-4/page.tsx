@@ -44,8 +44,9 @@ export default function Step4() {
   const [autoSaved, setAutoSaved] = useState(false)
   // Integrative-panel opt-in (the "order bump"). Persisted to its own
   // localStorage key so the results page can auto-launch the integrative
-  // panel after the clinical run completes. Default off — explicit opt-in.
-  const [wantsIntegrative, setWantsIntegrative] = useState(false)
+  // panel after the clinical run completes. On by default (owner's decision,
+  // 2026-12-06); the visitor can turn it off here.
+  const [wantsIntegrative, setWantsIntegrative] = useState(true)
 
   const [extracting, setExtracting] = useState(true)
   const [extractError, setExtractError] = useState<string | null>(null)
@@ -87,9 +88,9 @@ export default function Step4() {
         // ignore
       }
     }
-    // Restore the integrative opt-in if the user set it on a prior visit.
+    // Keep it on unless the visitor turned it off on a prior visit.
     try {
-      setWantsIntegrative(localStorage.getItem("integrativeOptIn") === "true")
+      setWantsIntegrative(localStorage.getItem("integrativeOptIn") !== "false")
     } catch {
       // ignore
     }
@@ -387,7 +388,7 @@ export default function Step4() {
                       Optional · included for free
                     </div>
                     <h2 className="text-lg font-bold text-gray-900 mb-1">
-                      Add a whole-person, integrative perspective
+                      Include a whole-person, integrative perspective
                     </h2>
                     <p className="text-sm text-gray-600 leading-relaxed">
                       Alongside your clinical differential, a separate panel of five

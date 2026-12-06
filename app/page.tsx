@@ -6,14 +6,14 @@ import {
   Sparkles,
   BookOpen,
   Upload,
-  Search,
-  Database,
   UsersRound,
   ListOrdered,
-  MessageCircle,
-  CheckSquare,
   TestTubes,
-  FileCheck,
+  ClipboardCheck,
+  UserPlus,
+  CircleHelp,
+  MessagesSquare,
+  RefreshCw,
   Check,
   Clock,
   ShieldCheck,
@@ -275,17 +275,18 @@ function ExampleAsk() {
   )
 }
 
-// The nine pipeline steps as one small strip (3 × 3 on phones).
-const NINE_STEPS: { icon: typeof Upload; label: string }[] = [
+// What a visitor does and gets, in order, as one small strip (3 × 3 on
+// phones). Steps 1–7 are the first report; 8–9 continue with the account.
+const NINE_STEPS: { icon: typeof Upload; label: string; ongoing?: boolean }[] = [
   { icon: Upload, label: "You tell your story" },
-  { icon: Search, label: "Clinical concepts extracted" },
-  { icon: Database, label: "Matched to 9k+ rare conditions" },
+  { icon: ClipboardCheck, label: "You check what was read" },
+  { icon: UserPlus, label: "A free account keeps your case" },
   { icon: UsersRound, label: "Five specialists chosen for your case" },
-  { icon: ListOrdered, label: "Top-10 list ranked" },
-  { icon: MessageCircle, label: "Your answers refine it" },
-  { icon: CheckSquare, label: "List finalized" },
-  { icon: TestTubes, label: "Tests recommended" },
-  { icon: FileCheck, label: "Report delivered" },
+  { icon: ListOrdered, label: "Ranked list, with the reasons" },
+  { icon: CircleHelp, label: "Your answers refine it" },
+  { icon: TestTubes, label: "Tests and a report for your doctor" },
+  { icon: MessagesSquare, label: "Ask your experts anything", ongoing: true },
+  { icon: RefreshCw, label: "New results update your analysis", ongoing: true },
 ]
 
 function NineSteps() {
@@ -295,24 +296,27 @@ function NineSteps() {
         <div className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">How it works · nine steps</div>
         <div className="flex items-center gap-1.5 font-sans text-[11px] text-[#5a5a5a]">
           <Clock className="h-3.5 w-3.5" strokeWidth={1.8} />
-          8&ndash;10 minutes on average
+          First report in about 10 minutes
         </div>
       </div>
       <ol className="grid grid-cols-3 lg:grid-cols-9 gap-x-2 gap-y-5">
-        {NINE_STEPS.map(({ icon: Icon, label }, i) => (
+        {NINE_STEPS.map(({ icon: Icon, label, ongoing }, i) => (
           <li key={label} className="relative flex flex-col items-center text-center min-w-0">
             {/* connector to the next step (within a row) */}
             {i < NINE_STEPS.length - 1 && (
               <span className={`absolute top-[18px] left-[calc(50%+22px)] right-[calc(-50%+22px)] h-px bg-[#d4c5b0] ${i % 3 === 2 ? "hidden lg:block" : ""}`} aria-hidden="true" />
             )}
-            <span className="relative w-9 h-9 grid place-items-center bg-[#faf6f0] border border-[#d4c5b0]">
-              <Icon className="h-4 w-4 text-[#8b2500]" strokeWidth={1.7} />
-              <span className="absolute -top-2 -left-2 w-4 h-4 grid place-items-center bg-[#8b2500] text-white font-sans text-[9px] font-semibold">{i + 1}</span>
+            <span className={`relative w-9 h-9 grid place-items-center border ${ongoing ? "bg-[#8b2500] border-[#8b2500]" : "bg-[#faf6f0] border-[#d4c5b0]"}`}>
+              <Icon className={`h-4 w-4 ${ongoing ? "text-white" : "text-[#8b2500]"}`} strokeWidth={1.7} />
+              <span className={`absolute -top-2 -left-2 w-4 h-4 grid place-items-center font-sans text-[9px] font-semibold ${ongoing ? "bg-white text-[#8b2500] border border-[#8b2500]" : "bg-[#8b2500] text-white"}`}>{i + 1}</span>
             </span>
-            <span className="mt-2 font-sans text-[11px] leading-tight text-[#5a5a5a] max-w-[92px]">{label}</span>
+            <span className={`mt-2 font-sans text-[11px] leading-tight max-w-[96px] ${ongoing ? "text-[#1a1a1a] font-medium" : "text-[#5a5a5a]"}`}>{label}</span>
           </li>
         ))}
       </ol>
+      <p className="mt-5 pt-3 border-t border-[#e8ddd0] font-sans text-[11px] text-[#5a5a5a] text-center">
+        Steps 1&ndash;7 are your first report. Steps 8 and 9 are there for as long as you need them, with your free account.
+      </p>
     </div>
   )
 }

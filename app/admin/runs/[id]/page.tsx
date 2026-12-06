@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { ageShort } from "@/lib/age"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 
@@ -15,6 +16,7 @@ interface ProdRunRecord {
   patientCase: any
   analysisResult: any
   summary: any
+  refinedResult?: { differentialDiagnoses: any[]; answers?: any[]; refinedAt: string }
 }
 
 export default function AdminRunDetailPage() {
@@ -57,7 +59,7 @@ export default function AdminRunDetailPage() {
   function openAsReport() {
     if (!run) return
     try {
-      sessionStorage.setItem("analysisResult", JSON.stringify(run.analysisResult))
+      sessionStorage.setItem("analysisResults", JSON.stringify(run.analysisResult))
       sessionStorage.setItem("analysisPatientCase", JSON.stringify(run.patientCase))
       sessionStorage.setItem(
         "analysisMetadata",
@@ -150,7 +152,7 @@ export default function AdminRunDetailPage() {
             <Field label="Request ID" value={run.id} mono />
             <Field label="Captured" value={new Date(run.createdAt).toLocaleString()} />
             <Field label="Pipeline duration" value={`${(run.durationMs / 1000).toFixed(1)}s`} />
-            <Field label="Patient" value={`${run.patientCase?.demographics?.age || "—"}y ${run.patientCase?.demographics?.sex || ""}`.trim()} />
+            <Field label="Patient" value={`${run.patientCase?.demographics?.age ? ageShort(run.patientCase.demographics.age) : "—"} ${run.patientCase?.demographics?.sex || ""}`.trim()} />
             <Field label="IP" value={run.ip || "—"} mono />
             <Field label="User agent" value={run.userAgent || "—"} truncate />
             <Field label="Symptoms" value={String(run.patientCase?.symptoms?.length || 0)} />
@@ -189,6 +191,85 @@ export default function AdminRunDetailPage() {
                   </span>
                   <span className="text-xs text-gray-500 w-32 text-right truncate" title={d.sourceAgent}>
                     {d.sourceAgent || ""}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        {/* Common-explanations review — the whole head-to-head split, and which candidates the visitor saw */}
+        {run.analysisResult?.pipelineMetadata?.commonReview && (() => {
+          const review = run.analysisResult.pipelineMetadata.commonReview
+          const block = run.analysisResult.commonExplanations
+          const shownNames = new Set<string>((block?.shown || []).map((c: any) => c.name))
+          // Runs saved before the head-to-head version rated "fit" and have no split.
+          const hasSplit = typeof review.topRanked === "number"
+          const commonTotal = Math.round((review.candidates || []).reduce((s: number, c: any) => s + (c.likelihood || 0), 0))
+          return (
+            <div className="bg-white border border-gray-200 p-5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
+                Common explanations review
+              </h2>
+              <p className="text-xs text-gray-500 mb-3">
+                Separate track; does not affect the ranking. A common block is shown only when "a common condition" is
+                the most likely of three outcomes: common, the ranked list, or neither. The three add up to 100.
+              </p>
+              {hasSplit ? (
+                <p className="text-sm text-gray-900 mb-3">
+                  Common <b>{commonTotal}</b> · ranked list <b>{Math.round(review.topRanked + review.otherRanked)}</b>{" "}
+                  (first-ranked {Math.round(review.topRanked)}) · neither <b>{Math.round(review.neither)}</b>
+                  {review.verdict ? <> · verdict: {review.verdict}</> : null}
+                  {" · "}
+                  <span className={block ? "text-[#8b2500] font-semibold" : "text-gray-500"}>
+                    {block ? "block shown" : "nothing shown"}
+                  </span>
+                </p>
+              ) : (
+                <p className="text-sm text-gray-600 mb-3">
+                  Saved by the first version of this review (fit ratings, no split). Nothing is shown from it.
+                </p>
+              )}
+              {review.summary && <p className="text-sm text-gray-700 mb-3">{review.summary}</p>}
+              {review.candidates?.length ? (
+                <ol className="space-y-1.5 text-sm">
+                  {review.candidates.map((c: any, i: number) => (
+                    <li key={i} className="flex items-baseline gap-3">
+                      <span className="text-xs text-gray-600 font-mono w-12">
+                        {Math.round(c.likelihood ?? c.fitScore ?? 0)}
+                      </span>
+                      <span className="flex-1 text-gray-900">{c.name}</span>
+                      <span className={`text-xs ${shownNames.has(c.name) ? "text-[#8b2500] font-semibold" : "text-gray-400"}`}>
+                        {shownNames.has(c.name) ? "shown" : "withheld"}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-sm text-gray-600">The review proposed no common explanation.</p>
+              )}
+            </div>
+          )
+        })()}
+
+        {/* Refined ranking — saved when the visitor answered the clarifying questions */}
+        {run.refinedResult?.differentialDiagnoses && (
+          <div className="bg-white border border-gray-200 p-5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
+              Refined ranking
+            </h2>
+            <p className="text-xs text-gray-500 mb-3">
+              After {run.refinedResult.answers?.length || 0} clarifying answer
+              {run.refinedResult.answers?.length === 1 ? "" : "s"} ·{" "}
+              {new Date(run.refinedResult.refinedAt).toLocaleString()}. The ranking above is the first pass.
+            </p>
+            <ol className="space-y-1.5 text-sm">
+              {run.refinedResult.differentialDiagnoses.slice(0, 10).map((d: any, i: number) => (
+                <li key={i} className="flex items-baseline gap-3">
+                  <span className="font-mono text-xs text-gray-400 w-6">#{i + 1}</span>
+                  <span className="flex-1 text-gray-900">{d.diagnosis}</span>
+                  <span className="text-xs text-gray-600 font-mono w-12 text-right">
+                    {typeof d.confidenceScore === "number" ? `${Math.round(d.confidenceScore)}%` : "—"}
                   </span>
                 </li>
               ))}

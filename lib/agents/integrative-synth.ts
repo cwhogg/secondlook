@@ -19,6 +19,7 @@ import type {
 } from '../types/integrative';
 import { callAnthropic } from '../anthropic';
 import { MODELS } from '@/lib/models';
+import { ageShort } from '@/lib/age';
 
 const MODEL = MODELS.integrativeSynth;
 
@@ -86,7 +87,7 @@ ${interventions || '      (none)'}`;
   }).join('\n\n');
 
   return `PATIENT CASE
-  ${demo.age}yo ${demo.sex}. ${chief}
+  ${ageShort(demo.age)} ${demo.sex}. ${chief}
   Symptoms: ${symptoms}
 
 PANEL INPUT (five specialists reviewed the same case independently):

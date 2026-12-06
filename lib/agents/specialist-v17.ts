@@ -2,7 +2,8 @@
  * v17 specialist agent — v5 SpecialistAgent + v16 annotation fields.
  *
  * REUSE POSTURE: this file is an additive adaptation of the v5 specialist
- * (lib/agents/specialist-agents/index.ts), NOT a rewrite. The v5 class
+ * (lib/agents/specialist-agents/index.ts — removed in Dec 2026 as unused,
+ * still in git history), NOT a rewrite. The v5 class
  * structure, both system prompts (domainSpecialistPrompt and
  * generalInternistPrompt), the callWithTools mechanism, and the v5 hypothesis
  * shape are preserved verbatim. Only additions:

@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation"
 import { AnalysisLoading } from "@/components/analysis-loading"
 import { TestUserGroundTruthBanner } from "@/components/test-user-ground-truth-banner"
 import { mapSingleSymptom } from "@/lib/symptom-parser"
+import { composeAge } from "@/lib/age"
 import { trackEvent } from "@/lib/session-tracker"
 import type { PipelineProgress } from "@/lib/types/pipeline"
 
 interface Step1Data {
   age: string
+  ageUnit?: string
   biologicalSex: string
 }
 
@@ -75,6 +77,54 @@ function combineNarrativeAndPhotos(
 }
 
 /**
+ * The Review step already parsed the narrative and mapped every symptom so
+ * it could show the visitor the list. Reuse that result when it covers
+ * exactly the input we would send now (same text, age, sex): the list the
+ * visitor reviewed is then the list that gets analysed, and the run skips a
+ * repeat parse + UMLS pass (~13s). Returns null — caller parses fresh — when
+ * clarifications were added after the Review parse, an input changed, or
+ * nothing usable was saved (including drafts saved before this existed).
+ */
+function readReviewParse(
+  text: string,
+  age: string,
+  sex: string,
+): { symptoms: any[]; excludedFindings: any[]; mapped: any[] } | null {
+  try {
+    const raw = localStorage.getItem("step5PreviewParse")
+    if (!raw) return null
+    const saved = JSON.parse(raw)
+    if (saved.combinedNarrative !== text || saved.patientAge !== age || saved.patientSex !== sex) return null
+    if (!Array.isArray(saved.symptoms) || saved.symptoms.length === 0) return null
+    if (!Array.isArray(saved.mapped) || saved.mapped.length !== saved.symptoms.length) return null
+    return {
+      symptoms: saved.symptoms,
+      excludedFindings: Array.isArray(saved.excludedFindings) ? saved.excludedFindings : [],
+      mapped: saved.mapped,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Short fingerprint of everything the visitor entered. Stored with a
+ * delivered result so that arriving on /analysis again with the SAME
+ * answers (Back from results, or pressing Start a second time) shows the
+ * report they already have instead of starting a second full, paid run.
+ * Any edit to the intake changes the fingerprint and runs normally.
+ */
+function inputsFingerprint(): string {
+  let h = 5381
+  for (const key of ["step1Data", "step2Data", "step3Data", "step5Data"]) {
+    const v = localStorage.getItem(key) || ""
+    for (let i = 0; i < v.length; i++) h = ((h << 5) + h + v.charCodeAt(i)) | 0
+    h = ((h << 5) + h + 124) | 0
+  }
+  return String(h >>> 0)
+}
+
+/**
  * Common success handler. Used by both the SSE 'result' event and the
  * resume-from-KV path so they produce identical sessionStorage + nav.
  */
@@ -89,6 +139,8 @@ function handleAnalysisResult(
   const processingTime = Date.now() - startTime
   const analysisResults = {
     differentialDiagnoses: analysis.differentialDiagnoses || [],
+    // Present only when a common explanation passed the display gate.
+    commonExplanations: analysis.commonExplanations || undefined,
     differentialClusters: analysis.differentialClusters || [],
     familyEnrichments: analysis.familyEnrichments || undefined,
     excludedCommonDiagnoses: analysis.excludedCommonDiagnoses || [],
@@ -104,13 +156,14 @@ function handleAnalysisResult(
   const analysisMetadata = {
     timestamp: new Date().toLocaleString(),
     processingTime,
-    patientAge: parsedStep1.age,
+    patientAge: composeAge(parsedStep1.age, parsedStep1.ageUnit),
     patientSex: parsedStep1.biologicalSex,
     patientHypothesis: parsedStep2.patientHypothesis,
   }
   sessionStorage.setItem("analysisResults", JSON.stringify(analysisResults))
   sessionStorage.setItem("analysisMetadata", JSON.stringify(analysisMetadata))
   sessionStorage.setItem("analysisPatientCase", JSON.stringify(analysisPayload))
+  sessionStorage.setItem("analysisInputsKey", inputsFingerprint())
   // Pending-request markers no longer needed once delivery succeeds.
   const requestId = sessionStorage.getItem("pendingAnalysisRequestId") || undefined
   // Persist the completed run's id under a durable key BEFORE clearing the
@@ -164,7 +217,7 @@ function clearPendingRun() {
 
 /**
  * Resume polling for the persisted analysisResult by requestId. Polls every
- * 5s for up to 12 min from startedAt. Returns the completed run (result +
+ * 5s for up to 14 min from startedAt. Returns the completed run (result +
  * patient case) on success; null on timeout / abort / server-reported error.
  * The server keeps the pipeline alive after a disconnect, so this succeeds
  * even when the original SSE connection died.
@@ -174,7 +227,8 @@ async function tryResumeFromKv(
   startedAt: number,
   abortRef: React.RefObject<AbortController | null>,
 ): Promise<{ analysisResult: any; patientCase?: any } | null> {
-  const MAX_AGE_MS = 12 * 60 * 1000
+  // The server route may run for 800 s (maxDuration); wait a little longer than that.
+  const MAX_AGE_MS = 14 * 60 * 1000
   const POLL_MS = 5000
   while (Date.now() - startedAt < MAX_AGE_MS) {
     if (abortRef.current?.signal.aborted) return null
@@ -215,6 +269,20 @@ export default function AnalysisPage() {
       if (hasStartedRef.current) return
       hasStartedRef.current = true
 
+      // SAME CASE, ALREADY ANALYSED: this tab holds a delivered report for
+      // exactly these answers. Show it; do not run the pipeline again.
+      try {
+        if (
+          sessionStorage.getItem("analysisResults") &&
+          sessionStorage.getItem("analysisInputsKey") === inputsFingerprint()
+        ) {
+          router.replace("/results/analysis")
+          return
+        }
+      } catch {
+        /* storage unavailable — fall through and run */
+      }
+
       // EARLY RESUME (returning visitor / reopened tab): if a recent run is
       // still pending in localStorage, poll for its result instead of kicking
       // off a fresh (duplicate, paid) analysis. The server keeps the pipeline
@@ -233,6 +301,11 @@ export default function AnalysisPage() {
         ])
         const resumed = await tryResumeFromKv(pending.requestId, pending.startedAt, abortControllerRef)
         if (resumed && !abortControllerRef.current?.signal.aborted) {
+          // A reopened tab has no sessionStorage from the original one, so
+          // hand the run id to the success handler explicitly. Without it the
+          // results pages had no id for the integrative panel, feedback, or
+          // saving a refinement.
+          sessionStorage.setItem("pendingAnalysisRequestId", pending.requestId)
           handleAnalysisResult(
             resumed.analysisResult,
             pending.startedAt,
@@ -312,41 +385,56 @@ export default function AnalysisPage() {
         } as PipelineProgress])
         setProgress(2)
 
-        // Call parse-symptoms API. Uses the combined narrative so any
-        // symptom-photo descriptions are part of the same extraction pass
-        // as the written history.
-        // Client-side timeout backstop: the server route bounds itself with
-        // per-attempt timeouts + retries, but a dropped connection between
-        // the browser and Vercel could otherwise leave this hanging with the
-        // loading screen spinning and no error. AbortSignal.timeout turns
-        // that into the friendly "timed out" screen instead. 300s matches the
-        // route's maxDuration so we never abort a legitimately-retrying call.
-        const parseResponse = await fetch("/api/parse-symptoms", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text: combinedNarrative,
-            patientAge: parsedStep1.age,
-            patientSex: parsedStep1.biologicalSex,
-          }),
-          signal: AbortSignal.timeout(300_000),
-        })
+        // Reuse the Review step's parse when it covers exactly this input;
+        // otherwise (clarifications added since, or nothing saved) parse now.
+        const reviewParse = readReviewParse(
+          combinedNarrative,
+          composeAge(parsedStep1.age, parsedStep1.ageUnit),
+          parsedStep1.biologicalSex,
+        )
+        let parseData: any = reviewParse
 
-        const parseData = await parseResponse.json().catch(() => null)
+        if (!reviewParse) {
+          // Call parse-symptoms API. Uses the combined narrative so any
+          // symptom-photo descriptions are part of the same extraction pass
+          // as the written history.
+          // Client-side timeout backstop: the server route bounds itself with
+          // per-attempt timeouts + retries, but a dropped connection between
+          // the browser and Vercel could otherwise leave this hanging with the
+          // loading screen spinning and no error. AbortSignal.timeout turns
+          // that into the friendly "timed out" screen instead. 300s matches the
+          // route's maxDuration so we never abort a legitimately-retrying call.
+          const parseResponse = await fetch("/api/parse-symptoms", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              text: combinedNarrative,
+              patientAge: composeAge(parsedStep1.age, parsedStep1.ageUnit),
+              patientSex: parsedStep1.biologicalSex,
+            }),
+            signal: AbortSignal.timeout(300_000),
+          })
 
-        if (!parseResponse.ok) {
-          const detail = parseData?.error || parseResponse.statusText || `HTTP ${parseResponse.status}`
-          throw new Error(`Symptom parsing failed: ${detail}`)
+          parseData = await parseResponse.json().catch(() => null)
+
+          if (!parseResponse.ok) {
+            const detail = parseData?.error || parseResponse.statusText || `HTTP ${parseResponse.status}`
+            throw new Error(`Symptom parsing failed: ${detail}`)
+          }
         }
 
         if (!parseData || parseData.error || !parseData.symptoms?.length) {
           throw new Error(parseData?.error || "No symptoms could be extracted from your description.")
         }
 
-        // Map each parsed symptom to UMLS concepts
+        // Map each parsed symptom to UMLS concepts. A reused Review parse
+        // carries its mappings; only entries that failed there are retried.
         setProgress(5)
         const mappedResults = await Promise.all(
-          parseData.symptoms.map((symptom: any) => mapSingleSymptom(symptom))
+          parseData.symptoms.map((symptom: any, i: number) => {
+            const saved = reviewParse?.mapped[i]
+            return saved && !saved.mappingError ? saved : mapSingleSymptom(symptom)
+          })
         )
 
         // Build pre-triage display data
@@ -399,7 +487,7 @@ export default function AnalysisPage() {
 
         const analysisPayload = {
           demographics: {
-            age: parsedStep1.age,
+            age: composeAge(parsedStep1.age, parsedStep1.ageUnit),
             sex: parsedStep1.biologicalSex,
           },
           chiefComplaint: {
@@ -458,7 +546,7 @@ export default function AnalysisPage() {
         // resume path instead of starting a duplicate analysis.
         // Read the prior markers BEFORE overwriting pendingAnalysisStartedAt
         // below — otherwise a stale requestId always looks fresh and we
-        // silently poll a dead run for 12 minutes.
+        // silently poll a dead run for 14 minutes.
         const priorRequestId = sessionStorage.getItem("pendingAnalysisRequestId")
         const priorStartedAt = parseInt(
           sessionStorage.getItem("pendingAnalysisStartedAt") || "0",
@@ -467,7 +555,7 @@ export default function AnalysisPage() {
         sessionStorage.setItem("analysisPatientCase", JSON.stringify(analysisPayload))
         sessionStorage.setItem("pendingAnalysisStartedAt", String(startTime))
 
-        if (priorRequestId && priorStartedAt && Date.now() - priorStartedAt < 12 * 60 * 1000) {
+        if (priorRequestId && priorStartedAt && Date.now() - priorStartedAt < 14 * 60 * 1000) {
           setPipelineEvents((prev) => [
             ...prev,
             {
@@ -612,7 +700,7 @@ export default function AnalysisPage() {
           sessionStorage.getItem("pendingAnalysisStartedAt") || "0",
           10,
         )
-        if (pendingId && pendingAt && Date.now() - pendingAt < 12 * 60 * 1000) {
+        if (pendingId && pendingAt && Date.now() - pendingAt < 14 * 60 * 1000) {
           setPipelineEvents((prev) => [
             ...prev,
             {

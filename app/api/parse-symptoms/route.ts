@@ -107,6 +107,11 @@ CRITICAL INTERPRETATION RULES:
    - "a persistent cramp" → medicalTerm: "muscle cramp", alternativeSearchTerms: ["muscle spasm", "cramping", "involuntary muscle contraction"]
    - "feels numb" → medicalTerm: "numbness", alternativeSearchTerms: ["paresthesia", "hypoesthesia", "sensory loss"]
 
+4. DO NOT TURN GOOD NEWS INTO A PROBLEM. A statement that something is normal, preserved, strong, or getting better is not a new symptom:
+   - PRESERVED OR NORMAL FUNCTION ("strong hand grip", "walks without difficulty", "smiles and follows faces") is evidence that a problem is ABSENT. Do not add it to symptoms. Put the corresponding impairment in excludedFindings (e.g. "strong hand grip" → excludedFindings medicalTerm: "grip weakness").
+   - AN IMPROVING OR RESOLVING PROBLEM ("head control is improving", "the swelling has gone down a lot") describes a problem that existed and is getting better. Extract that underlying problem ONCE, in neutral terms that do not overstate it (e.g. "delayed head control", not "impaired head control"), set severity to "mild" unless the text says otherwise, and put the trend in "duration" (e.g. "improving since birth"). Never invent a worse or different symptom from it.
+   - If the text only says a function is improving and gives no sign there was ever a problem with it, do not extract anything for it.
+
 FIELD REQUIREMENTS:
 - "originalPhrase": exact words the patient used
 - "medicalTerm": use SNOMED CT / UMLS-compatible clinical terminology. Prefer terms that exist in medical ontologies (e.g., "muscle cramp" not "crampy feeling")
@@ -116,7 +121,7 @@ FIELD REQUIREMENTS:
 - "bodyPart": affected body part or null
 - "category": classify as motor, sensory, pain, cognitive, autonomic, or constitutional
 
-Every distinct symptom or functional complaint MUST be extracted as a separate entry. Do not skip descriptions just because they are colloquial or anecdotal.
+Every distinct symptom or functional complaint MUST be extracted as a separate entry. Do not skip descriptions just because they are colloquial or anecdotal. One patient phrase normally yields ONE entry: split a phrase only when it names genuinely different symptoms, and never emit several entries that restate the same finding in different words.
 
 EXCLUDED FINDINGS — these are equally important:
 A finding is "excluded" when the description explicitly says it is ABSENT, NEGATIVE, NORMAL, DENIED, or RULED OUT. Examples that produce excludedFindings entries:

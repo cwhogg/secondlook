@@ -118,6 +118,13 @@ export class ClaudeEvaluatorAgent {
       : null;
 
     if (!parsed || !Array.isArray(parsed.evaluations)) {
+      // Log both ends of what came back, so the cause is visible next time.
+      const raw = typeof result.rawText === 'string' ? result.rawText : '';
+      console.error('[claude-evaluator] non-conforming output', {
+        length: raw.length,
+        head: raw.slice(0, 300),
+        tail: raw.slice(-300),
+      });
       throw new Error(`Claude evaluator returned non-conforming output (got ${typeof result.content}); fallback should route to synthesizer-only path.`);
     }
 

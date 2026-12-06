@@ -15,6 +15,7 @@ const SESSION_KEYS = [
   "analysisResults",
   "analysisMetadata",
   "analysisPatientCase",
+  "analysisInputsKey",
   // Test-user ground truth set by the "Create Test User" shortcut on
   // step-1. Cleared on "Start new analysis" so the banner goes away
   // when the operator hands the next session off to a real user.

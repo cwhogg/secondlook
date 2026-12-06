@@ -125,6 +125,18 @@ export async function callAnthropic(options: AnthropicCallOptions): Promise<Anth
     } else {
       content = rawText;
     }
+    // Last resort: prose before or after a JSON object ("Here is the
+    // evaluation: {...}"). Take the outermost braces; if that does not
+    // parse either, the caller gets the raw string as before.
+    if (typeof content === 'string') {
+      const first = rawText.indexOf('{');
+      const last = rawText.lastIndexOf('}');
+      if (first !== -1 && last > first) {
+        try {
+          content = JSON.parse(rawText.slice(first, last + 1));
+        } catch { /* keep the raw string */ }
+      }
+    }
   }
 
   try {

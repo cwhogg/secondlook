@@ -150,6 +150,8 @@ export default function RefinePage() {
           originalAnalysis: analysis,
           answers: payloadAnswers,
           patientCase,
+          // Lets the server attach the refined ranking to the saved run.
+          clinicalRequestId: sessionStorage.getItem("clinicalRequestId") || undefined,
         }),
       })
 

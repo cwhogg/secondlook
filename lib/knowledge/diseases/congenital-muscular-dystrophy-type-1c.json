@@ -3,12 +3,15 @@
   "name": "Congenital Muscular Dystrophy Type 1C",
   "aliases": [
     "MDC1C",
-    "LAMA2-related congenital muscular dystrophy type 1C"
+    "FKRP-related congenital muscular dystrophy",
+    "Fukutin-related protein congenital muscular dystrophy",
+    "Muscular dystrophy-dystroglycanopathy type B5",
+    "MDDGB5"
   ],
   "icd10Codes": [
     "G71.0"
   ],
-  "omimId": "608840",
+  "omimId": "606612",
   "orphanetId": "52428",
   "prevalence": {
     "estimate": "1 in 100,000",
@@ -24,35 +27,47 @@
     "ethnicAssociations": []
   },
   "diagnosticCriteria": {
-    "formalCriteriaName": "Diagnostic criteria for MDC1C",
+    "formalCriteriaName": "Diagnostic features of FKRP-related congenital muscular dystrophy (MDC1C); no formal consensus criteria exist",
     "criteria": [
       {
         "id": "clinical-presentation",
-        "description": "Early onset hypotonia and muscle weakness presenting in infancy",
+        "description": "Hypotonia and muscle weakness with onset at birth or in the first months of life",
+        "category": "major",
+        "requiredForDiagnosis": true
+      },
+      {
+        "id": "creatine-kinase",
+        "description": "Markedly elevated serum creatine kinase",
+        "category": "major",
+        "requiredForDiagnosis": false
+      },
+      {
+        "id": "genetic-testing",
+        "description": "Biallelic pathogenic variants in the FKRP gene",
         "category": "major",
         "requiredForDiagnosis": true
       },
       {
         "id": "muscle-biopsy",
-        "description": "Muscle biopsy showing reduced or absent merosin (laminin alpha-2) immunoreactivity",
+        "description": "Muscle biopsy showing dystrophic changes with reduced glycosylation of alpha-dystroglycan; a secondary reduction of laminin alpha-2 (merosin) may also be present",
         "category": "major",
-        "requiredForDiagnosis": true
+        "requiredForDiagnosis": false
       },
       {
-        "id": "genetic-testing",
-        "description": "Identification of pathogenic variants in the LAMA2 gene",
-        "category": "major",
-        "requiredForDiagnosis": true
+        "id": "muscle-hypertrophy",
+        "description": "Muscle hypertrophy, typically of the calves",
+        "category": "supportive",
+        "requiredForDiagnosis": false
       },
       {
         "id": "brain-mri",
-        "description": "Brain MRI showing white matter abnormalities consistent with merosin deficiency",
+        "description": "Brain MRI normal in the classic form; cerebellar cysts, vermis hypoplasia or white matter changes in a subset, usually with intellectual disability",
         "category": "supportive",
         "requiredForDiagnosis": false
       }
     ],
-    "minimumForDiagnosis": "Presence of early onset hypotonia and muscle weakness plus either muscle biopsy showing merosin deficiency or pathogenic LAMA2 variants",
-    "notes": "Genetic confirmation is preferred for definitive diagnosis."
+    "minimumForDiagnosis": "Early-onset hypotonia and weakness with markedly elevated creatine kinase, confirmed by biallelic pathogenic FKRP variants (or, where genetic testing is unavailable, reduced alpha-dystroglycan glycosylation on muscle biopsy)",
+    "notes": "Corrected 2026-12-05: this profile previously carried the criteria of merosin-deficient CMD (MDC1A, LAMA2). MDC1C is caused by FKRP and is allelic with the milder limb-girdle muscular dystrophy R9 (LGMD2I). Features from Brockington et al. 2001 (PMID 11592034), Louhichi et al. 2004 (PMID 14652796) and Quijano-Roy et al. 2006 (PMID 16368217). Symptom frequencies below have NOT been re-reviewed."
   },
   "symptoms": {
     "pathognomonic": [
@@ -200,15 +215,15 @@
   ],
   "keyFindings": {
     "laboratory": [
-      "Elevated serum creatine kinase (mild to moderate elevation)",
-      "Reduced merosin (laminin alpha-2) expression on muscle biopsy immunohistochemistry"
+      "Markedly elevated serum creatine kinase",
+      "Reduced glycosylation of alpha-dystroglycan on muscle biopsy; secondary reduction of laminin alpha-2 (merosin) may be seen"
     ],
     "imaging": [
-      "Brain MRI showing diffuse white matter abnormalities",
+      "Brain MRI often normal; cerebellar cysts, vermis hypoplasia and white matter changes in a subset",
       "Muscle MRI may show fatty infiltration and muscle atrophy"
     ],
     "genetic": [
-      "Pathogenic variants in LAMA2 gene detected by molecular genetic testing"
+      "Biallelic pathogenic variants in FKRP detected by molecular genetic testing"
     ],
     "other": [
       "Electromyography showing myopathic changes"
@@ -218,8 +233,8 @@
     {
       "diseaseId": "merosin-deficient-congenital-muscular-dystrophy-type-1a",
       "distinguishingFeatures": [
-        "Similar merosin deficiency but different genetic mutations",
-        "May have more severe brain involvement"
+        "Primary merosin (laminin alpha-2) deficiency caused by LAMA2 variants, not FKRP",
+        "Diffuse white matter changes on brain MRI are the rule"
       ]
     },
     {
@@ -242,11 +257,13 @@
     "Pulmonologist",
     "Physical Medicine and Rehabilitation Specialist"
   ],
-  "lastUpdated": "2026-03-10",
+  "lastUpdated": "2026-12-05",
   "references": [
-    "Mercuri E, Muntoni F. Muscular Dystrophies. Lancet. 2013;381(9869):845-860.",
-    "Orphanet: Congenital muscular dystrophy type 1C. https://www.orpha.net/consor/cgi-bin/OC_Exp.php?Expert=52428",
-    "OMIM Entry - # 608840 - LAMA2-related muscular dystrophy"
+    "Brockington M, et al. Mutations in the fukutin-related protein gene (FKRP) cause a form of congenital muscular dystrophy with secondary laminin alpha2 deficiency and abnormal glycosylation of alpha-dystroglycan. Am J Hum Genet. 2001;69:1198-209. PMID 11592034.",
+    "Louhichi N, et al. New FKRP mutations causing congenital muscular dystrophy associated with mental retardation and central nervous system abnormalities. Neurogenetics. 2004;5:27-34. PMID 14652796.",
+    "Quijano-Roy S, et al. Brain MRI abnormalities in muscular dystrophy due to FKRP mutations. Brain Dev. 2006;28:232-42. PMID 16368217.",
+    "Orphanet: Congenital muscular dystrophy type 1C. ORPHA:52428",
+    "OMIM #606612 - Muscular dystrophy-dystroglycanopathy (congenital with or without impaired intellectual development), type B, 5"
   ],
   "confidenceInData": "ai-generated"
 }

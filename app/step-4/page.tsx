@@ -7,6 +7,7 @@ import { Layout } from "@/components/layout"
 import { IntakeBreadcrumb } from "@/components/intake-breadcrumb"
 import { trackEvent } from "@/lib/session-tracker"
 import { mapSingleSymptom } from "@/lib/symptom-parser"
+import { composeAge } from "@/lib/age"
 import { ArrowLeft, ArrowRight, CheckCircle, Loader2, Sparkles } from "lucide-react"
 import type { ExtractedSymptomPhoto } from "@/components/symptom-photo-upload"
 
@@ -130,7 +131,7 @@ export default function Step4() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             text: combined,
-            patientAge: parsedStep1.age,
+            patientAge: composeAge(parsedStep1.age, parsedStep1.ageUnit),
             patientSex: parsedStep1.biologicalSex,
           }),
         })
@@ -184,6 +185,12 @@ export default function Step4() {
             symptoms: data.symptoms || [],
             excludedFindings: data.excludedFindings || [],
             combinedNarrative: combined,
+            // Inputs + per-symptom mappings (index-aligned with symptoms,
+            // null where mapping failed) so /analysis can reuse this parse
+            // instead of repeating it — see readReviewParse there.
+            patientAge: composeAge(parsedStep1.age, parsedStep1.ageUnit),
+            patientSex: parsedStep1.biologicalSex,
+            mapped,
           }),
         )
         localStorage.setItem(

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { requireAdmin } from "@/lib/admin/prod-runs"
 import { readFileSync, existsSync } from "fs"
 import { join } from "path"
 
@@ -57,6 +58,11 @@ function extractDemographics(caseDescription: string): { age: string; sex: "male
 }
 
 export async function GET(request: NextRequest) {
+  // Admin-only: this route spends model budget (or serves benchmark data)
+  // and was reachable by any visitor. Open when TESTING_PASSWORD is unset (dev).
+  const unauthorized = requireAdmin(request)
+  if (unauthorized) return unauthorized
+
   const url = new URL(request.url)
   const countParam = url.searchParams.get("count")
   const excludeParam = url.searchParams.get("exclude") || ""

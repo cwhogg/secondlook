@@ -2,7 +2,7 @@
  * Specialty reference content used to enrich the per-specialist agent prompt.
  *
  * Content is AI-authored and intended for clinical review. Each specialty file
- * exports a SpecialtyReference object consumed by lib/agents/specialist-agents.
+ * exports a SpecialtyReference object consumed by lib/agents/specialist-v17.ts.
  */
 
 export interface ClinicalFramework {

@@ -66,7 +66,12 @@ async function postJson(path, body, { timeoutMs = 120_000, extraHeaders = {} } =
   try {
     const res = await fetch(`${BASE_URL}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...extraHeaders },
+      headers: {
+        'Content-Type': 'application/json',
+        // /api/admin/* routes require the admin password on deployed hosts.
+        ...(process.env.TESTING_PASSWORD ? { 'x-admin-password': process.env.TESTING_PASSWORD } : {}),
+        ...extraHeaders,
+      },
       body: JSON.stringify(body),
       signal: ac.signal,
     });

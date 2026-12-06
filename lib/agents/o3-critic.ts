@@ -5,7 +5,8 @@
  * structured critique with specific, evidence-cited suggestions. Claude
  * finalize (Stage 8) reviews these suggestions and decides which to honor.
  *
- * Prompt patterns borrowed from:
+ * Prompt patterns borrowed from two files removed in Dec 2026 as unused
+ * (still in git history):
  *   - lib/pipeline/reconciliation.ts:buildRound2Prompt (the AGREE / STAND /
  *     DISAGREE evidence-cited reasoning framing)
  *   - lib/agents/specialist-annotator.ts (the per-candidate
@@ -17,12 +18,14 @@
  * Claude finalize sees them — keeps the finalizer focused on credible
  * additions instead of long-tail brainstorming.
  *
- * Uses a raw fetch to the OpenAI Responses API matching reconciliation.ts's
- * pattern (avoids the BaseAgent / tool-call protocol; JSON response mode is
- * simpler for this single-output use case).
+ * Calls OpenAI chat completions in JSON mode through fetchWithResilience
+ * (avoids the BaseAgent / tool-call protocol; JSON response mode is simpler
+ * for this single-output use case).
  */
 import type { PatientCase, DiagnosisHypothesis, CritiqueOutput, CritiqueSuggestion } from '../types';
 import { MODELS } from '@/lib/models';
+import { ageShort } from '@/lib/age';
+import { fetchWithResilience } from '../llm-retry';
 
 const O3_CRITIC_MODEL = MODELS.critic;
 
@@ -115,7 +118,7 @@ function buildPatientRecap(patientCase: PatientCase): string {
     .join(', ');
   const chief = patientCase.chiefComplaint?.description || '';
   const excluded = (patientCase.excludedFindings || []).slice(0, 10).join(', ');
-  return `PATIENT: ${patientCase.demographics.age}yo ${patientCase.demographics.sex}.${chief ? ` Chief complaint: ${chief}.` : ''}
+  return `PATIENT: ${ageShort(patientCase.demographics.age)} ${patientCase.demographics.sex}.${chief ? ` Chief complaint: ${chief}.` : ''}
 Symptoms: ${symptoms}.${excluded ? `\nExplicitly excluded findings: ${excluded}.` : ''}`;
 }
 
@@ -194,11 +197,28 @@ export class O3CriticAgent {
       response_format: { type: 'json_object' },
     };
 
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify(requestBody),
-    });
+    // Shared resilience helper: per-attempt timeout plus one retry on 429 /
+    // 5xx / network errors. This was a bare fetch, so a hung connection could
+    // stall the run and a single transient error skipped both the critique
+    // and the finalizer that depends on it. One retry (not three) keeps the
+    // worst case well inside the route's time limit — the stage is fail-soft.
+    const res = await fetchWithResilience(
+      'https://api.openai.com/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify(requestBody),
+      },
+      {
+        maxRetries: 1,
+        timeoutMs: 150_000,
+        label: `openai:${O3_CRITIC_MODEL}`,
+        onRetry: (info) =>
+          console.warn(
+            `[o3-critic] retry ${info.attempt + 1} (${info.status || info.error}) in ${info.delayMs}ms`,
+          ),
+      },
+    );
 
     if (!res.ok) {
       const text = await res.text();

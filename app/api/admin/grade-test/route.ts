@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/admin/prod-runs';
 
 // Grade-test calls Claude Sonnet; under three parallel trio runs this can
 // occasionally take 30-60s. Default Vercel timeout would kill it and the
@@ -59,6 +60,11 @@ const inputSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  // Admin-only: this route spends model budget (or serves benchmark data)
+  // and was reachable by any visitor. Open when TESTING_PASSWORD is unset (dev).
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   const requestId = `grade_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
   if (!process.env.ANTHROPIC_API_KEY) {

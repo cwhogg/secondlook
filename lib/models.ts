@@ -21,6 +21,9 @@ export const MODELS = {
   claudeEvaluator: 'claude-opus-5-5',
   claudeSynth: 'claude-opus-5-5',
   claudeFinalizer: 'claude-opus-5-5',
+  // Separate common-explanations track. Rates common conditions; never
+  // touches the ranked list, so it is not a benchmark stage.
+  commonReviewer: 'claude-opus-5-5',
 
   // ---- Pipeline wording / formatting ----
   narrative: 'claude-sonnet-5-5',

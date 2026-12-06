@@ -22,6 +22,7 @@ import { callAnthropic } from '../anthropic';
 import { setLogContext } from '../pipeline/llm-call-log';
 import { loadDiseaseDatabase } from '../knowledge';
 import { MODELS } from '@/lib/models';
+import { ageShort } from '@/lib/age';
 
 const CLAUDE_FINALIZER_MODEL = MODELS.claudeFinalizer;
 
@@ -116,7 +117,7 @@ function buildPatientRecap(patientCase: PatientCase): string {
   const excluded = patientCase.excludedFindings && patientCase.excludedFindings.length > 0
     ? `\nFindings EXPLICITLY EXCLUDED (denied / absent / ruled out — negative evidence): ${patientCase.excludedFindings.join(', ')}.`
     : '';
-  return `PATIENT: ${patientCase.demographics.age}yo ${patientCase.demographics.sex}.${chief ? ` Chief complaint: ${chief}.` : ''}
+  return `PATIENT: ${ageShort(patientCase.demographics.age)} ${patientCase.demographics.sex}.${chief ? ` Chief complaint: ${chief}.` : ''}
 Symptoms: ${symptoms}.${excluded}`;
 }
 

@@ -10,6 +10,7 @@ import {
 } from './embeddings';
 import fs from 'fs';
 import path from 'path';
+import { ageInYears } from '../age';
 
 // Tier weights for symptom matching
 const TIER_WEIGHTS = {
@@ -1019,7 +1020,7 @@ function computeSystemOverlap(disease: DiseaseProfile, patientBodySystems: BodyS
 
 function computeDemographicFit(disease: DiseaseProfile, demographics: Demographics): number {
   let score = 0;
-  const age = parseInt(demographics.age, 10);
+  const age = ageInYears(demographics.age);
 
   if (!isNaN(age)) {
     const { min, max } = disease.demographics.typicalOnsetAge;

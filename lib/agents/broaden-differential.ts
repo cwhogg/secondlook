@@ -23,6 +23,7 @@
 import { callAnthropic } from '../anthropic';
 import type { PatientCase, DiagnosisHypothesis } from '../types';
 import { MODELS } from '@/lib/models';
+import { ageShort } from '@/lib/age';
 
 const BROADENER_MODEL = MODELS.broadener;
 const BROADENER_AGENT_NAME = 'differential-broadener';
@@ -79,7 +80,7 @@ function buildPatientBlock(patientCase: PatientCase): string {
   const chief = patientCase.chiefComplaint?.description
     ? `Chief complaint: ${patientCase.chiefComplaint.description}.`
     : '';
-  return `PATIENT: ${patientCase.demographics.age}yo ${patientCase.demographics.sex}. ${chief}
+  return `PATIENT: ${ageShort(patientCase.demographics.age)} ${patientCase.demographics.sex}. ${chief}
 Symptoms present: ${symptoms}.
 ${excluded ? `Findings EXPLICITLY EXCLUDED (denied / absent / ruled out — these are negative evidence): ${excluded}.` : ''}
 ${fam}

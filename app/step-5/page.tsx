@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Layout } from "@/components/layout"
 import { IntakeBreadcrumb } from "@/components/intake-breadcrumb"
 import { trackEvent } from "@/lib/session-tracker"
+import { ageAdjective, composeAge } from "@/lib/age"
 import { ArrowLeft, CheckCircle, AlertCircle, Shield } from "lucide-react"
 
 interface Step6Data {
@@ -61,7 +62,7 @@ export default function Step5() {
       const s1 = JSON.parse(localStorage.getItem("step1Data") || "{}")
       const cnt = parseInt(localStorage.getItem("extractedSymptomCount") || "", 10)
       setSummary({
-        age: s1.age || undefined,
+        age: composeAge(s1.age, s1.ageUnit) || undefined,
         sex: s1.biologicalSex || undefined,
         symptomCount: Number.isFinite(cnt) ? cnt : undefined,
       })
@@ -242,7 +243,7 @@ export default function Step5() {
                   </strong>{" "}
                   from your history
                   {summary.age && summary.sex ? (
-                    <> for a {summary.age}-year-old {summary.sex}</>
+                    <> for a {ageAdjective(summary.age)} {summary.sex}</>
                   ) : null}
                   .
                 </>

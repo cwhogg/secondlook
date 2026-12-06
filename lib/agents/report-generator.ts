@@ -41,6 +41,8 @@ REPORT PRINCIPLES:
 3. Actionable — next steps should be concrete (specific tests, specific specialists)
 4. Honest — clearly state the level of certainty and what is unknown
 5. Prioritized — most important/urgent items first
+6. In scope — this report explains the ranked possibilities and what would confirm or exclude them. It does not answer questions about prognosis, long-term outcome, treatment options, a named gene variant, a database entry, or what published research shows: you have no access to the medical literature or to any database, and a fluent answer from memory can be wrong in ways the patient cannot detect. If (and only if) the user message contains a section headed "PATIENT'S DIRECT QUESTIONS", follow the instructions in that section. If there is no such section, the patient asked nothing of this kind: do not mention unanswered questions and do not invent any.
+7. No unsourced facts — never state what studies, case series, registries or databases show about a specific gene variant, drug, or outcome, and never characterize a variant or subtype as mild, severe, classical or typical, unless that statement appears in the panel material you were given. When it does appear there, present it as the panel's understanding that should be checked against current literature, never as established fact.
 
 For data gaps and recommended testing:
 - Link each gap to specific diagnoses it would help confirm or rule out
@@ -52,6 +54,52 @@ For next steps:
 - Specialist referrals: specific specialist types with rationale
 - Follow-up timing: when to reassess
 - Red flags: symptoms that warrant immediate medical attention`;
+
+/**
+ * Questions this report must not answer from memory: outlook, treatment, and
+ * anything that needs the literature or a database. Diagnostic questions
+ * ("what could explain this?", "which test would tell these apart?") are the
+ * report's job and are deliberately NOT matched.
+ */
+const OUT_OF_SCOPE_QUESTION =
+  /\b(prognos\w*|outlook|outcomes?|life expectancy|lifespan|long[- ]term|in the future|natural history|treatments?|therap(?:y|ies)|cure[sd]?|medications?|drugs?|clinical trials?|variants?|mutations?|genotypes?|alleles?|clinvar|databases?|literature|publications?|references|registry|(?:published|scientific|recent) (?:studies|research|evidence|data)|(?:studies|research) (?:shows?|says?|suggests?)|residual (?:enzyme|activity)|modifiers?)\b|\b(?:will|could|can|might)\b[^?]*\b(?:improve|worsen|progress|recover|deteriorate)\b/i;
+
+/**
+ * Detects out-of-scope direct questions in the visitor's own description.
+ * Deterministic on purpose: when the report model was asked to judge this
+ * itself it announced "unanswered questions" and invented a list for visitors
+ * who had asked nothing. Only when this returns text does the report mention
+ * unanswered questions at all.
+ */
+export function directQuestionsBlock(patientCase: PatientCase): string {
+  const text = patientCase.chiefComplaint?.description || '';
+  const lines = text
+    .split(/\n+|(?<=[.?!])\s+/)
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
+    .filter((line) => line.length >= 12 && line.length <= 400);
+  const asked = lines.filter((line) => line.endsWith('?') && OUT_OF_SCOPE_QUESTION.test(line));
+  // Requests phrased as instructions ("Investigate the ClinVar submission…",
+  // "Provide an evidence-based prognosis…") count too.
+  const requested = lines.filter(
+    (line) =>
+      !line.endsWith('?') &&
+      !line.endsWith(':') &&
+      /^(please\s+)?(investigate|provide|explain|describe|tell me|list|compare|estimate|advise|research|find out|summari[sz]e)\b/i.test(line) &&
+      OUT_OF_SCOPE_QUESTION.test(line),
+  );
+  const questions = [...asked, ...requested];
+  if (questions.length === 0) return '';
+  return `===== PATIENT'S DIRECT QUESTIONS =====
+The patient's description contains these questions about outlook, treatment, or published evidence:
+${questions.map((q) => `- ${q}`).join('\n')}
+
+Do NOT answer them in this report (see principle 6). Instead:
+- Add ONE item to nextSteps.immediateActions that begins "Questions to take to your specialist:" followed by these questions in the patient's own wording.
+- State in one sentence of overallAssessment that this report does not answer them, because it has no access to the medical literature or databases.
+Any other questions in the description (what could explain this, which tests would help) are in scope: address them through the ranked diagnoses and recommended testing as usual.
+
+`;
+}
 
 export class ReportGenerator extends BaseAgent {
   constructor() {
@@ -276,7 +324,7 @@ priority. If clinically relevant, frame it as: "To determine the exact subtype,
 [test] may help differentiate between subtypes." You may incorporate this into
 the overallAssessment narrative where appropriate.
 
-` : ''}${confirmatoryBlock}===== YOUR TASK =====
+` : ''}${confirmatoryBlock}${directQuestionsBlock(patientCase)}===== YOUR TASK =====
 Generate the final diagnostic report.
 - Identify data gaps linked to specific diagnoses
 - Recommend specific tests with urgency levels

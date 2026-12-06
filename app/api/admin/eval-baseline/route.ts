@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { requireAdmin } from "@/lib/admin/prod-runs"
 import { z } from "zod"
 import { callAnthropic } from "@/lib/anthropic"
 import { MODELS } from "@/lib/models"
@@ -135,6 +136,11 @@ function parseDiagnosesJson(text: string): BaselineDiagnosis[] {
 }
 
 export async function POST(request: NextRequest) {
+  // Admin-only: this route spends model budget (or serves benchmark data)
+  // and was reachable by any visitor. Open when TESTING_PASSWORD is unset (dev).
+  const unauthorized = requireAdmin(request)
+  if (unauthorized) return unauthorized
+
   const requestId = `evalbase_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 
   let input

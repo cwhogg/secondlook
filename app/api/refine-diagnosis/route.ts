@@ -2,6 +2,9 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { ClaudeEvaluatorAgent } from '@/lib/agents/claude-evaluator';
 import { ClaudeSynthAgent } from '@/lib/agents/claude-synthesizer';
+import { saveRefinement } from '@/lib/admin/prod-runs';
+import { gateCommonExplanations } from '@/lib/pipeline/common-gate';
+import { reviewCommonExplanations } from '@/lib/agents/common-explanations';
 import type { AgentInput, AgentOutput } from '@/lib/agents/types';
 import type {
   AnalysisResult,
@@ -36,6 +39,10 @@ const requestSchema = z.object({
     }),
     symptoms: z.array(z.any()).min(1),
   }).passthrough(),
+  // Id of the run being refined. When present, the refined ranking is saved
+  // onto that run so the admin view shows it (it used to exist only in the
+  // visitor's browser).
+  clinicalRequestId: z.string().max(100).optional(),
 });
 
 /**
@@ -199,7 +206,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { originalAnalysis, answers, patientCase } = parsed.data;
+  const { originalAnalysis, answers, patientCase, clinicalRequestId } = parsed.data;
   const originalHypotheses = (originalAnalysis.differentialDiagnoses || []) as DiagnosisHypothesis[];
   const questions = (originalAnalysis.clarifyingQuestions || []) as NonNullable<
     AnalysisResult['clarifyingQuestions']
@@ -292,6 +299,19 @@ export async function POST(request: NextRequest) {
 
     const refinedHypotheses: DiagnosisHypothesis[] = synthResult.hypotheses;
 
+    // The common-explanations review compared common conditions with the
+    // first-pass ranking and evidence. Both have changed, so run it again
+    // against the refined ranking (alongside the narrative merge). Fail-soft:
+    // no review means no common block — never a stale one.
+    const commonReviewPromise = reviewCommonExplanations({
+      patientCase: augmentedPatientCase as any,
+      ranking: refinedHypotheses,
+      excludedCommon: (originalAnalysis as any).excludedCommonDiagnoses,
+    }).catch((err: any) => {
+      console.warn(`[${requestId}] Common-explanations review failed in refinement:`, (err?.message || 'unknown').slice(0, 200));
+      return null;
+    });
+
     // Run the narrative merger on the top-10 so refined hypotheses get a
     // single unified clinical narrative instead of the role-prefixed
     // "geneticist: ... general-internist: ... neurologist: ..."
@@ -313,6 +333,7 @@ export async function POST(request: NextRequest) {
     }
 
     const deltas = buildDeltas(originalHypotheses, refinedHypotheses);
+    const refinedCommonReview = await commonReviewPromise;
 
     // Build the refined analysis result. Preserve the parts of the original
     // that don't change (recommendedTesting, nextSteps, etc.) since those
@@ -321,6 +342,9 @@ export async function POST(request: NextRequest) {
     const refinedAnalysis: Partial<AnalysisResult> = {
       ...(originalAnalysis as any),
       differentialDiagnoses: refinedHypotheses,
+      // Gate the fresh review against the refined ranking. Set explicitly
+      // (even to undefined) so the first-pass block is never carried over.
+      commonExplanations: gateCommonExplanations(refinedCommonReview, refinedHypotheses),
       overallAssessment: synthResult.reasoning || originalAnalysis.overallAssessment,
       refinement: {
         answers,
@@ -328,6 +352,20 @@ export async function POST(request: NextRequest) {
         refinedAt: new Date().toISOString(),
       },
     };
+
+    if (clinicalRequestId) {
+      try {
+        await saveRefinement(clinicalRequestId, {
+          differentialDiagnoses: refinedHypotheses,
+          overallAssessment: refinedAnalysis.overallAssessment,
+          answers,
+          deltas,
+          refinedAt: refinedAnalysis.refinement!.refinedAt,
+        });
+      } catch (saveErr: any) {
+        console.warn(`[${requestId}] refinement persistence threw (non-fatal):`, saveErr?.message);
+      }
+    }
 
     return new Response(
       JSON.stringify({

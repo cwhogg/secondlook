@@ -51,6 +51,18 @@ export interface ProdRunRecord {
   durationMs: number;
   patientCase: PatientCase;
   analysisResult: AnalysisResult;
+  /**
+   * What changed when the visitor answered the clarifying questions.
+   * `analysisResult` always stays the pipeline's first pass (that is what
+   * benchmarks and replays compare); the re-ranked list lives here.
+   */
+  refinedResult?: {
+    differentialDiagnoses: AnalysisResult['differentialDiagnoses'];
+    overallAssessment?: string;
+    answers: unknown[];
+    deltas: unknown[];
+    refinedAt: string;
+  };
   // Denormalized fields for the list view so we don't have to hydrate the
   // full analysisResult to render a row.
   summary: {
@@ -164,6 +176,36 @@ export async function saveProdRun(record: ProdRunRecord): Promise<boolean> {
     return true;
   } catch (err: any) {
     console.error('[prod-runs] save failed for', record.id, err?.message);
+    return false;
+  }
+}
+
+/**
+ * Attach the refined ranking to an already-saved run. Best-effort, like
+ * saveProdRun. Keeps the record's original expiry (the 90-day retention
+ * window starts at the run, not at the refinement). Returns false when the
+ * run is not found (expired, or KV not configured).
+ */
+export async function saveRefinement(
+  id: string,
+  refined: NonNullable<ProdRunRecord['refinedResult']>,
+): Promise<boolean> {
+  const redis = getRedis();
+  if (!redis) return false;
+  try {
+    const record = await getProdRun(id);
+    if (!record) return false;
+    const updated: ProdRunRecord = {
+      ...record,
+      refinedResult: refined,
+      summary: { ...record.summary, refined: true },
+    };
+    await redis.set(runKey(id), JSON.stringify(updated), { keepTtl: true });
+    await redis.set(summaryKey(id), JSON.stringify(toSummary(updated)), { keepTtl: true });
+    console.log(`[prod-runs] saved refinement for ${id}`);
+    return true;
+  } catch (err: any) {
+    console.error('[prod-runs] refinement save failed for', id, err?.message);
     return false;
   }
 }

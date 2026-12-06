@@ -7,6 +7,8 @@ import { ArrowLeft, ArrowRight, Brain, Activity, AlertTriangle, Sparkles, Chevro
 import { startNewAnalysis } from "@/lib/results/start-new-analysis"
 import { TestUserGroundTruthBanner } from "@/components/test-user-ground-truth-banner"
 import { IntegrativeCTACard } from "@/components/integrative-cta-card"
+import { CommonExplanationsCard } from "@/components/common-explanations-card"
+import type { CommonExplanationsBlock } from "@/lib/types"
 
 interface FamilyEnrichmentData {
   familyName: string
@@ -63,6 +65,9 @@ export default function AnalysisResultsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [hasClarifyingQuestions, setHasClarifyingQuestions] = useState(false)
   const [lowConfidence, setLowConfidence] = useState<LowConfidenceWarning | null>(null)
+  // Common explanations — only present when one fits better than the
+  // top-ranked diagnosis (the pipeline withholds it otherwise).
+  const [commonBlock, setCommonBlock] = useState<CommonExplanationsBlock | null>(null)
   // Track which diagnosis cards are expanded. Default: only the top diagnosis
   // (index 0) is open so the list stays compact but the user sees the most
   // important condition immediately.
@@ -103,6 +108,9 @@ export default function AnalysisResultsPage() {
 
         if (raw.lowConfidenceWarning?.triggered) {
           setLowConfidence(raw.lowConfidenceWarning)
+        }
+        if (Array.isArray(raw.commonExplanations?.shown) && raw.commonExplanations.shown.length > 0) {
+          setCommonBlock(raw.commonExplanations)
         }
 
         // Transform API response format into the shape this page expects
@@ -304,6 +312,9 @@ export default function AnalysisResultsPage() {
           </div>
         </div>
 
+        {/* Common explanations — renders nothing unless one passed the gate */}
+        <CommonExplanationsCard block={commonBlock} />
+
         {/* Conditions List */}
         <div className="space-y-4 sm:space-y-6 md:space-y-8">
           {analysisData.conditions.map((condition, index) => {
@@ -422,7 +433,7 @@ export default function AnalysisResultsPage() {
                 <div>
                   <h4 className="text-sm sm:text-base font-semibold text-gray-900 mb-2 sm:mb-3 flex items-center space-x-2">
                     <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 text-amber-600" />
-                    <span>Risk Factors</span>
+                    <span>Evidence Against</span>
                   </h4>
                   <ul className="space-y-1 sm:space-y-2">
                     {condition.riskFactors.map((factor, idx) => (
@@ -453,11 +464,13 @@ export default function AnalysisResultsPage() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
           <div className="flex items-center justify-between gap-3">
             <button
-              onClick={() => router.push("/analysis")}
+              // Back goes to the Review step, where answers can be changed.
+              // It used to go to /analysis, which started a second full run.
+              onClick={() => router.push("/step-4")}
               className="flex items-center justify-center space-x-2 px-4 sm:px-6 py-3 rounded-none border-2 border-gray-300 text-gray-700 font-semibold hover:border-[#d4c5b0] hover:text-[#8b2500] transition-all min-w-[100px] sm:min-w-[140px] text-sm sm:text-base"
             >
               <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
-              <span>Back</span>
+              <span>Edit answers</span>
             </button>
 
             {hasClarifyingQuestions ? (

@@ -13,6 +13,7 @@
  */
 import type { PatientCase } from '../types';
 import { MODELS, openaiLimits } from '@/lib/models';
+import { ageShort } from '@/lib/age';
 import type {
   IntegrativeSpecialistOutput,
   IntegrativeSpecialty,
@@ -95,7 +96,7 @@ function buildPatientRecap(patientCase: PatientCase): string {
   const pmh = (hx.pastMedicalHistory || []).join('; ');
   const fh = (hx.familyHistory || []).join('; ');
 
-  const parts: string[] = [`PATIENT: ${demo.age}yo ${demo.sex}.`];
+  const parts: string[] = [`PATIENT: ${ageShort(demo.age)} ${demo.sex}.`];
   if (chief) parts.push(`Chief complaint (verbatim): ${chief}`);
   if (symptoms) parts.push(`Reported symptoms: ${symptoms}.`);
   if (excluded) parts.push(`Explicitly denied / excluded: ${excluded}.`);

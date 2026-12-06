@@ -19,6 +19,9 @@ import { getDiseaseCount, findFamilySiblings, findDiseaseByName, computeDifferen
 import { DiseaseProfile } from '../types/knowledge-base';
 import { PipelineProgress, ProgressCallback } from '../types/pipeline';
 import { MODELS } from '@/lib/models';
+import { ageShort } from '@/lib/age';
+import { reviewCommonExplanations } from '../agents/common-explanations';
+import { gateCommonExplanations } from './common-gate';
 
 export type { PipelineProgress, ProgressCallback };
 
@@ -85,7 +88,7 @@ export class DiagnosticPipeline {
         tokensUsed: triageResult.tokensUsed,
         model: triageModel,
         agentName: 'triage-agent',
-        inputSummary: `${patientCase.symptoms.length} symptoms, ${patientCase.demographics.age}yo ${patientCase.demographics.sex}`,
+        inputSummary: `${patientCase.symptoms.length} symptoms, ${ageShort(patientCase.demographics.age)} ${patientCase.demographics.sex}`,
         outputSummary: `Systems: ${triageResult.bodySystems.join(', ')}. ${triageResult.candidateDiseases.length} candidate diseases.`,
       });
 
@@ -518,7 +521,10 @@ export class DiagnosticPipeline {
         try {
           evaluationResult = await runEval();
         } catch (firstErr: any) {
-          if (!isRetryableError(firstErr)) throw firstErr;
+          // Also retry once when the evaluator answered but not in the
+          // required shape: the same input usually succeeds on a second call.
+          const nonConforming = /non-conforming output/.test(firstErr?.message || '');
+          if (!isRetryableError(firstErr) && !nonConforming) throw firstErr;
           log('orch.stage.evaluation.retry', { first_msg: (firstErr?.message || '').slice(0, 150) });
           await new Promise((r) => setTimeout(r, 4000));
           evaluationResult = await runEval();
@@ -644,6 +650,7 @@ export class DiagnosticPipeline {
 
       const synthesisData = (synthesisResult as any).synthesisData || {};
       const o3Critic = new O3CriticAgent();
+
       const critique = await o3Critic.execute({
         patientCase,
         claudeRanking: synthesisResult.hypotheses,
@@ -760,6 +767,22 @@ export class DiagnosticPipeline {
         // No critique → no finalize call needed. Synth ranking is final.
         log("orch.stage.finalize.skipped");
       }
+
+      // ===== COMMON-EXPLANATIONS REVIEW (separate track) =====
+      // One head-to-head call: the chance that the main explanation is a
+      // common condition, a condition on the final ranked list, or neither
+      // (parts add up to 100). Started here, once the ranking is final, so it
+      // runs alongside the narrative merge, clarifier and report and adds no
+      // waiting time. It never feeds the ranking — its output is only
+      // attached to the result (see ASSEMBLE below).
+      const commonReviewPromise = reviewCommonExplanations({
+        patientCase,
+        ranking: finalRanking,
+        excludedCommon: synthesisData.excludedCommonDiagnoses,
+      }).catch((err: any) => {
+        log("orch.stage.common.fail", { msg: (err?.message || '').slice(0, 200) });
+        return null;
+      });
 
       // ===== STAGE 8.6: NARRATIVE MERGER (v28.1) =====
       // Rewrite the role-prefixed clinicalReasoning ("geneticist: ...
@@ -911,6 +934,28 @@ export class DiagnosticPipeline {
         outputSummary: `Report generated with recommendations`,
       });
 
+      const commonReview = await commonReviewPromise;
+      if (commonReview) {
+        this.budgetTracker.addUsage(commonReview.model, commonReview.tokensUsed);
+        const commonTotal = Math.round(commonReview.candidates.reduce((s, c) => s + c.likelihood, 0));
+        stages.push({
+          stageName: 'common-review',
+          durationMs: commonReview.durationMs,
+          tokensUsed: commonReview.tokensUsed,
+          model: commonReview.model,
+          agentName: 'common-explanations',
+          inputSummary: `Case + final ranked list (${finalRanking.length} entries) + ruled-out common conditions`,
+          outputSummary: `common ${commonTotal} / panel list ${Math.round(commonReview.topRanked + commonReview.otherRanked)} / neither ${Math.round(commonReview.neither)} (of 100); verdict ${commonReview.verdict || 'none'}`,
+        });
+        log("orch.stage.common.done", {
+          candidates: commonReview.candidates.map((c) => `${c.name} (${c.likelihood})`),
+          topRanked: commonReview.topRanked,
+          otherRanked: commonReview.otherRanked,
+          neither: commonReview.neither,
+          verdict: commonReview.verdict,
+        });
+      }
+
       // ===== ASSEMBLE FINAL RESULT =====
       onProgress?.({
         stage: 'complete',
@@ -926,8 +971,17 @@ export class DiagnosticPipeline {
       const budgetSummary = this.budgetTracker.getSummary();
       const familyExpansions = expandFamilyVariants(reportResult.hypotheses);
 
+      // Display gate for the common track ("common leads"): shown only when
+      // a common condition is the most likely of common / panel list / neither.
+      const commonExplanations = gateCommonExplanations(commonReview, reportResult.hypotheses);
+      log("orch.stage.common.gate", {
+        shown: commonExplanations?.shown.map((c) => `${c.name} (${c.likelihood})`) ?? [],
+        split: commonExplanations?.split,
+      });
+
       const analysisResult: AnalysisResult = {
         differentialDiagnoses: [...reportResult.hypotheses, ...familyExpansions],
+        commonExplanations,
         differentialClusters: synthesisDataFinal.differentialClusters || [],
         familyEnrichments: familyEnrichments.length > 0 ? familyEnrichments : undefined,
         excludedCommonDiagnoses: synthesisDataFinal.excludedCommonDiagnoses || reportData.excludedCommonDiagnoses || [],
@@ -944,7 +998,8 @@ export class DiagnosticPipeline {
         clarifyingQuestions: clarifierQuestions,
         lowConfidenceWarning,
         pipelineMetadata: {
-          pipelineVersion: '30.1.0',
+          commonReview: commonReview ?? undefined,
+          pipelineVersion: '30.2.0',
           stages,
           totalDurationMs: Date.now() - pipelineStart,
           totalTokensUsed: budgetSummary.totalTokens,

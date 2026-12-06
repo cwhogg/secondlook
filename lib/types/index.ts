@@ -356,6 +356,12 @@ export interface StageResult {
 }
 
 export interface PipelineMetadata {
+  /**
+   * Raw output of the common-explanations review: every candidate it rated,
+   * including those the display gate withheld. Kept for the admin view and
+   * for calibrating the gate; never shown to visitors directly.
+   */
+  commonReview?: CommonReview;
   pipelineVersion: string;
   stages: StageResult[];
   totalDurationMs: number;
@@ -441,8 +447,71 @@ export interface PipelineMetadata {
   };
 }
 
+/**
+ * One common (non-rare) condition rated by the common-explanations review —
+ * a separate track that never enters or reorders differentialDiagnoses.
+ */
+export interface CommonExplanation {
+  name: string;
+  /**
+   * The reviewer's estimate (0-100) that this is the main explanation.
+   * One share of a whole: within a review, the candidates plus topRanked,
+   * otherRanked and neither add up to 100. NOT comparable with evidenceScore,
+   * which measures criteria fulfilment for one disease at a time.
+   */
+  likelihood: number;
+  evidenceFor: string[];
+  /** Includes what this condition fails to explain. */
+  evidenceAgainst: string[];
+  /** The one test or exam that would most efficiently confirm or exclude it. */
+  settlingTest: string;
+}
+
+export type CommonVerdict = 'common-clear' | 'common-plausible' | 'rare-favoured' | 'unclear';
+
+/**
+ * One head-to-head review (lib/agents/common-explanations.ts): the chance
+ * that the main explanation is each common candidate, the panel's
+ * first-ranked condition, another ranked condition, or neither. The parts
+ * always add up to 100. Stored whole (including withheld candidates) for the
+ * admin view; never shown to visitors directly.
+ */
+export interface CommonReview {
+  candidates: CommonExplanation[];
+  topRanked: number;
+  otherRanked: number;
+  neither: number;
+  verdict?: CommonVerdict;
+  /** The reviewer's one-sentence reason. */
+  summary: string;
+  /** Findings no common candidate accounts for. */
+  unexplained: string[];
+  model: string;
+  durationMs: number;
+  tokensUsed: number;
+}
+
+/**
+ * The common explanations a visitor is shown. Present ONLY when the display
+ * gate passed (lib/pipeline/common-gate.ts): "a common condition" must be the
+ * most likely of the three outcomes (common / the panel's list / neither).
+ * Low-likelihood common conditions are never shown just because the model
+ * listed them.
+ */
+export interface CommonExplanationsBlock {
+  shown: CommonExplanation[];
+  /** Findings no common explanation accounts for — why the ranked list still matters. */
+  unexplained: string[];
+  /** The reviewer's one-sentence reason. */
+  summary: string;
+  /** The three-way split the gate compared (adds up to 100), plus the first-ranked condition's share. */
+  split: { common: number; panel: number; neither: number; topRanked: number };
+}
+
 export interface AnalysisResult {
   differentialDiagnoses: DiagnosisHypothesis[];
+  /** Set only when a common explanation passed the display gate. */
+  commonExplanations?: CommonExplanationsBlock;
   differentialClusters?: DifferentialCluster[];
   familyEnrichments?: FamilyEnrichment[];
   excludedCommonDiagnoses: Array<{

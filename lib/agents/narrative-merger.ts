@@ -36,6 +36,7 @@ Your job: for each hypothesis, produce ONE unified clinical narrative that:
 - Preserves every distinct clinical fact, reasoning step, age/onset detail, supporting and contradicting evidence point, and recommendation that appears in the input — nothing is dropped, even if it's redundant across specialists, consolidate it into one statement instead of dropping it
 - Resolves redundancy by consolidation, not deletion (if three specialists all say "cardiomyopathy can be late or absent in FA", say it once)
 - Maintains the clinical density and specificity of the original — do NOT generalize, simplify, or strip technical detail
+- Does not turn recollection into fact. The specialists have no access to the literature or to databases. Where the input asserts what published studies, case series, registries, databases or "the literature" show about a named gene variant, drug or outcome — or characterizes a variant or subtype as mild, severe, classical or typical — keep the point but word it as the panel's understanding (for example "the panel's understanding is that…, which should be checked against current literature"). Never strengthen such a statement, and never add one that is not in the input. Findings from the patient's own history, examination and tests are stated plainly as before.
 - Length should track the input length; a 1500-character input should produce roughly 1200-1500 characters of output (compression from redundancy, not from omission)
 
 OUTPUT FORMAT (JSON only, no markdown fences):

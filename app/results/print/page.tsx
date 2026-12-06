@@ -12,6 +12,8 @@ import {
 } from "@/lib/results/where-to-get-it"
 import { startNewAnalysis } from "@/lib/results/start-new-analysis"
 import { FeedbackModal } from "@/components/feedback-modal"
+import { CommonExplanationsCard } from "@/components/common-explanations-card"
+import type { CommonExplanationsBlock } from "@/lib/types"
 
 interface EvidenceItem {
   finding: string
@@ -56,6 +58,7 @@ interface DataGap {
 }
 
 interface StoredAnalysis {
+  commonExplanations?: CommonExplanationsBlock
   differentialDiagnoses?: DiagnosisHypothesis[]
   recommendedTesting?: RecommendedTest[]
   dataGaps?: DataGap[]
@@ -262,7 +265,14 @@ export default function PrintReportPage() {
       {showFeedback && (
         <FeedbackModal
           mode={feedbackMode}
-          analysisRequestId={(analysis as any)?.pipelineMetadata?.requestId || null}
+          analysisRequestId={
+            // The pipeline does not put its id in pipelineMetadata; the id
+            // lives in sessionStorage (set when the run was delivered).
+            // Without it, feedback could never be tied to its run.
+            (analysis as any)?.pipelineMetadata?.requestId ||
+            (typeof window !== "undefined" ? sessionStorage.getItem("clinicalRequestId") : null) ||
+            null
+          }
           expectedDiagnosis={(() => {
             try {
               const raw = sessionStorage.getItem("testUserGroundTruth")
@@ -519,7 +529,7 @@ export default function PrintReportPage() {
                 <div>
                   <span className="text-gray-500">Patient:</span>{" "}
                   <span className="text-gray-800">
-                    {meta?.patientAge ? `${meta.patientAge}y` : ""}
+                    {meta?.patientAge ? (/^\d+(\.\d+)?$/.test(String(meta.patientAge)) ? `${meta.patientAge}y` : String(meta.patientAge)) : ""}
                     {meta?.patientAge && meta?.patientSex ? " " : ""}
                     {meta?.patientSex || ""}
                   </span>
@@ -598,6 +608,9 @@ export default function PrintReportPage() {
             <p className="text-sm leading-relaxed text-gray-800">{analysis.overallAssessment}</p>
           </section>
         )}
+
+        {/* Common explanations — renders nothing unless one passed the gate */}
+        <CommonExplanationsCard block={analysis?.commonExplanations} compact />
 
         {/* MOST LIKELY DIAGNOSIS — hero treatment for #1 */}
         {diagnoses.length > 0 && (() => {

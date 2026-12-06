@@ -7,9 +7,12 @@ import { IntakeBreadcrumb } from "@/components/intake-breadcrumb"
 import { trackEvent } from "@/lib/session-tracker"
 import { ArrowRight, CheckCircle, Sparkles, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { AGE_LIMITS, composeAge, isAgeUnit, type AgeUnit } from "@/lib/age"
 
 interface Step1Data {
   age: string
+  // "years" unless the patient is under 1 — see lib/age.ts.
+  ageUnit: AgeUnit
   biologicalSex: "male" | "female" | "other" | ""
 }
 
@@ -17,6 +20,7 @@ export default function Step1() {
   const router = useRouter()
   const [formData, setFormData] = useState<Step1Data>({
     age: "",
+    ageUnit: "years",
     biologicalSex: "",
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -28,6 +32,26 @@ export default function Step1() {
   // pre-filling step-1.
   const [creatingTestUser, setCreatingTestUser] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+  // The generator is an admin-only, paid endpoint. Show its link only to a
+  // signed-in admin (or in dev, where no admin password is configured).
+  const [isAdmin, setIsAdmin] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    fetch("/api/admin/verify-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d?.authorized === true) setIsAdmin(true)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     trackEvent("step-view", { step: 1 })
@@ -38,6 +62,7 @@ export default function Step1() {
         setFormData((prev) => ({
           ...prev,
           age: typeof parsed.age === "string" ? parsed.age : "",
+          ageUnit: isAgeUnit(parsed.ageUnit) ? parsed.ageUnit : "years",
           biologicalSex:
             parsed.biologicalSex === "male" || parsed.biologicalSex === "female" || parsed.biologicalSex === "other"
               ? parsed.biologicalSex
@@ -63,17 +88,24 @@ export default function Step1() {
 
   const updateFormData = (field: keyof Step1Data, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value as any }))
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: "" }))
+    // The age error depends on both the number and its unit.
+    const errorKey = field === "ageUnit" ? "age" : field
+    if (errors[errorKey]) {
+      setErrors((prev) => ({ ...prev, [errorKey]: "" }))
     }
   }
 
   const validateForm = () => {
     const nextErrors: Record<string, string> = {}
 
+    const { min, max } = AGE_LIMITS[formData.ageUnit]
+    const ageNumber = Number.parseInt(formData.age, 10)
     if (!formData.age) nextErrors.age = "Please enter your age"
-    else if (Number.isNaN(Number.parseInt(formData.age, 10)) || Number.parseInt(formData.age, 10) < 1 || Number.parseInt(formData.age, 10) > 120) {
-      nextErrors.age = "Please enter a valid age between 1 and 120"
+    else if (Number.isNaN(ageNumber) || ageNumber < min || ageNumber > max) {
+      nextErrors.age =
+        formData.ageUnit === "years"
+          ? "Please enter an age between 1 and 120. For a baby under 1, switch to months or weeks."
+          : `Please enter between ${min} and ${max} ${formData.ageUnit}. For older ages, switch to years.`
     }
 
     if (!formData.biologicalSex) nextErrors.biologicalSex = "Please select your biological sex"
@@ -88,7 +120,7 @@ export default function Step1() {
     trackEvent("step-complete", {
       step: 1,
       form: {
-        age: formData.age,
+        age: composeAge(formData.age, formData.ageUnit),
         sex: formData.biologicalSex,
       },
     })
@@ -213,18 +245,33 @@ export default function Step1() {
               <label className="block text-base sm:text-lg font-semibold text-gray-900">
                 Your age <span className="text-red-500">*</span>
               </label>
-              <input
-                type="number"
-                min="1"
-                max="120"
-                value={formData.age}
-                onChange={(e) => updateFormData("age", e.target.value)}
-                className={cn(
-                  "w-full px-4 py-3 sm:py-4 border rounded-none focus:ring-2 focus:ring-[#8b2500] focus:border-transparent text-base sm:text-lg",
-                  errors.age ? "border-red-300" : "border-gray-200",
-                )}
-                placeholder="Enter your age"
-              />
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  min={AGE_LIMITS[formData.ageUnit].min}
+                  max={AGE_LIMITS[formData.ageUnit].max}
+                  value={formData.age}
+                  onChange={(e) => updateFormData("age", e.target.value)}
+                  className={cn(
+                    "min-w-0 flex-1 px-4 py-3 sm:py-4 border rounded-none focus:ring-2 focus:ring-[#8b2500] focus:border-transparent text-base sm:text-lg",
+                    errors.age ? "border-red-300" : "border-gray-200",
+                  )}
+                  placeholder="Enter your age"
+                />
+                {/* Unit: whole years by default; months or weeks for a baby
+                    under 1, so an infant is not recorded as a one-year-old. */}
+                <select
+                  aria-label="Age unit"
+                  value={formData.ageUnit}
+                  onChange={(e) => updateFormData("ageUnit", e.target.value)}
+                  className="px-3 py-3 sm:py-4 border border-gray-200 rounded-none bg-white focus:ring-2 focus:ring-[#8b2500] focus:border-transparent text-base sm:text-lg"
+                >
+                  <option value="years">years</option>
+                  <option value="months">months</option>
+                  <option value="weeks">weeks</option>
+                </select>
+              </div>
+              <p className="text-xs sm:text-sm text-gray-500">For a baby under 1 year, choose months or weeks.</p>
               {errors.age && <p className="text-red-600 text-sm">{errors.age}</p>}
             </div>
 
@@ -285,7 +332,7 @@ export default function Step1() {
                     <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
                   </span>
                 </button>
-                <button
+                {isAdmin && <button
                   type="button"
                   onClick={handleCreateTestUser}
                   disabled={creatingTestUser}
@@ -302,7 +349,7 @@ export default function Step1() {
                   ) : (
                     <span>Create Test User</span>
                   )}
-                </button>
+                </button>}
               </div>
               {createError && (
                 <p className="text-center text-sm text-red-600">{createError}</p>

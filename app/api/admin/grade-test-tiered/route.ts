@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/admin/prod-runs';
 
 // Claude opus-4-7 reasoning:high can take 30-90s on cases with verbose
 // engine outputs. 300s ceiling matches the existing testing endpoints.
@@ -111,6 +112,11 @@ function computeRankAtThreshold(entries: TieredEntry[], minTierScore: number): n
 }
 
 export async function POST(request: NextRequest) {
+  // Admin-only: this route spends model budget (or serves benchmark data)
+  // and was reachable by any visitor. Open when TESTING_PASSWORD is unset (dev).
+  const unauthorized = requireAdmin(request);
+  if (unauthorized) return unauthorized;
+
   const requestId = `gradet_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
   if (!process.env.ANTHROPIC_API_KEY) {

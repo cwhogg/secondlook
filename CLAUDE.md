@@ -1,12 +1,12 @@
 # SecondLook
 
-AI-powered rare disease diagnostic tool. Patients input symptoms through a multi-step form, and a multi-agent AI pipeline generates differential diagnoses grounded in a curated knowledge base of ~1,200 rare diseases.
+AI-powered rare disease diagnostic tool. Patients input symptoms through a multi-step form, and a multi-agent AI pipeline generates differential diagnoses grounded in a curated knowledge base of ~9,300 rare diseases (use `getDiseaseCount()` for the live number).
 
 ## Tech Stack
 
 - **Framework**: Next.js 14 (App Router) + React 19 + TypeScript
 - **Styling**: Tailwind CSS + Radix UI (shadcn/ui)
-- **AI**: OpenAI API (GPT-4.1 for reasoning, GPT-4.1-nano/mini for classification/formatting), Anthropic API (Claude for test generation/grading)
+- **AI**: OpenAI API and Anthropic API. Every model id lives in `lib/models.ts` — change models there, never inline. Currently: o3 (specialists, critic), gpt-5.4-mini (symptom parsing, triage, report), gpt-4.1 (document/photo reading, integrative specialists), Claude Opus 5.5 (evaluator, synthesizer, finalizer, common-explanations review, integrative synthesis), Claude Sonnet 5.5 (broadener, narrative merger, clarifier, test harness)
 - **Content**: MDX blog/FAQ system with gray-matter frontmatter
 - **Validation**: Zod
 - **Deployment**: Vercel
@@ -27,104 +27,117 @@ Pre-v17 rule for reference: "Never mix providers" — formally relaxed by user d
 ```
 app/
   page.tsx                    # Homepage
-  step-1/page.tsx             # Demographics (age, biological sex)
-  step-2/page.tsx             # Your history — narrative or medical document upload + timeline + severity
-  step-3/page.tsx             # Lab results — optional
-  step-4/page.tsx             # Symptom photos — optional
-  step-5/page.tsx             # Review extracted symptoms + optional clarifications
-  step-6/page.tsx             # Consent + submit
-  analysis/page.tsx           # Loading screen during analysis
-  results/analysis/page.tsx   # Results display
-  testing/page.tsx            # Internal testing framework (generate cases, run pipeline, grade)
+  step-1/page.tsx             # Basics — age (years, or months/weeks under 1) + biological sex
+  step-2/page.tsx             # Your history — narrative or document upload + onset + severity
+  step-3/page.tsx             # Documents — labs, photos, PDFs (optional)
+  step-4/page.tsx             # Review — extracted symptoms, optional clarifications, integrative opt-in
+  step-5/page.tsx             # Submit — consent
+  analysis/page.tsx           # Waiting screen; reuses the Review parse; resumes an in-flight run
+  results/analysis/page.tsx   # Ranked diagnoses (+ common-explanations block when the gate passes)
+  results/refine/page.tsx     # 1–5 yes/no clarifying questions → re-rank
+  results/next-steps/page.tsx # Tests, specialists, actions, urgent-care signs
+  results/print/page.tsx      # Final report + PDF
+  results/integrative/        # Integrative report viewer
+  admin/                      # runs, sessions, testing, eval, feedback (cookie-gated by middleware)
   blog/                       # Blog index + [slug] pages
   api/
-    analyze-patient/          # V1 API (single-call, legacy)
-    analyze-patient-v2/       # V2 API (multi-agent pipeline with SSE)
-    parse-symptoms/           # Symptom text → SNOMED CT terms
-    analyze-symptom-patterns/ # Symptom clustering
-    parse-medications/        # Medication parsing
-    umls-search/              # UMLS terminology lookup
-    feedback/                 # User feedback
-    admin/                    # Testing framework APIs (generate-patient, run-pipeline, grade-test)
+    analyze-patient/          # V1 API (single-call, legacy; nothing calls it)
+    analyze-patient-v2/       # V2 pipeline with SSE; survives client disconnect
+    refine-diagnosis/         # Re-rank from clarifying answers; saves the refinement onto the run
+    analyze-integrative-v1/   # Integrative pipeline
+    get-analysis/             # Resume polling by requestId
+    parse-symptoms/           # Narrative → symptoms + findings reported absent
+    extract-document/ extract-labs/ extract-symptom-photo/
+    umls-search/ consent/ feedback/ session-track/ generate-pdf/ generate-integrative-pdf/
+    admin/                    # All admin APIs call requireAdmin()
 
 lib/
-  types/
-    index.ts                  # Core types (PatientCase, AnalysisResult, etc.)
-    knowledge-base.ts         # Disease profile types (DiseaseProfile, DiseaseMatch)
-    admin.ts                  # Testing framework types (TestCase, TestGrading, GroundTruth)
-    pipeline.ts               # Pipeline progress + SSE streaming types
+  models.ts                   # Every model id + request-shape rules
+  age.ts                      # composeAge / ageInYears / ageShort — age is a string ("34", "6 weeks")
+  types/                      # index.ts, knowledge-base.ts, admin.ts, pipeline.ts, integrative.ts
   agents/
-    base-agent.ts             # Abstract base class with OpenAI calling logic
-    types.ts                  # Agent I/O types, specialist registry, body system mappings
-    triage-agent.ts           # Stage 1: symptom classification + KB retrieval
-    evidence-evaluator.ts     # Stage 3: criteria-grounded scoring
-    synthesizer.ts            # Stage 4: reconcile specialist opinions
-    report-generator.ts       # Stage 5: final report formatting
-    specialist-agents/
-      index.ts                # 11 specialist agents (see list below)
+    base-agent.ts             # OpenAI calling logic (BaseAgent)
+    triage-agent.ts           # Body systems + specialist ranking
+    specialist-v17.ts         # The live specialists (5 per run)
+    specialty-reference/      # Per-specialty reference content + KB rerank
+    diagnosis-canonicalizer.ts dedup-normalizer.ts broaden-differential.ts
+    claude-evaluator.ts       # Uses prompt + helpers from evidence-evaluator.ts
+    claude-synthesizer.ts     # Uses prompt + helpers from synthesizer.ts
+    o3-critic.ts claude-finalizer.ts narrative-merger.ts clarifier.ts report-generator.ts
+    common-explanations.ts    # Separate common-conditions track (never alters the ranking)
+    integrative-specialists.ts integrative-synth.ts
   knowledge/
-    diseases/                 # ~1,200 JSON disease profiles
-    index.ts                  # KB loader with caching + getDiseaseCount()
-    retrieval.ts              # Symptom-to-disease matching engine
-    validation.ts             # Zod schema for disease profiles
+    diseases/                 # One JSON profile per disease
+    index.ts retrieval.ts validation.ts embeddings.ts
   pipeline/
-    orchestrator.ts           # 5-stage pipeline coordinator + low-confidence escalation
-    budget.ts                 # Cost tracking + limits
-  umls-search.ts              # Shared UMLS search with intelligent fallback strategies
-  env.ts                      # Environment variable validation
-  content.ts                  # Blog/FAQ content loader
-  markdown.ts                 # Markdown → HTML conversion
-  utils.ts                    # cn() helper
+    orchestrator.ts           # Stage coordinator
+    common-gate.ts            # Display rule for common explanations (+ common-gate.test.ts)
+    budget.ts family-expansion.ts lab-utils.ts llm-call-log.ts
+    integrative-orchestrator.ts
+  admin/                      # prod-runs.ts (saved runs, requireAdmin), sessions.ts, feedback.ts, consent-log.ts
+  llm-retry.ts                # fetchWithResilience — timeout + retry for every provider call
+  umls-search.ts env.ts content.ts markdown.ts utils.ts
 
 components/
-  ui/                         # shadcn/ui components (64+)
-  symptom-mapping-section.tsx # Symptom parsing + UMLS mapping
-  analysis-results.tsx        # Results display
-  analysis-loading.tsx        # Loading state with progress
+  ui/                         # shadcn/ui components
+  common-explanations-card.tsx
+  analysis-loading.tsx unified-file-upload.tsx feedback-button.tsx feedback-modal.tsx
   (other form + layout components)
 
-content/
-  blog/                       # Markdown blog posts
-  faq/                        # Markdown FAQ articles
-  comparison/                 # Comparison articles
-  landing-page/               # Landing pages
+content/                      # blog/, faq/, comparison/, landing-page/
+docs/
+  secondlook-overview.html          # Living pipeline reference — update on every structural change
+  current-pipeline-and-journey.html # Journey + pipeline map, improvement proposals, build plan (Dec 2026). Local only, not committed: it discusses real visitor cases
 ```
+
+Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `step3Data`, then `step5Data` (Review, at /step-4) and `step6Data` (consent, at /step-5).
 
 ## Diagnostic Pipeline (V2)
 
-The `/api/analyze-patient-v2` endpoint runs a 5-stage pipeline:
+`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 30.2.0). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
 
-| Stage | Agent | Model | Purpose |
-|-------|-------|-------|---------|
-| 1. Triage | triage-agent | gpt-4.1-nano | Classify body systems, retrieve KB candidates, select specialists |
-| 2. Specialists | 2-4 domain agents (parallel) | gpt-4.1 | Generate hypotheses with evidence mapped to patient symptoms |
-| 3. Evidence Eval | evidence-evaluator | gpt-4.1 | Score hypotheses against diagnostic criteria from KB |
-| 4. Synthesis | synthesizer | gpt-4.1 | Reconcile opinions, rank by evidence, identify gaps |
-| 5. Report | report-generator | gpt-4.1-mini | Format final report with recommendations |
+| # | Stage | Model role (`lib/models.ts`) | Purpose | On failure |
+|---|-------|------------------------------|---------|------------|
+| pre | Parse symptoms + UMLS mapping | parseSymptoms | Narrative → symptoms and findings reported absent. Runs on the Review step; the waiting screen reuses it unless a clarification was added | run stops |
+| 0 | Lab-derived symptoms | code | Abnormal lab values become symptoms | — |
+| 1 | Triage + KB retrieval | triage | Body systems, ranking of 15 specialist types, top-75 KB candidates (Upstash Vector when configured) | run fails |
+| 2 | Panel selection | code | Always 5: geneticist + general-internist + top 3 from triage | — |
+| 3 | Specialists ×5 (parallel) | specialist | Hypotheses with evidence, tests, clarifying-question candidates. Internist sees no KB profiles | failed specialist dropped |
+| 4 | Canonicalize → dedup → broaden → KB attach | code + broadener | Standard names, merged duplicates, 2–4 extra rare candidates, criteria attached | broadener skipped |
+| 5 | Evidence evaluation | claudeEvaluator | Criteria-grounded scores where a KB profile exists, reasoning-evaluated otherwise | run fails |
+| 6 | Synthesis | claudeSynth | First full ranking, consensus, gaps, ruled-out common conditions | run fails |
+| 7 | Critique | critic | Challenge to the ranking | skipped |
+| 8 | Family enrichment | code | Differentiating test for up to 2 disease families | — |
+| 9 | Finalize | claudeFinalizer | Applies critique, settles top 10. Skipped if the critique failed | synthesis ranking stands |
+| 10 | Narrative merge, low-confidence flag, clarifier ‖ Common-explanations review | narrative, code, clarifier ‖ commonReviewer | Unified reasoning text, banner flag, 1–5 yes/no questions ‖ head-to-head review of common conditions against the final ranking | each skipped |
+| 11 | Report | report | Recommended tests, next steps, gaps, overall assessment | run fails |
+| 12 | Assemble | code | Family variants appended, common-explanations gate applied, run saved (90 days) | — |
 
 Key innovation: **Evidence scores are grounded in diagnostic criteria fulfillment**, not LLM self-assessed confidence.
 
-### Low-Confidence Escalation
+### Common explanations (separate track)
 
-After synthesis, the orchestrator detects low-confidence scenarios (all top-5 scores < 40, weak/divergent consensus, or low reliability). When triggered, escalation context is injected into the report generator prompt, recommending broader investigative pathways (WES/WGS, geneticist referral, undiagnosed disease programs).
+The ranking stages are told to consider rare and complex conditions only. `lib/agents/common-explanations.ts` asks one head-to-head question, in one call, once the ranking is final: what is the chance that the main explanation is each common candidate, the first-ranked condition, another ranked condition, or neither? The answers are rescaled to **add up to exactly 100**. **It never enters, reorders or rescores `differentialDiagnoses`**, so benchmark results for the ranking are unaffected by construction — keep it that way.
+
+`lib/pipeline/common-gate.ts` decides what a visitor sees. Rule ("common leads", chosen by the user 2026-12-05): a common block is shown only when "a common condition" is the most likely of the three outcomes — ahead of the whole ranked list **and** ahead of "neither". There is no fixed numeric cutoff. Listed conditions must each be more likely than the first-ranked condition; at most three. Otherwise `commonExplanations` is absent and nothing renders. The whole review is kept in `pipelineMetadata.commonReview` for the admin run view. The refine route runs the review again against the refined ranking.
+
+Two rules that must hold:
+- **Never compare the review's numbers with `evidenceScore`.** Evidence scores measure criteria fulfilment for one disease at a time; they are not probabilities and do not add up to anything.
+- **Never show the review's numbers to visitors.** The card says in words that a common condition is more likely; do not add percentages.
+
+Measured 2026-12-05 on 44 benchmark cases with known rare answers, two reviews each: a block would have shown in 0 of 86 reviews. The other direction (cases whose answer really is common) has one test case only.
+
+### Low-confidence flag
+
+After finalization the orchestrator sets `lowConfidenceWarning` when all top-5 scores are < 40, consensus is weak/divergent, or reliability is low. It only drives a banner on the results page; nothing is injected into prompts.
+
+### Report scope
+
+The report generator and narrative merger have no literature or database access. Their prompts forbid answering a visitor's direct questions about prognosis, treatment or named gene variants, and forbid presenting recalled literature as fact. Those questions are listed for the visitor's specialist instead. Do not loosen this without adding real source lookup.
 
 ### Specialist Agents
 
-11 specialists, each with domain-specific prompts and KB disease profiles:
-
-| Specialist | Body Systems Routed |
-|------------|-------------------|
-| neurologist | neurological, ophthalmological |
-| rheumatologist | musculoskeletal, dermatological, immunological, renal |
-| cardiologist | cardiovascular |
-| immunologist | respiratory, dermatological, immunological |
-| endocrinologist | endocrine, reproductive |
-| gastroenterologist | gastrointestinal |
-| hematologist | hematological, oncological |
-| psychiatrist | psychiatric |
-| oncologist | oncological |
-| geneticist | neurological, constitutional (always included — rare diseases are disproportionately genetic) |
-| general-internist | constitutional, otolaryngological (always included, receives no KB profiles) |
+`lib/agents/specialist-v17.ts`, one class parameterised by specialty. 15 specialty references exist in `lib/agents/specialty-reference/` (neurologist, rheumatologist, cardiologist, immunologist, endocrinologist, gastroenterologist, geneticist, hematologist, psychiatrist, oncologist, pulmonologist, nephrologist, ophthalmologist, dermatologist, general-internist). Each run uses exactly five: geneticist and general-internist always, plus the three highest-ranked by triage. The general-internist receives no KB profiles (un-anchored counterweight).
 
 ## Knowledge Base
 
@@ -155,6 +168,7 @@ pnpm install
 pnpm dev          # http://localhost:3000
 pnpm build        # Production build
 pnpm lint         # ESLint
+node --test --experimental-strip-types lib/pipeline/common-gate.test.ts   # gate rules
 ```
 
 ## Environment Variables
@@ -181,7 +195,9 @@ See `.env.example` for all options.
 ## Conventions
 
 - **Types**: All shared types live in `lib/types/`. Don't define inline types for API responses.
-- **Agents**: Extend `BaseAgent` class. Use `callWithTools()` for structured output, `callPlain()` for JSON mode.
+- **Agents**: OpenAI agents extend `BaseAgent` (`callWithTools()` for structured output, `callPlain()` for JSON mode). Claude stages call `callAnthropic()` from `lib/anthropic.ts`. Every provider call goes through `fetchWithResilience` — no bare `fetch` to a model API.
+- **Age**: a string — whole years as a bare number ("34"), under one year with its unit ("6 weeks"). Use `lib/age.ts` helpers; never `parseInt(age)` or `${age}yo` directly.
+- **Admin APIs**: every route under `app/api/admin/` starts with `requireAdmin(request)`.
 - **Disease profiles**: One JSON file per disease in `lib/knowledge/diseases/`. Must pass Zod validation in `lib/knowledge/validation.ts`.
 - **Content**: Markdown in `content/{type}/` with YAML frontmatter. Status must be `published` to appear on site.
 - **Components**: shadcn/ui components in `components/ui/`. Custom components at `components/` root.
@@ -190,10 +206,10 @@ See `.env.example` for all options.
 
 ## Important Notes
 
-- The V1 analysis endpoint (`/api/analyze-patient`) is a single GPT-4o call — kept as fallback
+- The V1 analysis endpoint (`/api/analyze-patient`) is a single GPT-4o call — kept as fallback; nothing calls it
 - The V2 pipeline streams progress via SSE (Server-Sent Events)
-- Per-analysis budget cap is $2.00 by default (configurable via `ANALYSIS_BUDGET_CENTS`)
-- Patient data is stored in `localStorage`/`sessionStorage` only — no server-side persistence
+- Per-analysis budget cap is $25, hard-coded in `app/api/analyze-patient-v2/route.ts` (`new DiagnosticPipeline(2500)`); `ANALYSIS_BUDGET_CENTS` in `lib/env.ts` is not read by that route. A typical run costs under $2
+- Intake data lives in `localStorage`/`sessionStorage` until submission. Each completed run (case + report) is saved server-side for 90 days in Upstash (`pr:<id>`), as the privacy policy states; refinements are saved onto the same record
 - Disease profile `confidenceInData` field tracks whether data has been human-reviewed
 - General-internist is always included in specialist panel and receives no KB profiles (un-anchored counterweight)
 - Geneticist is always included in specialist panel (rare diseases are disproportionately genetic in origin)

@@ -140,6 +140,9 @@ export function FeedbackButton() {
             page: pathname || undefined,
             sessionId: getSessionId(),
           },
+          // On a results screen, tie the message to the run being viewed.
+          analysisRequestId:
+            pathname?.startsWith("/results") ? sessionStorage.getItem("clinicalRequestId") : null,
         }),
       })
       if (!res.ok) {

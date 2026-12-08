@@ -94,7 +94,7 @@ Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `
 
 ## Diagnostic Pipeline (V2)
 
-`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 30.3.0). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
+`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 30.3.1). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
 
 | # | Stage | Model role (`lib/models.ts`) | Purpose | On failure |
 |---|-------|------------------------------|---------|------------|
@@ -146,10 +146,11 @@ Built 2026-12-06 on `feature/accounts` (steps 2 and 3 of the update). Needs a lo
 
 Answer flow, `lib/assistant/answer.ts`:
 1. **Plan** (`assistantPlanner`): which lookups the question needs, as short medical search terms only.
-2. **Look up** (`sources.ts`): PubMed and ClinVar (NCBI E-utilities; every call queues in `eutilsTurn` for the rate limit; optional `NCBI_API_KEY`, not set as of 2026-12-06), LitVar2 (papers that mention a named variant), MedlinePlus Genetics / MedlinePlus (plain-language condition pages), ClinicalTrials.gov v2, FDA drug labels (openFDA), the local knowledge base. Results become items `S1…`. PubMed results are not taken in relevance order: `pubmed-rank.ts` (tests in `pubmed-rank.test.ts`) puts guidelines, GeneReviews chapters, systematic reviews and reviews first, then well-cited (NIH iCite) and recent papers, and always keeps the most relevant hit. GeneReviews chapters come through PubMed (`GeneReviews[Book]`).
+2. **Look up** (`sources.ts`): PubMed and ClinVar (NCBI E-utilities; every call queues in `eutilsTurn` for the rate limit; optional `NCBI_API_KEY`, not set as of 2026-12-06), LitVar2 (papers that mention a named variant), MedlinePlus Genetics / MedlinePlus (plain-language condition pages), ClinicalTrials.gov v2, FDA drug labels (openFDA: one label per active ingredient, up to six, so generic copies of one drug do not crowd out another — `drug-names.ts`), the local knowledge base. Results become items `S1…`. PubMed results are not taken in relevance order: `pubmed-rank.ts` (tests in `pubmed-rank.test.ts`) puts guidelines, GeneReviews chapters, systematic reviews and reviews first, then well-cited (NIH iCite) and recent papers, and always keeps the most relevant hit. GeneReviews chapters come through PubMed (`GeneReviews[Book]`).
 3. **Write** (`assistantWriter`): short statements, each with a kind — `case` (cites record items `C…` from `record.ts`), `condition` (cites `S…`), `not-established`, `general`.
+   The writer must report a source's result whole (benefit and harm both), may not describe how a treatment performs in general from a case report, and may not present the drug labels found as a complete list of treatments.
 4. **Code check** (`checks.ts`, tests in `checks.test.ts`): a statement needs a real citation of the right type; every number must appear in a cited item; uncited statements may not carry numbers or outcome/treatment claims.
-5. **Model check** (`assistantChecker`, a different vendor's model from the writer): reads each statement against its cited text; unsupported ones are removed. If this check cannot run, no answer is shown.
+5. **Model check** (`assistantChecker`, a different vendor's model from the writer): reads each statement against its cited text; unsupported ones are removed, and so are one-sided ones (part of a result reported when the same text gives another part that changes the picture). If this check cannot run, no answer is shown.
 
 Rules that must hold:
 - **Nothing about a condition, variant, test or treatment is stated from model memory.** No lookup result → "not established".
@@ -173,7 +174,9 @@ Two rules, both set by the owner on 2026-12-06 after a report stated, from model
 1. **What the literature says is looked up, never recalled.** `lib/assistant/report-evidence.ts` runs the assistant's plan → look up → write → code check → second-model check for the report itself and attaches `sourcedFindings` ("What published sources say": checked statements with their sources, shown on the results page and the printed report by `components/sourced-findings-card.tsx`). It starts once the ranking is final, runs beside stage 10, never feeds the ranking, and on failure the report simply has no such section. Its three model calls are not metered by the budget tracker (roughly $0.10–0.20 a run, my estimate).
 2. **The specialists', merger's and report writer's own text carries no literature claims at all, not even hedged.** The narrative merger and report generator prompts drop: what studies, case series or databases show about a variant, drug or outcome; calling a variant or subtype mild, severe or classical; claims about protein or enzyme function; predictions of the patient's course; and placing the patient on a severity scale or calling the picture reassuring. The report generator is given the sourced statements so it does not contradict them, and points direct questions about outlook to that section.
 
-Known limits: the lookup reads abstracts and can miss the key paper; the second check is a model; the ranked diagnosis *label* can itself lean mild or severe and varies run to run. Verified on one case (three reruns). Do not relax rule 2, and do not let rule 1's output be rewritten by another model.
+The section's opening line names the condition it is about (`sourcedFindings.condition`) and says it is the first-ranked possibility, not a diagnosis. The section is shown in full however low the first-ranked score is (owner's decision 2026-12-07: an accurate description of a possible condition is wanted, grim or not).
+
+Known limits: the lookup reads abstracts (whole, up to 6,000 characters) and can miss the key paper; the second check is a model; a weak review article is repeated as faithfully as a strong one; drug labels are found by exact phrase, so a label that uses a broader name for the condition is missed; the ranked diagnosis *label* can itself lean mild or severe and varies run to run. Checked on one real case with a named variant (three reruns) and, on 2026-12-07, on ten synthetic cases without one (no false statement found in 70; one one-sided treatment picture, which led to the drug-label and balance rules above). No clinician has reviewed the output. Do not relax rule 2, and do not let rule 1's output be rewritten by another model.
 
 ### Specialist Agents
 
@@ -212,6 +215,7 @@ node --test --experimental-strip-types lib/pipeline/common-gate.test.ts   # gate
 node --test --experimental-strip-types lib/assistant/checks.test.ts       # assistant provenance check
 node --test --experimental-strip-types lib/assistant/pubmed-rank.test.ts  # which PubMed results are read first
 node --test --experimental-strip-types lib/results/related-groups.test.ts # related-conditions grouping on the results page
+node --test --experimental-strip-types lib/assistant/drug-names.test.ts   # one drug label per active ingredient
 ```
 
 ## Environment Variables

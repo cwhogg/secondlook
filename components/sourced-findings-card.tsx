@@ -31,8 +31,16 @@ export function SourcedFindingsCard({ findings, print = false }: { findings?: So
         </div>
       )}
       <p className={`${print ? "text-[12px]" : "mt-2 text-sm"} text-gray-600 leading-relaxed`}>
-        Each statement below comes from a source SecondLook looked up{when ? ` on ${when}` : ""} and was checked against that
-        source. It describes what has been published, not what will happen to one person. Take it to your doctor.
+        {findings.condition ? (
+          <>
+            These statements are about <strong className="font-semibold text-gray-900">{findings.condition}</strong>, the
+            condition ranked first when this report was prepared. It is a possibility to discuss with your doctor, not a
+            diagnosis.{" "}
+          </>
+        ) : null}
+        Each statement comes from a source SecondLook looked up{when ? ` on ${when}` : ""} and was checked against that
+        source. It describes what has been published, not what will happen to one person.
+        {findings.condition ? "" : " Take it to your doctor."}
       </p>
       <ul className={`${print ? "mt-2 space-y-2" : "mt-3 space-y-3"}`}>
         {findings.statements.map((s, i) => (

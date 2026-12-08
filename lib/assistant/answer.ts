@@ -67,6 +67,10 @@ Hard rules:
 - Every number you write must appear in an item you cite.
 - Each lookup result states its source type. Rely first on a guideline, a GeneReviews chapter, a systematic review or a review; use a single study or a case report only when nothing stronger covers the point, and say that it is one study or one case.
 - Do not present a single study as settled fact. Do not generalise a study's finding beyond what its abstract says.
+- Report a source's result whole. If the cited text gives both a benefit and a harm of a treatment, or both a favourable and an unfavourable finding, give both. Never report only the part that points one way.
+- Write about what the sources say, not about the search: do not remark that a text was cut short or that an abstract leaves something out. (What the authors themselves say is missing, for example that side effects were rarely reported, is a finding and can be stated.)
+- A case report or small case series shows what happened to a few people. Do not use it to describe how well a treatment works or how safe it is in general: say how many people it describes and what happened to them, the benefit and the harm both.
+- FDA drug-label results are labels that mention the search term. They are not a complete list of treatments, and a label is not a recommendation. Write "the labels found include…"; never say or imply that the drugs found are the only or the main treatments. Say a drug is approved only when a drug-label result says so, never because a paper mentions the drug.
 - A ClinVar entry says whether a variant causes disease. It does not say how severe the disease will be; never infer severity from it.
 - The criteria-fit score in the report is not a probability. Never call it a chance or likelihood.
 - Never say the person has a condition. The report lists possibilities to discuss with their doctor.
@@ -80,6 +84,7 @@ const REPORT_MODE_RULES = `THIS ANSWER IS PRINTED IN THE WRITTEN REPORT, under t
 - Write only "condition" and "not-established" statements. No "case" and no "general" statements. 4 to 8 statements.
 - If the person's history names a specific gene variant, start with what has been published about people who have that exact variant: how many people, in how many studies, and what course they had. If only severe cases, or only mild cases, have been published, say so plainly, and say that published cases may not represent everyone who has the variant. If nothing was found about the exact variant, write a "not-established" statement saying so.
 - Then cover the first-ranked condition from the strongest source types found: how it is confirmed, its usual course, and current treatment.
+- For treatment, say first what the guideline and GeneReviews results found recommend. A finding about a treatment that those results do not cover is research on that treatment, not standard care: present it that way, with the type of study, and never as something recommended.
 - If the person asked direct questions in their history, cover those that the lookup results can answer; for the rest, one "not-established" statement.
 - State what the sources say plainly and without softening or strengthening it. Do not predict this person's own outcome.
 - Do not use or repeat any claim about studies, outcomes or variants that appears in the record; only lookup results count.
@@ -88,6 +93,8 @@ const REPORT_MODE_RULES = `THIS ANSWER IS PRINTED IN THE WRITTEN REPORT, under t
 const CHECKER_PROMPT = `You are checking an answer written for a patient. For each numbered statement you are given the statement and the exact text of the items it cites. Decide whether the cited text supports the statement.
 
 A statement is supported only if everything it asserts is stated in, or follows directly from, the cited text. It is NOT supported if it adds a fact, a number, a degree of certainty, a cause, an outcome or a recommendation that the cited text does not contain, or if it generalises beyond what the cited text says (for example turning one study's finding into a general rule, or reading disease severity from a variant classification).
+
+A statement is also NOT supported if it is one-sided: it reports only part of a result when the same cited text gives another part that changes the picture (for example a treatment's harms without saying that the same patients improved, or its benefit without the harm the text reports), or if it presents what happened to a few patients in a case report as how a treatment performs in general.
 
 Be strict. When in doubt, mark it not supported.
 

@@ -50,6 +50,7 @@ export async function sourcedFindingsForReport(
   const cited = new Set(statements.flatMap((s) => s.cites));
   return {
     generatedAt: answer.at,
+    condition: top[0].displayName || top[0].diagnosis,
     statements,
     sources: (answer.sources || [])
       .filter((s) => cited.has(s.id))

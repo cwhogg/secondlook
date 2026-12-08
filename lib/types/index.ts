@@ -515,6 +515,8 @@ export interface CommonExplanationsBlock {
  */
 export interface SourcedFindings {
   generatedAt: string;
+  /** The condition the statements are about: the one ranked first when the report was prepared. */
+  condition?: string;
   statements: Array<{ kind: 'condition' | 'not-established'; text: string; cites: string[] }>;
   sources: Array<{ id: string; kind: string; sourceName: string; title: string; url?: string; date?: string }>;
   /** What was searched, for the admin view. */

@@ -1038,7 +1038,7 @@ export class DiagnosticPipeline {
         lowConfidenceWarning,
         pipelineMetadata: {
           commonReview: commonReview ?? undefined,
-          pipelineVersion: '30.3.0',
+          pipelineVersion: '30.3.1',
           stages,
           totalDurationMs: Date.now() - pipelineStart,
           totalTokensUsed: budgetSummary.totalTokens,

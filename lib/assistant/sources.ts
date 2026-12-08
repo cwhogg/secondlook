@@ -19,13 +19,15 @@
 import { fetchWithResilience } from '../llm-retry';
 import { findDiseaseByName } from '../knowledge';
 import type { LookupLog, SourceItem, SourceKind } from '../types/assistant';
+import { distinctIngredients } from './drug-names';
 import { TIER_DESCRIPTION, TIER_LABEL, pickTop, tierOf, type PubmedCandidate, type RankOptions } from './pubmed-rank';
 
 const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
 // NCBI allows 3 requests a second without a key and 10 with one (free). Set NCBI_API_KEY to raise it.
 const TOOL = `tool=secondlook&${process.env.NCBI_API_KEY ? `api_key=${encodeURIComponent(process.env.NCBI_API_KEY)}&` : ''}`;
-const MAX_TEXT = 2400;
-const MAX_TEXT_GENEREVIEWS = 6000; // four labelled sections; the management and counselling parts come last
+// Long enough for a whole structured abstract or GeneReviews summary. Results, harms and conclusions
+// come last, so a shorter limit cuts off exactly the part a statement most needs.
+const MAX_TEXT = 6000;
 
 // NCBI allows 3 requests a second without a key and 10 with one, across
 // everything this server sends. Every call to NCBI (E-utilities and LitVar2)
@@ -207,7 +209,6 @@ async function pubmedItems(
         date: isGeneReviews ? (abstract.revised ? `revised ${abstract.revised}` : undefined) : r.pubdate,
         text: clip(
           `${note ? `${note} ` : ''}Source type: ${TIER_DESCRIPTION[tier]}.${cited} Abstract: ${abstract.text}`,
-          isGeneReviews ? MAX_TEXT_GENEREVIEWS : MAX_TEXT,
         ),
       };
     });
@@ -385,17 +386,49 @@ async function clinicalTrials(query: string): Promise<Found[]> {
   });
 }
 
+/** How many different drugs' labels one lookup reads. */
+const MAX_DRUGS = 6;
+
 async function fdaLabels(query: string): Promise<Found[]> {
   const q = query.replace(/"/g, '');
   const search = `indications_and_usage:"${q}" OR openfda.generic_name:"${q}" OR openfda.brand_name:"${q}"`;
-  let data: any;
+  const labelUrl = (extra: string) => `https://api.fda.gov/drug/label.json?${extra}&search=`;
+  const none = (err: any) => / 404$/.test(err?.message || ''); // openFDA answers 404 for "no matches"
+
+  // Most matching labels are generic copies of one drug, so the first few labels
+  // can all be the same drug while another drug's single label is never reached.
+  // Ask which active ingredients have a matching label, then read the newest
+  // label of each (see drug-names.ts).
+  let names: string[] = [];
   try {
-    data = await getJson(`https://api.fda.gov/drug/label.json?limit=3&search=${encodeURIComponent(search)}`, 'openfda');
+    const counts = await getJson(`${labelUrl('count=openfda.generic_name.exact')}${encodeURIComponent(search)}`, 'openfda');
+    names = distinctIngredients(counts?.results || [], MAX_DRUGS);
   } catch (err: any) {
-    if (/ 404$/.test(err?.message || '')) return []; // openFDA answers 404 for "no matches"
-    throw err;
+    if (!none(err)) throw err;
   }
-  return (data?.results || []).map((r: any) => {
+  let results: any[];
+  if (names.length > 0) {
+    const read = await Promise.all(
+      names.map((name) =>
+        getJson(
+          `${labelUrl('limit=1&sort=effective_time:desc')}${encodeURIComponent(`(${search}) AND openfda.generic_name.exact:"${name.replace(/"/g, '')}"`)}`,
+          'openfda',
+        )
+          .then((d) => d?.results?.[0])
+          .catch(() => null),
+      ),
+    );
+    results = read.filter(Boolean);
+  } else {
+    // Labels with no ingredient name recorded: read the first few as they come.
+    try {
+      results = (await getJson(`${labelUrl('limit=3')}${encodeURIComponent(search)}`, 'openfda'))?.results || [];
+    } catch (err: any) {
+      if (none(err)) return [];
+      throw err;
+    }
+  }
+  return results.map((r: any) => {
     const brand = r.openfda?.brand_name?.[0];
     const generic = r.openfda?.generic_name?.[0];
     const t = String(r.effective_time || '');
@@ -408,7 +441,9 @@ async function fdaLabels(query: string): Promise<Found[]> {
         'Drug label',
       url: r.set_id ? `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${r.set_id}` : undefined,
       date: t.length === 8 ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}` : undefined,
-      text: clip(`Indications and usage, from the FDA-approved label: ${strip((r.indications_and_usage || []).join(' '))}`),
+      text: clip(
+        `Source type: FDA-approved drug label, found because it mentions the search term. The labels found are not a complete list of treatments for a condition. Indications and usage, from the label: ${strip((r.indications_and_usage || []).join(' '))}`,
+      ),
     };
   });
 }

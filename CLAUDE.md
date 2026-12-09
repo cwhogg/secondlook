@@ -163,6 +163,14 @@ Other pieces: `store.ts` (`acase:<accountId>:<runId>` — messages, additions, t
 
 `lib/results/related-groups.ts` (display only, owner's decision 2026-12-06): the results page shows a "closely related" panel and a tag on each card for conditions the pipeline's `differentialClusters` name together, plus any broader label made of the same words. It never changes `differentialDiagnoses`, its order or its scores. Changes to how duplicates and umbrella entries are *ranked* have not been made; they need a benchmark comparison first.
 
+### Error monitoring (Sentry)
+
+`@sentry/nextjs`, set up by hand in `sentry.client.config.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts` and `instrumentation.ts` (the setup wizard fails on this project's React 19 + Next 14 pairing). It is off unless `NEXT_PUBLIC_SENTRY_DSN` is set; that variable is built into the browser code, so a change needs a redeploy.
+
+What reaches Sentry: uncaught errors in pages and routes, a failed analysis (`app/api/analyze-patient-v2/route.ts` reports it, because the route catches the error itself), failures the waiting screen shows, and the daily model check's alerts. `/api/admin/sentry-test` (admin only) throws on purpose to check the server side.
+
+Rules that must hold, all in `lib/monitoring/sentry-scrub.ts` (tests in `sentry-scrub.test.ts`): no request bodies, cookies, headers other than the browser type, or query strings; no log lines in the trail; no performance traces (they would carry lookup addresses with their search terms); no session replay (the screens show health information); `sendDefaultPii` stays false. A report is tagged with the run id. Sentry is listed in the privacy policy; keep the two in step.
+
 ### Low-confidence flag
 
 After finalization the orchestrator sets `lowConfidenceWarning` when all top-5 scores are < 40, consensus is weak/divergent, or reliability is low. It only drives a banner on the results page; nothing is injected into prompts.
@@ -216,6 +224,7 @@ node --test --experimental-strip-types lib/assistant/checks.test.ts       # assi
 node --test --experimental-strip-types lib/assistant/pubmed-rank.test.ts  # which PubMed results are read first
 node --test --experimental-strip-types lib/results/related-groups.test.ts # related-conditions grouping on the results page
 node --test --experimental-strip-types lib/assistant/drug-names.test.ts   # one drug label per active ingredient
+node --test --experimental-strip-types lib/monitoring/sentry-scrub.test.ts # what an error report may carry
 ```
 
 ## Environment Variables

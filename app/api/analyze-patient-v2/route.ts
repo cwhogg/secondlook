@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { saveProdRun, summarizeAnalysis, extractIp, extractRequestInfo } from '@/lib/admin/prod-runs';
 import { markRunning, markComplete, markError } from '@/lib/results/run-status';
 import { waitUntil } from '@vercel/functions';
+import * as Sentry from '@sentry/nextjs';
 
 // v5: specialists are o3 reasoning:high (was gpt-4.1) plus the existing o3
 // reasoning:high at evidence-evaluator and synthesizer. With 6-8 specialists
@@ -278,6 +279,11 @@ export async function POST(request: NextRequest) {
       });
     } catch (error: any) {
       console.error(`[${requestId}] Pipeline error:`, error.message);
+      // A failed run is caught here, so Sentry would never see it on its own;
+      // the visitor's tab may also be closed by now. Flush before the
+      // function is frozen.
+      Sentry.captureException(error, { tags: { surface: 'analyze-patient-v2', requestId } });
+      await Sentry.flush(2000).catch(() => false);
       await markError(requestId, startedAtIso, error.message);
       safeEnqueue({
         type: 'error',

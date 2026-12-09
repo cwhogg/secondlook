@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 // Rewritten 2026-12-05 for optional logins (accounts). Drafted for the owner's
 // legal review; set the date to the day this version goes live.
-const EFFECTIVE_DATE = "December 6, 2026"
+const EFFECTIVE_DATE = "December 8, 2026"
 
 export default function PrivacyPage() {
   return (
@@ -240,6 +240,25 @@ export default function PrivacyPage() {
                   rel="noreferrer"
                 >
                   Resend privacy policy
+                </a>
+                .
+              </li>
+              <li>
+                <strong>Sentry</strong> — error monitoring. When something in SecondLook fails, a
+                technical report is sent to Sentry so we can find and fix the fault: the error
+                message and where in the code it happened, the page or function involved, your
+                browser and device type, and the reference number of the report being prepared.
+                We configure it not to send what you typed, your uploaded documents, your email
+                address or cookies, not to store your IP address, and not to record your screen.
+                An error message can occasionally quote a short fragment of the text being
+                processed when the fault occurred.{" "}
+                <a
+                  href="https://sentry.io/privacy/"
+                  className="text-[#8b2500] underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Sentry privacy policy
                 </a>
                 .
               </li>

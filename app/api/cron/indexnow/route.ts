@@ -15,7 +15,7 @@ const KEY_SENT = 'indexnow:sent';
 
 /** Pages that are not content files. Bump the date when one of them changes, and it is sent again. */
 const STATIC_PAGES_UPDATED = '2026-12-11';
-const STATIC_PAGES = ['/', '/faq', '/blog'];
+const STATIC_PAGES = ['/', '/faq', '/blog', '/how-it-works', '/methodology', '/compare', '/about'];
 
 /** Every public page with the day it last changed. */
 function indexNowEntries(): IndexNowEntry[] {

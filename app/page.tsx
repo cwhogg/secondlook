@@ -780,7 +780,19 @@ export default function HomePage() {
           </div>
 
           {/* Links */}
-          <div className="flex flex-wrap gap-7 mt-3">
+          <div className="flex flex-wrap gap-x-7 gap-y-2 mt-3">
+            <Link href="/how-it-works" className="font-sans text-[0.7rem] text-[#999] uppercase tracking-[0.04em] hover:text-[#5a5a5a] transition-colors">
+              How it works
+            </Link>
+            <Link href="/methodology" className="font-sans text-[0.7rem] text-[#999] uppercase tracking-[0.04em] hover:text-[#5a5a5a] transition-colors">
+              Methodology
+            </Link>
+            <Link href="/compare" className="font-sans text-[0.7rem] text-[#999] uppercase tracking-[0.04em] hover:text-[#5a5a5a] transition-colors">
+              Compare
+            </Link>
+            <Link href="/about" className="font-sans text-[0.7rem] text-[#999] uppercase tracking-[0.04em] hover:text-[#5a5a5a] transition-colors">
+              About
+            </Link>
             <Link href="/faq" className="font-sans text-[0.7rem] text-[#999] uppercase tracking-[0.04em] hover:text-[#5a5a5a] transition-colors">
               FAQ
             </Link>

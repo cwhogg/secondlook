@@ -49,14 +49,14 @@ const SECTIONS: Section[] = [
           <>
             SecondLook is a diagnostic support tool built specifically for rare and
             complex conditions. You share your symptoms and medical history; our
-            system runs your case through fifteen specialist AI perspectives in
-            parallel, grounded in a knowledge base of 9,275 rare-disease profiles,
+            system has five AI specialists, chosen for your case, review it
+            separately, grounded in a knowledge base of 9,275 rare-disease profiles,
             and returns a ranked list of possibilities with the specific tests
             that could confirm each one.
           </>
         ),
         aPlain:
-          "SecondLook is a diagnostic support tool for rare and complex conditions. You share your symptoms and history; our system runs your case through fifteen specialist AI perspectives, grounded in a knowledge base of 9,275 rare-disease profiles, and returns a ranked list of possibilities with the specific tests that could confirm each one.",
+          "SecondLook is a diagnostic support tool for rare and complex conditions. You share your symptoms and history; our system has five AI specialists, chosen for your case, review it separately, grounded in a knowledge base of 9,275 rare-disease profiles, and returns a ranked list of possibilities with the specific tests that could confirm each one.",
       },
       {
         q: "Who is SecondLook for?",
@@ -100,10 +100,10 @@ const SECTIONS: Section[] = [
             For 6 in 10 patients, we either name the diagnosis or point to the
             single test that would confirm it. For 8 in 10, one of the top 5
             tests we recommend would definitively confirm the answer. See the{" "}
-            <Link href="/" className="text-[#8b2500] underline">
-              homepage
+            <Link href="/methodology" className="text-[#8b2500] underline">
+              methodology page
             </Link>{" "}
-            for methodology and comparison to other AI models.
+            for how this was measured and what it does not show.
           </>
         ),
         aPlain:
@@ -113,18 +113,21 @@ const SECTIONS: Section[] = [
         q: "How is SecondLook different from ChatGPT or Claude?",
         a: (
           <>
-            ChatGPT and Claude are single AI models answering a single query.
-            SecondLook is a multi-stage pipeline: fifteen specialist agents debate
-            your case in parallel; each candidate is scored against formal
-            diagnostic criteria from our rare-disease knowledge base; a
-            reconciliation step and critic layer refine the top 10; and every
-            candidate ends with the specific test that would confirm it. On the
-            same rare-disease cases we compared, SecondLook is 30&ndash;35% more
-            accurate at position 1 than either single-shot model.
+            ChatGPT and Claude are general assistants that answer from the
+            conversation you have with them. SecondLook does one job: five AI
+            specialists, chosen for your case, review it separately; each
+            candidate is scored against published diagnostic criteria from our
+            rare-disease knowledge base; a separate model challenges the ranking;
+            and every candidate ends with the specific test that would confirm
+            it. The{" "}
+            <Link href="/compare" className="text-[#8b2500] underline">
+              comparison page
+            </Link>{" "}
+            sets out what each is good at.
           </>
         ),
         aPlain:
-          "ChatGPT and Claude are single AI models answering a single query. SecondLook is a multi-stage pipeline with fifteen specialist agents, criteria-grounded scoring against a rare-disease knowledge base, reconciliation, and per-candidate test recommendations. On the same rare-disease cases, SecondLook is 30-35 percent more accurate at position 1 than either single-shot model.",
+          "ChatGPT and Claude are general assistants that answer from the conversation you have with them. SecondLook does one job: five AI specialists chosen for your case review it separately, each candidate is scored against published diagnostic criteria from a rare-disease knowledge base, a separate model challenges the ranking, and every candidate comes with the test that would confirm it.",
       },
       {
         q: "What kinds of conditions can SecondLook help identify?",
@@ -605,7 +608,19 @@ export default function FAQPage() {
                 &copy; 2026 SecondLook
               </div>
             </div>
-            <div className="flex flex-wrap gap-7 mt-3">
+            <div className="flex flex-wrap gap-x-7 gap-y-2 mt-3">
+              <Link href="/how-it-works" className="font-sans text-[0.7rem] text-[#999] uppercase tracking-[0.04em] hover:text-[#5a5a5a] transition-colors">
+                How it works
+              </Link>
+              <Link href="/methodology" className="font-sans text-[0.7rem] text-[#999] uppercase tracking-[0.04em] hover:text-[#5a5a5a] transition-colors">
+                Methodology
+              </Link>
+              <Link href="/compare" className="font-sans text-[0.7rem] text-[#999] uppercase tracking-[0.04em] hover:text-[#5a5a5a] transition-colors">
+                Compare
+              </Link>
+              <Link href="/about" className="font-sans text-[0.7rem] text-[#999] uppercase tracking-[0.04em] hover:text-[#5a5a5a] transition-colors">
+                About
+              </Link>
               <Link
                 href="/faq"
                 className="font-sans text-[0.7rem] text-[#999] uppercase tracking-[0.04em] hover:text-[#5a5a5a] transition-colors"

@@ -5,6 +5,7 @@ import Link from "next/link"
 import { STEP_LABELS, type SessionRecord, type StepIndex } from "@/lib/admin/sessions"
 import type { SessionRollup } from "@/lib/admin/session-rollup"
 import { sessionSource, sourceLabel } from "@/lib/admin/visit-source"
+import { TrafficPanels } from "@/components/admin/traffic-panels"
 import { AlertCircle, CheckCircle, Trash2 } from "lucide-react"
 
 const PASSWORD_STORAGE_KEY = "adminSessionsPassword"
@@ -40,7 +41,7 @@ export default function AdminSessionsPage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch("/api/admin/sessions?limit=300", {
+      const res = await fetch("/api/admin/sessions?limit=500", {
         headers: pw ? { "x-admin-password": pw } : {},
       })
       if (res.status === 401 || res.status === 403) {
@@ -78,7 +79,7 @@ export default function AdminSessionsPage() {
     const pw = passwordInput.trim()
     if (!pw) return
     try {
-      const res = await fetch("/api/admin/sessions?limit=300", {
+      const res = await fetch("/api/admin/sessions?limit=500", {
         headers: { "x-admin-password": pw },
       })
       if (res.status === 401 || res.status === 403) {
@@ -198,6 +199,9 @@ export default function AdminSessionsPage() {
 
         {/* Funnel */}
         <FunnelChart stats={stats} rollup={rollup} />
+
+        {/* Visits by source, and pages fetched by AI assistants and crawlers */}
+        <TrafficPanels records={records} password={password} />
 
         {/* Session table */}
         <SessionTable

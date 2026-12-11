@@ -8,6 +8,8 @@ const nextConfig = {
   experimental: {
     outputFileTracingIncludes: {
       '/api/admin/eval-case': ['./scripts/benchmark-data/en.jsonl'],
+      // Reads the published posts at run time to tell Bing which pages changed.
+      '/api/cron/indexnow': ['./content/**/*'],
     },
   },
   async headers() {

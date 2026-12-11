@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanVisitSource, sessionSource, sourceLabel } from './visit-source.ts';
+import { cleanVisitSource, sessionSource, sourceGroup, sourceLabel } from './visit-source.ts';
 
 test('nothing sent is "not recorded", an empty object is "direct"', () => {
   assert.equal(cleanVisitSource(undefined), undefined);
@@ -53,4 +53,11 @@ test('a visit record gives the same label, from its own field names', () => {
   assert.equal(sourceLabel(sessionSource(record, 'www.secondlookdx.com')), 'bing.com · landed on /blog/a-post');
   assert.equal(sourceLabel(sessionSource({ landing: '/faq', events: [{ type: 'session-start', path: '/' }] })), 'Direct · landed on /faq');
   assert.equal(sourceLabel(sessionSource({})), 'Direct');
+});
+
+test('visits are grouped by site, whatever the campaign, page or mobile address', () => {
+  assert.equal(sourceGroup({ referrer: 'https://m.facebook.com/', landing: '/blog/a' }), 'facebook.com');
+  assert.equal(sourceGroup({ utm: { utm_source: 'chatgpt.com', utm_medium: 'referral' } }), 'chatgpt.com');
+  assert.equal(sourceGroup({}), 'Direct');
+  assert.equal(sourceGroup(undefined), 'Not recorded');
 });

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { STEP_LABELS, type SessionRecord, type StepIndex } from "@/lib/admin/sessions"
 import type { SessionRollup } from "@/lib/admin/session-rollup"
+import { sessionSource, sourceLabel } from "@/lib/admin/visit-source"
 import { AlertCircle, CheckCircle, Trash2 } from "lucide-react"
 
 const PASSWORD_STORAGE_KEY = "adminSessionsPassword"
@@ -492,6 +493,7 @@ function SessionTable({
           <tr className="text-left text-gray-700">
             <Th>Started</Th>
             <Th>IP</Th>
+            <Th>Source</Th>
             <Th>Mode</Th>
             <Th>Furthest step</Th>
             <Th>Age / Sex</Th>
@@ -546,6 +548,8 @@ function SessionRow({
   const top1Conf = record.analysis?.top1Confidence
   const requestId = record.analysis?.requestId
   const symptoms = record.form?.symptoms || []
+  // Where the visitor came from; "Direct" when no referring site was recorded.
+  const source = sourceLabel(sessionSource(record, typeof window === "undefined" ? null : window.location.host)) || "—"
 
   const handleDelete = async () => {
     if (deleting) return
@@ -592,6 +596,11 @@ function SessionRow({
       </Td>
       <Td>
         <div className="font-mono text-[11px] text-gray-700">{record.ip || "—"}</div>
+      </Td>
+      <Td className="max-w-[200px]">
+        <div className="text-gray-800 truncate" title={source}>
+          {source}
+        </div>
       </Td>
       <Td>
         {record.form?.mode === "test" ? (

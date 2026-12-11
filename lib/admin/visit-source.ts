@@ -1,4 +1,4 @@
-// Where a visitor came from, as shown on /admin/runs. The browser notes it on
+// Where a visitor came from, as shown on /admin/runs and /admin/sessions. The browser notes it on
 // the first visit (lib/session-tracker.ts) and sends it with the analysis
 // request; these functions tidy what arrives and turn it into one short label.
 // Pure functions, no I/O: see visit-source.test.ts.
@@ -47,6 +47,19 @@ export function cleanVisitSource(raw: unknown, ownHost?: string | null): VisitSo
     source.landing = input.landing.split(/[?#]/)[0].slice(0, 200);
   }
   return source;
+}
+
+/**
+ * The source of a visit-tracking record (/admin/sessions), which stores the
+ * same facts under its own names. Older records have no `landing`; the first
+ * page is then read from the visit's opening event, while it is still kept.
+ */
+export function sessionSource(
+  record: { referrer?: string; utmParams?: Record<string, string>; landing?: string; events?: Array<{ type: string; path?: string }> },
+  ownHost?: string | null,
+): VisitSource {
+  const landing = record.landing || record.events?.find((e) => e.type === 'session-start')?.path;
+  return cleanVisitSource({ referrer: record.referrer, utm: record.utmParams, landing }, ownHost) || {};
 }
 
 /** One line for the runs table: "google.com · landed on /blog/…", "twitter / social · campaign", "Direct". Null when not recorded. */

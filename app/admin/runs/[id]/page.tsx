@@ -16,6 +16,7 @@ interface ProdRunRecord {
     country?: string; region?: string; city?: string; continent?: string; postalCode?: string
     latitude?: string; longitude?: string; timezone?: string; network?: string
     language?: string; referer?: string; platform?: string; mobile?: boolean
+    source?: { referrer?: string; utm?: Record<string, string>; landing?: string }
   }
   durationMs: number
   patientCase: any
@@ -176,7 +177,17 @@ export default function AdminRunDetailPage() {
               label="Device"
               value={[run.client?.platform, run.client?.mobile === undefined ? "" : run.client.mobile ? "mobile" : "desktop"].filter(Boolean).join(" · ") || "—"}
             />
-            <Field label="Came from" value={run.client?.referer || "—"} truncate />
+            <Field
+              label="Came from"
+              value={run.client?.source ? run.client.source.referrer || "Direct (no referring site recorded)" : "not recorded"}
+              truncate
+            />
+            <Field
+              label="Campaign tags"
+              value={Object.entries(run.client?.source?.utm || {}).map(([k, v]) => `${k.replace(/^utm_/, "")}: ${v}`).join(" · ") || "—"}
+              truncate
+            />
+            <Field label="First page opened" value={run.client?.source?.landing || "—"} truncate />
             <Field label="Symptoms" value={String(run.patientCase?.symptoms?.length || 0)} />
             <Field label="Refined" value={run.summary?.refined ? "yes" : "no"} />
           </dl>

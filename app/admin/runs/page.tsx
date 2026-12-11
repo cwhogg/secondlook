@@ -20,6 +20,7 @@ interface RunRow {
   createdAt: string
   ip: string | null
   place?: string
+  source?: string
   summary: RunSummary
 }
 
@@ -194,6 +195,12 @@ export default function AdminRunsPage() {
               <tr>
                 <th className="text-left px-3 py-2 font-semibold text-gray-700">When</th>
                 <th className="text-left px-3 py-2 font-semibold text-gray-700">IP</th>
+                <th
+                  className="text-left px-3 py-2 font-semibold text-gray-700"
+                  title="The site or campaign that first brought this visitor, and the first page they opened. Direct means no referring site was recorded: a typed address, a bookmark, an app, or a site that hides it."
+                >
+                  Source
+                </th>
                 <th className="text-left px-3 py-2 font-semibold text-gray-700">Patient</th>
                 <th className="text-left px-3 py-2 font-semibold text-gray-700">Symptoms</th>
                 <th className="text-left px-3 py-2 font-semibold text-gray-700">Top-1 Diagnosis</th>
@@ -216,6 +223,9 @@ export default function AdminRunsPage() {
                     <td className="px-3 py-2 text-gray-700 text-xs">
                       <span className="font-mono">{r.ip || "—"}</span>
                       {r.place && <span className="block text-gray-500">{r.place}</span>}
+                    </td>
+                    <td className="px-3 py-2 text-gray-700 text-xs max-w-[14rem] truncate" title={r.source || "Not recorded"}>
+                      {r.source || "—"}
                     </td>
                     <td className="px-3 py-2 text-gray-700 whitespace-nowrap">
                       {r.summary.age ? `${r.summary.age}y` : "—"}
@@ -271,7 +281,7 @@ export default function AdminRunsPage() {
               })}
               {runs.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={11} className="px-3 py-10 text-center text-gray-500">
+                  <td colSpan={12} className="px-3 py-10 text-center text-gray-500">
                     No runs captured yet. Run an analysis at <Link href="/" className="underline">/</Link> to populate this list.
                   </td>
                 </tr>

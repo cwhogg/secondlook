@@ -26,6 +26,7 @@ import { timingSafeEqual } from 'crypto';
 import type { PatientCase, AnalysisResult } from '../types';
 import { addRunToAccount, getRunClaim } from '../accounts/store';
 import { deleteIntegrativeRun, persistIntegrativeRun } from './integrative-runs';
+import { sourceLabel, type VisitSource } from './visit-source';
 
 const KEY_INDEX = 'pr:index';
 const KEY_PREFIX = 'pr:';
@@ -64,14 +65,20 @@ export interface RequestInfo {
   network?: string;
   /** The browser's preferred languages (Accept-Language). */
   language?: string;
-  /** The page the browser came from, without its query string. */
+  /**
+   * The Referer header of the analysis request itself. Always empty in
+   * practice (the site sends no referrer) and never the outside site: use
+   * `source` for where the visitor came from.
+   */
   referer?: string;
+  /** Where the visitor first came from, sent by the browser with the request. Absent on runs saved before 2026-12-10. */
+  source?: VisitSource;
   /** Operating system and device type reported by the browser. */
   platform?: string;
   mobile?: boolean;
 }
 
-export function extractRequestInfo(headers: Headers): RequestInfo | undefined {
+export function extractRequestInfo(headers: Headers, source?: VisitSource): RequestInfo | undefined {
   const get = (name: string, max = 120) => {
     const v = headers.get(name);
     if (!v) return undefined;
@@ -107,6 +114,7 @@ export function extractRequestInfo(headers: Headers): RequestInfo | undefined {
     referer,
     platform: get('sec-ch-ua-platform')?.replace(/"/g, ''),
     ...(mobile ? { mobile: mobile === '?1' } : {}),
+    source,
   };
   const kept = Object.fromEntries(Object.entries(info).filter(([, v]) => v !== undefined && v !== ''));
   return Object.keys(kept).length ? (kept as RequestInfo) : undefined;
@@ -171,6 +179,8 @@ export interface ProdRunSummary {
   ip: string | null;
   /** "City, region, country" of the request, when known. */
   place?: string;
+  /** Where the visitor came from, as one line (sourceLabel). Absent when not recorded. */
+  source?: string;
   accountId?: string;
   /** The newest integrative report made from this run, if any. */
   integrativeId?: string;
@@ -205,6 +215,7 @@ function toSummary(record: ProdRunRecord): ProdRunSummary {
     createdAt: record.createdAt,
     ip: record.ip,
     ...(placeLabel(record.client) ? { place: placeLabel(record.client)! } : {}),
+    ...(sourceLabel(record.client?.source) ? { source: sourceLabel(record.client?.source)! } : {}),
     ...(record.accountId ? { accountId: record.accountId } : {}),
     ...(record.integrativeIds?.length ? { integrativeId: record.integrativeIds[record.integrativeIds.length - 1] } : {}),
     summary: record.summary,

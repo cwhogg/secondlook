@@ -6,7 +6,7 @@ import { AnalysisLoading } from "@/components/analysis-loading"
 import { TestUserGroundTruthBanner } from "@/components/test-user-ground-truth-banner"
 import { mapSingleSymptom } from "@/lib/symptom-parser"
 import { composeAge } from "@/lib/age"
-import { trackEvent } from "@/lib/session-tracker"
+import { trackEvent, visitSource } from "@/lib/session-tracker"
 import type { PipelineProgress } from "@/lib/types/pipeline"
 import { readLastRun, rememberLastRun, restoreLastRun, shapeAnalysisForSession } from "@/lib/results/last-run"
 import { SaveCard, WhySave } from "@/components/account/save-card"
@@ -618,7 +618,8 @@ export default function AnalysisPage() {
         const response = await fetch("/api/analyze-patient-v2", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(analysisPayload),
+          // visitSource is kept with the run's request details, not with the case.
+          body: JSON.stringify({ ...analysisPayload, visitSource: visitSource() }),
           signal: abortController.signal,
         })
 

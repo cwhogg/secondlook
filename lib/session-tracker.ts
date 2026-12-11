@@ -48,6 +48,7 @@ interface TrackEventOpts {
 const SESSION_ID_KEY = 'sl_session_id';
 const REFERRER_KEY = 'sl_session_referrer';
 const UTM_KEY = 'sl_session_utm';
+const LANDING_KEY = 'sl_session_landing';
 
 function generateSessionId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
@@ -62,6 +63,8 @@ function getSessionId(): string {
   if (!id) {
     id = generateSessionId();
     window.localStorage.setItem(SESSION_ID_KEY, id);
+    // A new id means a first visit: this is the page they arrived on.
+    window.localStorage.setItem(LANDING_KEY, window.location.pathname);
   }
   return id;
 }
@@ -98,6 +101,22 @@ function stashReferrerAndUtm(): {
     }
   }
   return { referrer, utmParams };
+}
+
+/**
+ * Where this visitor first came from (referring page, campaign tags, first
+ * page of ours), sent with the analysis request so the saved run carries it.
+ * Read from what the first visit stored; never throws.
+ */
+export function visitSource(): { referrer?: string; utm?: Record<string, string>; landing?: string } {
+  if (typeof window === 'undefined') return {};
+  try {
+    const { referrer, utmParams } = stashReferrerAndUtm();
+    const landing = window.localStorage.getItem(LANDING_KEY) || undefined;
+    return { referrer, utm: utmParams, landing };
+  } catch {
+    return {};
+  }
 }
 
 /**

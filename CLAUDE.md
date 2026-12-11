@@ -225,6 +225,7 @@ node --test --experimental-strip-types lib/assistant/pubmed-rank.test.ts  # whic
 node --test --experimental-strip-types lib/results/related-groups.test.ts # related-conditions grouping on the results page
 node --test --experimental-strip-types lib/assistant/drug-names.test.ts   # one drug label per active ingredient
 node --test --experimental-strip-types lib/monitoring/sentry-scrub.test.ts # what an error report may carry
+node --test --experimental-strip-types lib/admin/visit-source.test.ts     # where a visitor came from (runs table)
 ```
 
 ## Environment Variables
@@ -258,7 +259,7 @@ See `.env.example` for all options.
 - **Content**: Markdown in `content/{type}/` with YAML frontmatter. Status must be `published` to appear on site.
 - **Components**: shadcn/ui components in `components/ui/`. Custom components at `components/` root.
 - **API routes**: Use Zod for input validation. Return `requestId` in all responses.
-- **Run request details**: each saved run carries `client` (`RequestInfo` in `lib/admin/prod-runs.ts`): Vercel's location estimate from the IP (country, region, city, postal code, coordinates, time zone, network), browser language, device and referring page. Owner's decision 2026-12-06 to keep everything available; the privacy policy lists it. Shown on `/admin/runs`.
+- **Run request details**: each saved run carries `client` (`RequestInfo` in `lib/admin/prod-runs.ts`): Vercel's location estimate from the IP (country, region, city, postal code, coordinates, time zone, network), browser language and device, plus `client.source` (since 2026-12-10): where the visitor first came from — referring page, campaign tags and first page opened — noted by the browser on the first visit (`lib/session-tracker.ts`), sent with the analysis request as `visitSource`, tidied and labelled by `lib/admin/visit-source.ts`. An empty `source` means a direct visit; a missing one means not recorded. Owner's decision 2026-12-06 to keep everything available; the privacy policy lists it. Shown on `/admin/runs` (Source column) and the run page.
 - **UMLS mapping**: Use `searchUMLSWithFallbacks()` from `lib/umls-search.ts` — never write inline UMLS search logic.
 
 ## Important Notes

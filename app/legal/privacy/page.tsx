@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 // Rewritten 2026-12-05 for optional logins (accounts). Drafted for the owner's
 // legal review; set the date to the day this version goes live.
-const EFFECTIVE_DATE = "December 8, 2026"
+const EFFECTIVE_DATE = "December 10, 2026"
 
 export default function PrivacyPage() {
   return (
@@ -84,8 +84,9 @@ export default function PrivacyPage() {
                 also record the approximate location our hosting provider estimates from your IP
                 address (country, region, city, postal code, approximate coordinates and time
                 zone), the network your request came from, your browser&rsquo;s language setting,
-                your device type, and the page you came from. This is stored with the analysis and
-                kept for the same period.
+                your device type, and how you reached us (the page that linked to SecondLook, any
+                campaign tag on that link, and the first page of ours you opened). This is stored
+                with the analysis and kept for the same period.
               </li>
               <li>
                 <strong>AI-generated output:</strong> the differential diagnosis ranking,

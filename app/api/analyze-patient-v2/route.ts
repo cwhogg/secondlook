@@ -7,6 +7,7 @@ import { normalizeLabFlag } from '@/lib/lab-flags';
 import { z } from 'zod';
 import { saveProdRun, summarizeAnalysis, extractIp, extractRequestInfo } from '@/lib/admin/prod-runs';
 import { markRunning, markComplete, markError } from '@/lib/results/run-status';
+import { cleanVisitSource, type VisitSource } from '@/lib/admin/visit-source';
 import { waitUntil } from '@vercel/functions';
 import * as Sentry from '@sentry/nextjs';
 
@@ -179,9 +180,12 @@ export async function POST(request: NextRequest) {
 
   // Parse and validate input
   let patientCase;
+  let visitSource: VisitSource | undefined;
   try {
     const body = await request.json();
     patientCase = patientCaseSchema.parse(body);
+    // Where the visitor came from; the schema above leaves it out of the case.
+    visitSource = cleanVisitSource(body?.visitSource, request.headers.get('host'));
   } catch (error: any) {
     const message = error instanceof z.ZodError
       ? error.issues.map((i: any) => `${i.path.join('.')}: ${i.message}`).join('; ')
@@ -257,7 +261,7 @@ export async function POST(request: NextRequest) {
           createdAt: startedAtIso,
           ip: extractIp(request.headers),
           userAgent: request.headers.get('user-agent'),
-          client: extractRequestInfo(request.headers),
+          client: extractRequestInfo(request.headers, visitSource),
           durationMs: Date.now() - startTime,
           patientCase: patientCase as any,
           analysisResult: result as any,

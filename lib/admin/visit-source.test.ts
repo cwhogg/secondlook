@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanVisitSource, sourceLabel } from './visit-source.ts';
+import { cleanVisitSource, sessionSource, sourceLabel } from './visit-source.ts';
 
 test('nothing sent is "not recorded", an empty object is "direct"', () => {
   assert.equal(cleanVisitSource(undefined), undefined);
@@ -42,4 +42,15 @@ test('a direct visit to a blog post still names the post', () => {
 
 test('junk is dropped, not stored', () => {
   assert.deepEqual(cleanVisitSource({ referrer: 'javascript:alert(1)', utm: { utm_source: 5, 'utm_<x>': 'y' }, landing: 'http://elsewhere' }), {});
+});
+
+test('a visit record gives the same label, from its own field names', () => {
+  const record = {
+    referrer: 'https://www.bing.com/search?q=x',
+    utmParams: undefined,
+    events: [{ type: 'session-start', path: '/blog/a-post' }, { type: 'step-view', path: '/step-1' }],
+  };
+  assert.equal(sourceLabel(sessionSource(record, 'www.secondlookdx.com')), 'bing.com · landed on /blog/a-post');
+  assert.equal(sourceLabel(sessionSource({ landing: '/faq', events: [{ type: 'session-start', path: '/' }] })), 'Direct · landed on /faq');
+  assert.equal(sourceLabel(sessionSource({})), 'Direct');
 });

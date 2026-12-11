@@ -100,6 +100,8 @@ export interface SessionRecord {
   userAgent: string | null;
   referrer?: string;
   utmParams?: Record<string, string>;
+  /** The page the visit started on. Kept here because the event log below is trimmed. Absent on records created before 2026-12-10. */
+  landing?: string;
 
   // Computed from event log on every write.
   furthestStep: StepIndex;
@@ -204,6 +206,7 @@ export async function recordSessionEvent(input: {
         userAgent: input.userAgent,
         referrer: input.referrer,
         utmParams: input.utmParams,
+        landing: input.event.path,
         furthestStep: 0,
         lastStep: 0,
         totalTimeMs: 0,

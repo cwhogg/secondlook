@@ -79,3 +79,10 @@ export function sourceLabel(source: VisitSource | undefined): string | null {
   if (source.landing && source.landing !== '/') parts.push(`landed on ${source.landing}`);
   return parts.join(' · ');
 }
+
+/** The source without its campaign or first page, for counting visits by source: "google.com", "chatgpt.com", "Direct". */
+export function sourceGroup(source: VisitSource | undefined): string {
+  const first = (sourceLabel(source) || 'Not recorded').split(' · ')[0].split(' / ')[0];
+  // One row for a site's desktop and mobile addresses.
+  return first.replace(/^(m|l|lm|noai)\./, '');
+}

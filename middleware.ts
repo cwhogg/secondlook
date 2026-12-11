@@ -1,4 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server'
+import { aiAgentOf } from '@/lib/admin/ai-agents'
+import { recordAiFetch } from '@/lib/admin/ai-fetch-store'
 
 // Edge-runtime guard for the entire /admin/* surface. Any unauthenticated
 // visit redirects to /admin/login with ?from= so the user lands back where
@@ -20,7 +22,7 @@ function timingSafeEqualStr(a: string, b: string): boolean {
   return diff === 0
 }
 
-export function middleware(req: NextRequest) {
+function adminGate(req: NextRequest) {
   const expected = process.env.TESTING_PASSWORD
   if (!expected) return NextResponse.next()
 
@@ -35,10 +37,22 @@ export function middleware(req: NextRequest) {
   return NextResponse.redirect(url)
 }
 
+// Every page request passes through here. Admin pages are gated as before;
+// for everything else the only work is to count fetches by AI assistants and
+// crawlers (see lib/admin/ai-agents.ts), after the response is on its way.
+export function middleware(req: NextRequest, event: NextFetchEvent) {
+  const path = req.nextUrl.pathname
+  const isAdmin = path === '/admin' || path.startsWith('/admin/')
+  if (isAdmin) return /^\/admin\/login(\/|$)/.test(path) ? NextResponse.next() : adminGate(req)
+
+  const agent = aiAgentOf(req.headers.get('user-agent'))
+  if (agent) event.waitUntil(recordAiFetch(agent.name, path))
+  return NextResponse.next()
+}
+
 export const config = {
-  // Match every /admin/* page except /admin/login itself.
-  // API routes under /api/admin/* keep their own requireAdmin() check —
-  // we don't redirect API calls (the client wouldn't follow it and POST
-  // bodies would be lost), they 401 instead.
-  matcher: ['/admin/((?!login$|login/).*)', '/admin'],
+  // Pages, plus robots.txt, sitemap.xml and llms.txt. Not API routes (admin
+  // API routes keep their own requireAdmin() check: a redirect would lose a
+  // POST body), not build assets, not images or fonts.
+  matcher: ['/((?!api/|_next/|.*\\.(?:png|jpe?g|gif|svg|ico|webp|avif|css|js|map|woff2?|ttf|otf|json)$).*)'],
 }

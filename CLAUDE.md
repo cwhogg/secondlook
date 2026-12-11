@@ -171,6 +171,12 @@ What reaches Sentry: uncaught errors in pages and routes, a failed analysis (`ap
 
 Rules that must hold, all in `lib/monitoring/sentry-scrub.ts` (tests in `sentry-scrub.test.ts`): no request bodies, cookies, headers other than the browser type, or query strings; no log lines in the trail; no performance traces (they would carry lookup addresses with their search terms); no session replay (the screens show health information); `sendDefaultPii` stays false. A report is tagged with the run id. Sentry is listed in the privacy policy; keep the two in step.
 
+### Traffic measurement (admin)
+
+- **Where a visitor came from**: `lib/admin/visit-source.ts` (runs and sessions tables, and the "Visits by source" table on `/admin/sessions`).
+- **What AI assistants and crawlers fetch**: `middleware.ts` runs on every page request; when the User-Agent names a known AI reader (`lib/admin/ai-agents.ts`: an assistant fetching for a live question, an AI search index, a training crawler, or a search engine) it adds one to a daily counter (`aifetch:<day>`, `lib/admin/ai-fetch-store.ts`, kept 100 days). Only the reader's name and the page are stored. The name is self-declared and not verified. Shown on `/admin/sessions`. The same middleware still gates `/admin/*`; keep the `/admin/login` exception.
+- **IndexNow**: `/api/cron/indexnow` (daily) tells Bing which pages are new or changed (`lib/indexnow.ts`; sent markers in `indexnow:sent`). The key file in `public/` is public by design.
+
 ### Low-confidence flag
 
 After finalization the orchestrator sets `lowConfidenceWarning` when all top-5 scores are < 40, consensus is weak/divergent, or reliability is low. It only drives a banner on the results page; nothing is injected into prompts.
@@ -226,6 +232,8 @@ node --test --experimental-strip-types lib/results/related-groups.test.ts # rela
 node --test --experimental-strip-types lib/assistant/drug-names.test.ts   # one drug label per active ingredient
 node --test --experimental-strip-types lib/monitoring/sentry-scrub.test.ts # what an error report may carry
 node --test --experimental-strip-types lib/admin/visit-source.test.ts     # where a visitor came from (runs table)
+node --test --experimental-strip-types lib/admin/ai-agents.test.ts        # which AI readers are counted, and the roll-up
+node --test --experimental-strip-types lib/indexnow.test.ts               # a page is reported to Bing once per change
 ```
 
 ## Environment Variables

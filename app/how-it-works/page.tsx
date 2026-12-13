@@ -57,7 +57,7 @@ const SECTIONS: PageSection[] = [
     id: "the-analysis",
     question: "What happens during the analysis?",
     answer:
-      "Your case goes through a fixed sequence: five AI specialists review it separately, each candidate condition is scored against published diagnostic criteria, a separate model challenges the ranking, and the list is revised before the report is written. It takes about ten minutes.",
+      "Your case goes through a fixed sequence: five AI specialists, chosen from 15 possible specialties, review it separately, each candidate condition is scored against published diagnostic criteria, a separate model challenges the ranking, and the list is revised before the report is written. It takes about ten minutes.",
     body: (
       <Steps
         items={[
@@ -66,8 +66,8 @@ const SECTIONS: PageSection[] = [
             text: "Symptoms, test results and the things you said you do not have are extracted and mapped to standard medical terms.",
           },
           {
-            title: "Five specialists are chosen for your case",
-            text: "A geneticist and a general internist review every case. The other three are the specialties, out of fifteen, that best match your symptoms. Each reviews the case on its own and proposes conditions with its reasons.",
+            title: "Five specialists are chosen from 15 possible specialties",
+            text: "A geneticist and a general internist review every case. The other three are the specialties, out of the 15, that best match your symptoms. Each reviews the case on its own and proposes conditions with its reasons. The 15 specialties are neurology, rheumatology, cardiology, immunology, endocrinology, gastroenterology, genetics, hematology, psychiatry, oncology, pulmonology, nephrology, ophthalmology, dermatology and general internal medicine.",
           },
           {
             title: "Candidates are scored against diagnostic criteria",
@@ -177,7 +177,7 @@ export default function HowItWorksPage() {
       crumb="How it works"
       kicker="How it works"
       title={TITLE}
-      lede="You tell SecondLook your story. Five AI specialists review it against published diagnostic criteria for rare and complex conditions, and you get a ranked list with the test that would settle each possibility."
+      lede="You tell SecondLook your story. Five AI specialists, chosen from 15 possible specialties, review it against published diagnostic criteria for rare and complex conditions, and you get a ranked list with the test that would settle each possibility."
       updated="December 2026"
       sections={SECTIONS}
       jsonLd={pageJsonLd({ path: "/how-it-works", title: TITLE, description: DESCRIPTION, sections: SECTIONS, updated: UPDATED })}

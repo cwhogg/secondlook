@@ -27,7 +27,7 @@ const SECTIONS: PageSection[] = [
     id: "differences",
     question: "How is SecondLook different from a general AI assistant?",
     answer:
-      "A general assistant answers from the conversation you have with it. SecondLook collects your history in a set form, has five AI specialists review it separately, scores each candidate condition against published diagnostic criteria, has a separate model challenge the ranking, and names the test that would confirm or rule out each condition.",
+      "A general assistant answers from the conversation you have with it. SecondLook collects your history in a set form, has five AI specialists, chosen from 15 possible specialties, review it separately, scores each candidate condition against published diagnostic criteria, has a separate model challenge the ranking, and names the test that would confirm or rule out each condition.",
     body: (
       <FactTable
         head={["", "ChatGPT or Claude", "SecondLook"]}
@@ -41,7 +41,7 @@ const SECTIONS: PageSection[] = [
           [
             "Who reviews it",
             "One assistant answers",
-            "Five AI specialists chosen for your case review it separately, then a separate model challenges the ranking",
+            "Five AI specialists, chosen for your case from 15 possible specialties, review it separately; then a separate model challenges the ranking",
           ],
           [
             "What the ranking rests on",

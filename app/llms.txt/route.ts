@@ -12,7 +12,7 @@ const BODY = `# SecondLook
 Key facts:
 
 - Who it is for: adults without a diagnosis that fits, parents of a child with unexplained symptoms, and people whose diagnosis does not explain everything. It is not for emergencies or ordinary short illnesses.
-- How it works: five AI specialists chosen for the case review it separately; each candidate condition is scored against published diagnostic criteria from profiles of more than 9,000 rare diseases; a separate model challenges the ranking before the report is written.
+- How it works: five AI specialists review each case separately, chosen from 15 possible specialties (a geneticist and a general internist every time, plus the three that best match the symptoms); each candidate condition is scored against published diagnostic criteria from profiles of more than 9,000 rare diseases; a separate model challenges the ranking before the report is written.
 - What the report contains: up to ten ranked conditions with what fits and what is unknown, the confirming test and the kind of specialist for each, signs that need urgent care, and sourced statements about the first-ranked condition.
 - After the report: with a free account, a person can ask questions about their report (answers cite looked-up sources such as PubMed, ClinVar, ClinicalTrials.gov and FDA drug labels) and add new results to update the analysis.
 - Evidence: on published rare-disease case reports (the Phenopacket2Prompt benchmark), the correct diagnosis was the top suggestion in 14 of 29 cases (48%) in one random sample and in 34% to 36% of a 96-case sample, depending on grading. Measured in mid-2026. Not tested in a clinical study; no clinician reviews individual reports.

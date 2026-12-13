@@ -76,7 +76,7 @@ const jsonLd = {
           name: "How does SecondLook work?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "SecondLook uses a multi-agent AI pipeline where specialist AI agents analyze your symptoms from different medical perspectives. You describe your symptoms through a guided questionnaire, and our AI compares them against a curated knowledge base of rare diseases using evidence-based diagnostic criteria.",
+            text: "SecondLook uses a multi-agent AI pipeline in which five specialist AI agents, chosen for your case from 15 possible specialties, analyze your symptoms from different medical perspectives. You describe your symptoms through a guided questionnaire, and our AI compares them against a curated knowledge base of rare diseases using evidence-based diagnostic criteria.",
           },
         },
         {
@@ -280,7 +280,7 @@ function ExampleAsk() {
 const NINE_STEPS: { icon: typeof Upload; label: string; ongoing?: boolean }[] = [
   { icon: Upload, label: "You tell your story" },
   { icon: ClipboardCheck, label: "You check what was read" },
-  { icon: UsersRound, label: "Five specialists chosen for your case" },
+  { icon: UsersRound, label: "Five specialists chosen from 15 specialties" },
   { icon: UserPlus, label: "A free account keeps your result" },
   { icon: ListOrdered, label: "Ranked list, with the reasons" },
   { icon: CircleHelp, label: "Your answers refine it" },
@@ -527,7 +527,7 @@ export default function HomePage() {
               num: "I",
               tag: "In about 10 minutes",
               title: "A ranked list, with the reasons",
-              body: "Five AI specialists, chosen for your case, review your story against more than 9,000 rare-disease profiles and published diagnostic criteria. You see up to ten conditions in order, each with a score, what fits and what is still unknown. A few yes-or-no questions then sharpen the ranking.",
+              body: "Five AI specialists, chosen for your case from 15 possible specialties, review your story against more than 9,000 rare-disease profiles and published diagnostic criteria. You see up to ten conditions in order, each with a score, what fits and what is still unknown. A few yes-or-no questions then sharpen the ranking.",
               panel: <ExampleDetail />,
             },
             {
@@ -595,7 +595,7 @@ export default function HomePage() {
           />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 sm:mb-8">
             {[
-              { h: "Five specialists chosen for your case", p: "A geneticist, a general internist and the three specialties that best match your symptoms each review it separately." },
+              { h: "Five specialists, chosen from 15 specialties", p: "A geneticist and a general internist review every case. The other three are the specialties, out of 15 possible, that best match your symptoms. Each reviews your case separately." },
               { h: "Scored against diagnostic criteria", p: "Each candidate is checked against published criteria for that condition, not ranked by how confident a model sounds." },
               { h: "Challenged before it reaches you", p: "A separate model critiques the ranking, and the list is revised before your report is written." },
             ].map((x) => (

@@ -49,14 +49,14 @@ const SECTIONS: Section[] = [
           <>
             SecondLook is a diagnostic support tool built specifically for rare and
             complex conditions. You share your symptoms and medical history; our
-            system has five AI specialists, chosen for your case, review it
-            separately, grounded in a knowledge base of 9,275 rare-disease profiles,
+            system has five AI specialists, chosen for your case from 15 possible
+            specialties, review it separately, grounded in a knowledge base of 9,275 rare-disease profiles,
             and returns a ranked list of possibilities with the specific tests
             that could confirm each one.
           </>
         ),
         aPlain:
-          "SecondLook is a diagnostic support tool for rare and complex conditions. You share your symptoms and history; our system has five AI specialists, chosen for your case, review it separately, grounded in a knowledge base of 9,275 rare-disease profiles, and returns a ranked list of possibilities with the specific tests that could confirm each one.",
+          "SecondLook is a diagnostic support tool for rare and complex conditions. You share your symptoms and history; our system has five AI specialists, chosen for your case from 15 possible specialties, review it separately, grounded in a knowledge base of 9,275 rare-disease profiles, and returns a ranked list of possibilities with the specific tests that could confirm each one.",
       },
       {
         q: "Who is SecondLook for?",
@@ -115,7 +115,8 @@ const SECTIONS: Section[] = [
           <>
             ChatGPT and Claude are general assistants that answer from the
             conversation you have with them. SecondLook does one job: five AI
-            specialists, chosen for your case, review it separately; each
+            specialists, chosen for your case from 15 possible specialties,
+            review it separately; each
             candidate is scored against published diagnostic criteria from our
             rare-disease knowledge base; a separate model challenges the ranking;
             and every candidate ends with the specific test that would confirm
@@ -127,7 +128,7 @@ const SECTIONS: Section[] = [
           </>
         ),
         aPlain:
-          "ChatGPT and Claude are general assistants that answer from the conversation you have with them. SecondLook does one job: five AI specialists chosen for your case review it separately, each candidate is scored against published diagnostic criteria from a rare-disease knowledge base, a separate model challenges the ranking, and every candidate comes with the test that would confirm it.",
+          "ChatGPT and Claude are general assistants that answer from the conversation you have with them. SecondLook does one job: five AI specialists, chosen for your case from 15 possible specialties, review it separately, each candidate is scored against published diagnostic criteria from a rare-disease knowledge base, a separate model challenges the ranking, and every candidate comes with the test that would confirm it.",
       },
       {
         q: "What kinds of conditions can SecondLook help identify?",

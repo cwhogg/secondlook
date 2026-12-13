@@ -167,6 +167,8 @@ Other pieces: `store.ts` (`acase:<accountId>:<runId>` — messages, additions, t
 
 `@sentry/nextjs`, set up by hand in `sentry.client.config.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts` and `instrumentation.ts` (the setup wizard fails on this project's React 19 + Next 14 pairing). It is off unless `NEXT_PUBLIC_SENTRY_DSN` is set; that variable is built into the browser code, so a change needs a redeploy.
 
+On Vercel a server function can be suspended as soon as its response is sent, and the SDK only holds it open in the edge runtime, so `sentry.server.config.ts` does it for the Node runtime: when a report is about to be sent, `waitUntil` keeps the function alive until it has gone (two seconds at most). Keep that hook.
+
 What reaches Sentry: uncaught errors in pages and routes, a failed analysis (`app/api/analyze-patient-v2/route.ts` reports it, because the route catches the error itself), failures the waiting screen shows, and the daily model check's alerts. `/api/admin/sentry-test` (admin only) throws on purpose to check the server side.
 
 Rules that must hold, all in `lib/monitoring/sentry-scrub.ts` (tests in `sentry-scrub.test.ts`): no request bodies, cookies, headers other than the browser type, or query strings; no log lines in the trail; no performance traces (they would carry lookup addresses with their search terms); no session replay (the screens show health information); `sendDefaultPii` stays false. A report is tagged with the run id. Sentry is listed in the privacy policy; keep the two in step.

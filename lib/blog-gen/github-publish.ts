@@ -21,14 +21,16 @@ export function isGithubConfigured(): boolean {
 export function buildPostFile(
   post: GeneratedPost,
   slug: string,
-  diseaseId: string,
+  /** The knowledge-base disease id, or for a navigation guide its topic id. */
+  subjectId: string,
   dateIso: string,
+  kind: "disease" | "guide" = "disease",
 ): string {
   const fm = [
     "---",
     `title: ${JSON.stringify(post.title)}`,
     "type: blog-post",
-    `diseaseId: ${JSON.stringify(diseaseId)}`,
+    `${kind === "guide" ? "guideTopic" : "diseaseId"}: ${JSON.stringify(subjectId)}`,
     `targetKeywords: ${JSON.stringify(post.targetKeywords)}`,
     `date: ${JSON.stringify(dateIso)}`,
     `description: ${JSON.stringify(post.description)}`,
@@ -50,7 +52,8 @@ export function buildPostFile(
 export async function publishToGitHub(
   post: GeneratedPost,
   slug: string,
-  diseaseId: string,
+  subjectId: string,
+  kind: "disease" | "guide" = "disease",
 ): Promise<{ committed: boolean; url: string }> {
   if (!GITHUB_TOKEN) throw new Error("GITHUB_TOKEN not configured")
 
@@ -80,9 +83,9 @@ export async function publishToGitHub(
     /* new file */
   }
 
-  const fileContent = buildPostFile(post, slug, diseaseId, dateIso)
+  const fileContent = buildPostFile(post, slug, subjectId, dateIso, kind)
   const body: Record<string, unknown> = {
-    message: sha ? `Update disease post: ${post.title}` : `Add disease post: ${post.title}`,
+    message: `${sha ? "Update" : "Add"} ${kind === "guide" ? "guide" : "disease post"}: ${post.title}`,
     content: Buffer.from(fileContent).toString("base64"),
     branch: "main",
   }

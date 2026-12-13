@@ -6,7 +6,7 @@ targetKeywords: ["long covid medical gaslighting therapy", "chronic illness trau
 contentGap: "Therapy resources don't acknowledge the specific trauma of medical dismissal that Long COVID patients experience, making standard approaches feel inadequate."
 date: "2026-04-03T14:01:55.090Z"
 ideaName: "Mindset therapy for long covid / POTS patients and/or ME/CFS patients"
-status: published
+status: draft
 wordCount: 2487
 canonicalUrl: "https://secondlook.vercel.app/blog/medical-gaslighting-long-covid-therapy-trauma"
 ---

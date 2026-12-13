@@ -6,7 +6,7 @@ targetKeywords: ["home sleep test without doctor referral 2026", "overnight slee
 contentGap: "Limited coverage of direct-access sleep testing options and legal/regulatory landscape for 2026"
 date: "2026-02-05T04:33:10.758Z"
 ideaName: "Home Sleep Apnea Testing"
-status: published
+status: draft
 wordCount: 2847
 canonicalUrl: "https://secondlook.vercel.app/blog/home-sleep-study-without-doctor-referral-2026-guide"
 ---

@@ -6,7 +6,7 @@ targetKeywords: ["how to stop fighting chronic illness symptoms", "chronic illne
 contentGap: "Acceptance content for chronic illness either oversimplifies the surrender process or positions it as giving up. Nothing addresses the specific challenge of accepting unpredictable symptoms."
 date: "2026-03-20T14:02:10.823Z"
 ideaName: "Mindset therapy for long covid / POTS patients and/or ME/CFS patients"
-status: published
+status: draft
 wordCount: 2680
 canonicalUrl: "https://secondlook.vercel.app/blog/chronic-illness-acceptance-stop-fighting-symptoms"
 ---

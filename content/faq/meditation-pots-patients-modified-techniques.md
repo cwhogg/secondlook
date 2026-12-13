@@ -5,7 +5,7 @@ type: faq
 targetKeywords: ["mindfulness for pots flare management", "meditation making pots worse", "somatic therapy for post viral syndrome"]
 date: "2026-03-23T14:02:18.257Z"
 ideaName: "Mindset therapy for long covid / POTS patients and/or ME/CFS patients"
-status: published
+status: draft
 wordCount: 2847
 canonicalUrl: "https://secondlook.vercel.app/faq/meditation-pots-patients-modified-techniques"
 ---

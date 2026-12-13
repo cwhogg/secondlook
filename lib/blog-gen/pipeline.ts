@@ -1,11 +1,14 @@
 /**
  * Daily pipeline: pick the next KB disease → generate a grounded, SEO'd
  * patient post → commit it to the repo (auto-publish + deploy) → post the
- * 2-tweet thread to X. Idempotent per day via a KV marker so a double cron
+ * 2-tweet thread to X. After every two disease posts, a navigation guide
+ * (guide.ts) takes the turn instead. Idempotent per day via a KV marker so a double cron
  * fire (or a retry) never publishes twice.
  */
 import { Redis } from "@upstash/redis"
-import { pickNextDisease, slugForDisease } from "./disease-picker"
+import { pickNextDisease, pickNextGuide, slugForDisease } from "./disease-picker"
+import { generateGuide } from "./guide"
+import { GUIDE_TOPICS } from "./guide-topics"
 import { generatePost } from "./generate"
 import { publishToGitHub, isGithubConfigured } from "./github-publish"
 import { postTweetThread, isTwitterConfigured } from "./twitter"
@@ -47,6 +50,33 @@ export async function runDailyDiseasePost(
   }
   if (!isGithubConfigured()) {
     return { ok: false, error: "GITHUB_TOKEN not configured — cannot publish" }
+  }
+
+  // One navigation guide follows every two disease posts. A guide that fails
+  // its checks is not published; the run falls through to a disease post.
+  const guide = pickNextGuide(GUIDE_TOPICS)
+  if (guide) {
+    try {
+      const draft = await generateGuide(guide, guide.slug)
+      if (draft.problems.length === 0) {
+        const { url } = await publishToGitHub(draft, guide.slug, guide.id, "guide")
+        if (redis) await redis.set(KEY_LAST, today)
+        let tweeted = false
+        if (isTwitterConfigured()) {
+          const link = `${url}?utm_source=twitter&utm_medium=social&utm_campaign=${guide.slug}`
+          try {
+            await postTweetThread(draft.tweet1, draft.tweet2.replace(/\{\{URL\}\}/g, link))
+            tweeted = true
+          } catch (err: any) {
+            console.warn("[daily-post] tweet failed (guide is still live):", err?.message)
+          }
+        }
+        return { ok: true, slug: guide.slug, disease: `guide: ${guide.id}`, url, tweeted }
+      }
+      console.warn(`[daily-post] guide "${guide.id}" failed its checks and was not published:`, draft.problems.slice(0, 5))
+    } catch (err: any) {
+      console.warn(`[daily-post] guide "${guide.id}" could not be written:`, err?.message)
+    }
   }
 
   const pick = pickNextDisease()

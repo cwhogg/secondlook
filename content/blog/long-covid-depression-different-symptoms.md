@@ -6,7 +6,7 @@ targetKeywords: ["long covid depression anxiety help", "long covid making me sui
 contentGap: "Crisis-state patients need immediate validation that acknowledges their specific reality before any framework introduction. Medical sites avoid crisis language; therapy sites use generic depression framing."
 date: "2026-03-06T14:01:55.256Z"
 ideaName: "Mindset therapy for long covid / POTS patients and/or ME/CFS patients"
-status: published
+status: draft
 wordCount: 2487
 canonicalUrl: "https://secondlook.vercel.app/blog/long-covid-depression-different-symptoms"
 ---

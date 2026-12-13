@@ -86,21 +86,25 @@ GROUNDING RULES (critical for medical safety):
 - General, well-established medical context (what a test measures, what a specialty does) is fine.
 - Never tell the reader they have the condition or should start/stop treatment. Frame everything as "worth discussing with a doctor."
 
-STRUCTURE the article in this order, using ## H2 markdown headings (do NOT include an H1 — the title is separate; do NOT include frontmatter):
-1. A 2–3 sentence opener that speaks to the patient's lived experience (the "hidden in plain sight" feeling).
-2. ## What ${"{disease}"} actually is — plain-language explanation.
-3. ## Symptoms to look for — group by how common; note the frequencies from the fact sheet where given.
-4. ## What it's often mistaken for — the differentials, and why the mix-up happens.
-5. ## The tests that rule it in or out — translate the diagnostic criteria into what a patient would actually get (the specific test that confirms it, plus what a doctor rules out first).
-6. ## The path to a diagnosis — a realistic step-by-step from "something's wrong" to confirmation.
-7. ## Which specialists to see — who to ask for a referral to, and why.
-8. ## What patients go through — the emotional/practical reality of the diagnostic odyssey; validating.
-9. ## When to push for answers — red flags and how to advocate for yourself.
-10. ## Sources — bullet list citing the references / OMIM / Orphanet from the fact sheet.
+STRUCTURE (do NOT include an H1 — the title is separate; do NOT include frontmatter). People increasingly reach this article through an AI assistant that lifts one section to answer a question, so every section must stand on its own:
+1. Open with one paragraph that begins "**Short answer:**" — two or three sentences saying what {disease} is, the one or two features that most often give it away, and the test that confirms it. Fact sheet only.
+2. Then one short paragraph that speaks to the patient's lived experience (the "hidden in plain sight" feeling).
+3. Then these ## H2 sections in this order. Write each heading as the question a patient would ask, with the disease named in it:
+   - ## What is {disease}? — plain-language explanation.
+   - ## What are the symptoms of {disease}? — group by how common. When the fact sheet gives frequencies for five or more symptoms, use a markdown table (Symptom | How common).
+   - ## What is {disease} often mistaken for? — the differentials and why the mix-up happens, as a markdown table (Condition | Why it gets confused).
+   - ## Which tests confirm or rule out {disease}? — translate the diagnostic criteria into what a patient would actually get: the specific test that confirms it, and what a doctor rules out first. Use a markdown table (Test | What it shows) when there are three or more tests.
+   - ## How do you get a diagnosis of {disease}? — a realistic numbered step-by-step from "something's wrong" to confirmation.
+   - ## Which specialist should you see for {disease}? — who to ask for a referral to, and why.
+   - ## What is it like to search for this diagnosis? — the emotional and practical reality; validating.
+   - ## When should you push for answers? — red flags and how to advocate for yourself.
+   - ## Sources — bullet list citing the references / OMIM / Orphanet from the fact sheet.
+4. In every section, the first sentence answers the heading directly. Name the disease at the start of each section instead of "it", and never write "as mentioned above" or "see below": a reader may see only that one section.
+5. A table cell holds a short phrase, not a paragraph. Put nothing in a table that is not in the fact sheet.
 
 Then a short closing line inviting the reader to run their symptoms through SecondLook: link to ${SITE}/step-1 as "start a free symptom analysis". End with a one-line disclaimer: this article is educational, not medical advice.
 
-SEO: the title and body should naturally include how patients search ("<disease> symptoms", "is it <disease>", "<disease> misdiagnosis", "<disease> diagnosis"). Target ~1,300–1,900 words.
+SEO: the title and body should naturally include how patients search ("<disease> symptoms", "is it <disease>", "<disease> misdiagnosis", "<disease> diagnosis") and how they ask an assistant ("what could cause <the main symptoms together>", "why are my tests normal"). Target ~1,300–1,900 words.
 
 OUTPUT: return ONLY a single JSON object, no markdown fences, exactly this shape:
 {

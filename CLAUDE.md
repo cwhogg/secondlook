@@ -171,6 +171,15 @@ What reaches Sentry: uncaught errors in pages and routes, a failed analysis (`ap
 
 Rules that must hold, all in `lib/monitoring/sentry-scrub.ts` (tests in `sentry-scrub.test.ts`): no request bodies, cookies, headers other than the browser type, or query strings; no log lines in the trail; no performance traces (they would carry lookup addresses with their search terms); no session replay (the screens show health information); `sendDefaultPii` stays false. A report is tagged with the run id. Sentry is listed in the privacy policy; keep the two in step.
 
+### Pages about the product, and content written to be quoted
+
+Added 2026-12-11 after the visit records showed AI assistants (ChatGPT mainly) sending the visitors who complete an analysis, and sending them to the homepage and FAQ, not to blog posts.
+
+- **Product pages**: `/how-it-works`, `/methodology`, `/compare` (ChatGPT and Claude; owner's decisions: no model versions, no accuracy claim against them until the head-to-head test is rerun) and `/about` (company first, a short creator note last). All four use `components/marketing/page-shell.tsx`: each section is a question with a one-to-three-sentence answer first, and the same text feeds the page's FAQPage structured data. `/llms.txt` (`app/llms.txt/route.ts`) is a plain-text summary for AI assistants.
+- **One set of facts.** The homepage, FAQ, these four pages and `/llms.txt` must agree with each other, with the pipeline as described in this file, and with the privacy policy. The benchmark figures on `/methodology` come from `scripts/best-ever-top1-report.json` and `scripts/q2-within-one-test-report.json`; do not change one without rerunning them.
+- **Blog generator** (`lib/blog-gen/generate.ts`): disease posts open with a "**Short answer:**" paragraph, use question headings that name the disease, keep each section readable alone, and put symptoms, look-alike conditions and tests in tables. The grounding rule is unchanged: disease facts come only from the knowledge-base fact sheet.
+- **Navigation guides** (`lib/blog-gen/guide.ts`, topics in `guide-topics.ts`): articles about the search for a diagnosis itself. They have no fact sheet, so they may state no medical fact that would need a source. Enforced by the writer prompt, a code check (`guide-check.ts`: no percentages, doses, numbers above ten, or appeals to unnamed research) and a second model from a different vendor. A guide that fails after one rewrite is not published. One guide follows every two disease posts (`pickNextGuide`).
+
 ### Traffic measurement (admin)
 
 - **Where a visitor came from**: `lib/admin/visit-source.ts` (runs and sessions tables, and the "Visits by source" table on `/admin/sessions`).
@@ -234,6 +243,7 @@ node --test --experimental-strip-types lib/monitoring/sentry-scrub.test.ts # wha
 node --test --experimental-strip-types lib/admin/visit-source.test.ts     # where a visitor came from (runs table)
 node --test --experimental-strip-types lib/admin/ai-agents.test.ts        # which AI readers are counted, and the roll-up
 node --test --experimental-strip-types lib/indexnow.test.ts               # a page is reported to Bing once per change
+node --test --experimental-strip-types lib/blog-gen/guide-check.test.ts   # navigation guides carry no unsourced medical facts
 ```
 
 ## Environment Variables

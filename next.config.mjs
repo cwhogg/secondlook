@@ -1,7 +1,29 @@
 import { withSentryConfig } from "@sentry/nextjs"
 
+// Pieces written for other product ideas (mindset therapy, skin checks, sleep
+// testing, coaching), unpublished on 2026-12-13 by the owner's decision so the
+// site is about one thing. Their files are kept as drafts; their old addresses
+// go to the guides index.
+const RETIRED_POSTS = [
+  "chronic-illness-acceptance-stop-fighting-symptoms",
+  "home-sleep-study-without-doctor-referral-2026-guide",
+  "pots-nervous-system-reset-advanced-techniques",
+  "long-covid-depression-different-symptoms",
+  "pots-crash-day-mindset-tools-brain-fog",
+  "teledermatology-vs-in-person-accuracy-comparison",
+  "medical-gaslighting-long-covid-therapy-trauma",
+  "act-therapy-pots-patients-troubleshooting",
+  "meditation-pots-patients-modified-techniques",
+  "skin-cancer-screening-without-dermatologist-faq",
+  "coaching-support-between-sessions-faq",
+  "primal-trust-solo-practice-execution-gap",
+]
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async redirects() {
+    return RETIRED_POSTS.map((slug) => ({ source: `/blog/${slug}`, destination: "/blog", permanent: true }))
+  },
   images: {
     unoptimized: false,
   },

@@ -24,6 +24,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.9,
     },
+    // Pages about the product itself. Bump the date when their facts change.
+    ...["/how-it-works", "/methodology", "/compare", "/about"].map((p) => ({
+      url: `${siteUrl}${p}`,
+      lastModified: new Date("2026-12-11"),
+      changeFrequency: "monthly" as const,
+      priority: 0.9,
+    })),
     {
       url: `${siteUrl}/blog`,
       lastModified: new Date(),

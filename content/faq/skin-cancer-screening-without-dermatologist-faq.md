@@ -5,7 +5,7 @@ type: faq
 targetKeywords: ["skin cancer screening without dermatologist", "can my regular doctor check for skin cancer", "how can I get my skin checked for cancer", "skin cancer screening options"]
 date: "2026-02-06T08:16:59.407Z"
 ideaName: "SkinCheck"
-status: published
+status: draft
 wordCount: 2847
 canonicalUrl: "https://secondlook.vercel.app/faq/skin-cancer-screening-without-dermatologist-faq"
 ---

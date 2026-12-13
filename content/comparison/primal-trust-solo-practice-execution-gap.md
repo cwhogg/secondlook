@@ -6,7 +6,7 @@ targetKeywords: ["primal trust not working for me", "how to actually apply prima
 contentGap: "Patients completing Primal Trust struggle with solo implementation but find no content addressing this specific execution challenge."
 date: "2026-03-16T14:01:52.238Z"
 ideaName: "Mindset therapy for long covid / POTS patients and/or ME/CFS patients"
-status: published
+status: draft
 wordCount: 2187
 canonicalUrl: "https://secondlook.vercel.app/compare/primal-trust-solo-practice-execution-gap"
 ---

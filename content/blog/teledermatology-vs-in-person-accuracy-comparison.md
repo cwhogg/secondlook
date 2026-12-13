@@ -6,7 +6,7 @@ targetKeywords: ["teledermatology vs in person accuracy", "how accurate is teled
 contentGap: "Low competition space lacking comprehensive clinical data comparison"
 date: "2026-02-06T08:15:56.430Z"
 ideaName: "SkinCheck"
-status: published
+status: draft
 wordCount: 2847
 canonicalUrl: "https://secondlook.vercel.app/blog/teledermatology-vs-in-person-accuracy-comparison"
 ---

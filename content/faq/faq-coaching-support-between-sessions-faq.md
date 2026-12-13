@@ -5,7 +5,7 @@ type: faq
 targetKeywords: ["between coaching sessions support", "What is the 70 30 rule in coaching", "What are the 5 C's in coaching", "What are the 3 C's of coaching"]
 date: "2026-02-04T14:00:16.095Z"
 ideaName: "The Virtual Board of Advisors"
-status: published
+status: draft
 wordCount: 2847
 canonicalUrl: "https://secondlook.vercel.app/faq/coaching-support-between-sessions-faq"
 ---

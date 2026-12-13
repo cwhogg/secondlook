@@ -6,7 +6,7 @@ targetKeywords: ["pots crash day what to do", "chronic fatigue syndrome giving u
 contentGap: "All mindset content assumes baseline cognitive function. Nothing exists for the crash-day reality when patients can't access the tools they've learned."
 date: "2026-03-18T14:02:11.878Z"
 ideaName: "Mindset therapy for long covid / POTS patients and/or ME/CFS patients"
-status: published
+status: draft
 wordCount: 2487
 canonicalUrl: "https://secondlook.vercel.app/blog/pots-crash-day-mindset-tools-brain-fog"
 ---

@@ -6,7 +6,7 @@ targetKeywords: ["vagal tone exercises pots patients", "pots nervous system dysr
 contentGap: "Basic vagal nerve content doesn't account for POTS-specific challenges with position changes and autonomic instability during nervous system exercises."
 date: "2026-03-25T14:02:01.339Z"
 ideaName: "Mindset therapy for long covid / POTS patients and/or ME/CFS patients"
-status: published
+status: draft
 wordCount: 2487
 canonicalUrl: "https://secondlook.vercel.app/blog/pots-nervous-system-reset-advanced-techniques"
 ---

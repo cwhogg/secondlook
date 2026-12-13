@@ -5,7 +5,7 @@ type: faq
 targetKeywords: ["acceptance commitment therapy for pots patients", "act therapy not working chronic illness", "pots acceptance therapy techniques"]
 date: "2026-03-13T14:02:06.406Z"
 ideaName: "Mindset therapy for long covid / POTS patients and/or ME/CFS patients"
-status: published
+status: draft
 wordCount: 2680
 canonicalUrl: "https://secondlook.vercel.app/faq/act-therapy-pots-patients-troubleshooting"
 ---

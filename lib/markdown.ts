@@ -12,5 +12,10 @@ export async function markdownToHtml(markdown: string): Promise<string> {
     .use(rehypeStringify)
     .process(markdown)
 
-  return result.toString()
+  // A table scrolls inside its own box on a phone instead of widening the page
+  // (.mdx-content .table-wrapper in globals.css).
+  return result
+    .toString()
+    .replace(/<table>/g, '<div class="table-wrapper"><table>')
+    .replace(/<\/table>/g, "</table></div>")
 }

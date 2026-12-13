@@ -11,6 +11,7 @@ import path from "path"
 import matter from "gray-matter"
 import { loadDiseaseDatabase } from "@/lib/knowledge"
 import type { DiseaseProfile } from "@/lib/types/knowledge-base"
+import type { GuideTopic } from "./guide-topics"
 
 const BLOG_DIR = path.join(process.cwd(), "content", "blog")
 
@@ -138,4 +139,33 @@ export function slugForDisease(d: DiseaseProfile): string {
   let n = 2
   while (exists(`${slug}-${n}`)) n++
   return `${slug}-${n}`
+}
+
+/**
+ * The next navigation guide to write, or null when it is a disease post's
+ * turn. One guide follows every two disease posts, until the topic list
+ * (guide-topics.ts) is used up.
+ */
+export function pickNextGuide(topics: GuideTopic[]): GuideTopic | null {
+  const posts: Array<{ date: number; guideTopic?: string; auto: boolean }> = []
+  if (fs.existsSync(BLOG_DIR)) {
+    for (const file of fs.readdirSync(BLOG_DIR)) {
+      if (!/\.mdx?$/.test(file)) continue
+      try {
+        const { data } = matter(fs.readFileSync(path.join(BLOG_DIR, file), "utf8"))
+        posts.push({
+          date: Date.parse(String(data.date || "")) || 0,
+          guideTopic: data.guideTopic ? String(data.guideTopic) : undefined,
+          auto: !!(data.diseaseId || data.guideTopic),
+        })
+      } catch {
+        /* skip unreadable file */
+      }
+    }
+  }
+  const done = new Set(posts.map((p) => p.guideTopic).filter(Boolean))
+  const next = topics.find((t) => !done.has(t.id))
+  if (!next) return null
+  const lastTwo = posts.filter((p) => p.auto).sort((a, b) => b.date - a.date).slice(0, 2)
+  return lastTwo.length === 2 && lastTwo.every((p) => !p.guideTopic) ? next : null
 }

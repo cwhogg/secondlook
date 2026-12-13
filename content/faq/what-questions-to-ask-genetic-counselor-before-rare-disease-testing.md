@@ -8,9 +8,12 @@ ideaName: "SecondLook"
 status: published
 wordCount: 2850
 canonicalUrl: "https://secondlook.vercel.app/faq/what-questions-to-ask-genetic-counselor-before-rare-disease-testing"
+lastModified: "2026-12-13T15:56:48.588Z"
 ---
 
 # What Questions Should You Ask a Genetic Counselor Before Rare Disease Testing? Complete Patient Preparation Guide
+
+**Short answer:** Before rare disease testing, ask your genetic counselor what type of test is being recommended and why, what it is designed to detect and what it will miss, how likely it is to give a definitive answer versus a variant of uncertain significance (VUS), and what happens next if it is negative. Also ask whether family members need testing, and what a positive result means for insurance, employment and family planning. Arriving with organized records, a three-generation family history and these questions written down helps you leave with a clear next step.
 
 If you've spent months or years chasing a diagnosis — cycling through specialists, accumulating inconclusive test results, and wondering if your symptoms will ever have a name — a genetic counseling appointment can feel like a turning point. It often is. But walking in underprepared means walking out with unanswered questions, incomplete test orders, and another delay in an already exhausting journey.
 
@@ -53,7 +56,7 @@ Arriving with this list written down — and insisting on answers before you con
 
 **Q: How do I know if I'm being offered the right genetic test for my symptoms?**
 
-A: This is one of the most critical questions patients in a diagnostic odyssey need to ask. Genetic testing is not one-size-fits-all: a hereditary connective tissue disorder like Ehlers-Danlos syndrome may require a specific connective tissue gene panel, while a suspected mitochondrial disease may require mitochondrial DNA sequencing plus a nuclear gene panel, and an autoinflammatory condition has its own targeted panel. Ask your counselor specifically: "Is this the highest-yield test for my symptom pattern, or is there a broader option like whole exome sequencing we should consider?" If you've already had negative results on targeted panels, push explicitly for the next tier of testing rather than accepting another round of the same approach.
+A: Genetic testing is not one-size-fits-all, so asking this question is one of the most critical steps for patients in a diagnostic odyssey. A hereditary connective tissue disorder like Ehlers-Danlos syndrome may require a specific connective tissue gene panel, while a suspected mitochondrial disease may require mitochondrial DNA sequencing plus a nuclear gene panel, and an autoinflammatory condition has its own targeted panel. Ask your counselor specifically: "Is this the highest-yield test for my symptom pattern, or is there a broader option like whole exome sequencing we should consider?" If you've already had negative results on targeted panels, push explicitly for the next tier of testing rather than accepting another round of the same approach.
 
 **Q: What is a variant of uncertain significance, and what happens if I get that result?**
 

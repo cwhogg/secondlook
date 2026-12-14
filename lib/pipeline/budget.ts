@@ -25,7 +25,8 @@ export class BudgetTracker {
   private stages: Array<{ model: string; tokens: number; estimatedCostCents: number }> = [];
 
   addUsage(model: string, tokensUsed: number): void {
-    const costs = MODEL_COSTS[model] || MODEL_COSTS['gpt-4.1'];
+    // Providers sometimes answer with a dated id ("gpt-5.4-mini-2026-03-17"); price it as its base model.
+    const costs = MODEL_COSTS[model] || MODEL_COSTS[model.replace(/-\d{4}-\d{2}-\d{2}$/, '')] || MODEL_COSTS['gpt-4.1'];
     // Rough estimate: assume 60% input, 40% output
     const inputTokens = tokensUsed * 0.6;
     const outputTokens = tokensUsed * 0.4;
@@ -33,6 +34,19 @@ export class BudgetTracker {
 
     this.totalTokens += tokensUsed;
     this.stages.push({ model, tokens: tokensUsed, estimatedCostCents: costCents });
+  }
+
+  /**
+   * For calls whose input and output counts are known. A multi-turn call
+   * re-sends its conversation each turn, so it is far more input-heavy than
+   * the 60/40 guess in addUsage. Cached input is priced as ordinary input
+   * (the cached rate is not in the price table), so this is an upper bound.
+   */
+  addUsageExact(model: string, inputTokens: number, outputTokens: number): void {
+    const costs = MODEL_COSTS[model] || MODEL_COSTS[model.replace(/-\d{4}-\d{2}-\d{2}$/, '')] || MODEL_COSTS['gpt-4.1'];
+    const costCents = (inputTokens / 1000) * costs.input + (outputTokens / 1000) * costs.output;
+    this.totalTokens += inputTokens + outputTokens;
+    this.stages.push({ model, tokens: inputTokens + outputTokens, estimatedCostCents: costCents });
   }
 
   estimatedCostCents(): number {

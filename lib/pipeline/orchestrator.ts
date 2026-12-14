@@ -275,7 +275,8 @@ export class DiagnosticPipeline {
       });
 
       for (const sr of specialistResults) {
-        this.budgetTracker.addUsage(sr.model, sr.tokensUsed);
+        if (sr.tokensIn != null && sr.tokensOut != null) this.budgetTracker.addUsageExact(sr.model, sr.tokensIn, sr.tokensOut);
+        else this.budgetTracker.addUsage(sr.model, sr.tokensUsed);
         stages.push({
           stageName: 'specialist-consultation',
           durationMs: sr.durationMs,
@@ -1072,6 +1073,13 @@ export class DiagnosticPipeline {
                 durationMs: sr.durationMs,
                 tokensUsed: sr.tokensUsed,
                 model: sr.model,
+                hypothesisNames: sr.hypotheses.map((h) => h.diagnosis),
+                toolCalls: sr.toolCalls,
+                turns: sr.turns,
+                tokensIn: sr.tokensIn,
+                tokensOut: sr.tokensOut,
+                cachedTokensIn: sr.cachedTokensIn,
+                ...(sr.toolLoopFallback ? { toolLoopFallback: sr.toolLoopFallback } : {}),
               })),
               ...failedSpecialists.map((f) => ({
                 specialty: f.specialty,

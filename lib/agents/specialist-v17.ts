@@ -26,6 +26,8 @@ import { getDiseaseCount } from '../knowledge';
 import { SPECIALTY_REFERENCES, renderSpecialtyReference } from './specialty-reference';
 import type { SpecialistV17Hypothesis } from './dedup-normalizer';
 import { MODELS } from '@/lib/models';
+import type { SpecialistToolCall } from '../types';
+import { specialistTools } from './specialist-tools';
 
 export interface SpecialistV17Output {
   agentName: string;
@@ -37,7 +39,52 @@ export interface SpecialistV17Output {
   durationMs: number;
   model: string;
   failureReason?: string;
+  /** Lookups made during the call, in order (empty for the general internist). */
+  toolCalls?: SpecialistToolCall[];
+  /** Model turns the call took (1 = answered without looking anything up). */
+  turns?: number;
+  /** Set when the multi-step call failed and the single-call path answered instead. */
+  toolLoopFallback?: string;
+  /** Exact input and output tokens of a multi-step call, for the cost estimate. */
+  tokensIn?: number;
+  tokensOut?: number;
+  cachedTokensIn?: number;
 }
+
+/**
+ * Limits on a specialist's lookups, with the reason for each.
+ * A specialist answered in about 40 seconds before lookups existed, five run
+ * side by side, and the whole analysis has 800 seconds.
+ */
+export const SPECIALIST_LOOKUP_LIMITS = {
+  // 12 lookups: a full disease profile is 1,000-2,500 tokens, so 12 add at most
+  // about 30,000 tokens of context. Raising it costs input tokens on every later turn.
+  maxToolCalls: 12,
+  // 3 rounds (each may hold several parallel lookups): every round is one more
+  // model turn of roughly 15-40 seconds.
+  maxLookupTurns: 3,
+  // After 100 seconds the specialist is told to answer with what it has.
+  softDeadlineMs: 100_000,
+  // After 240 seconds the multi-step call is abandoned and the single-call path answers.
+  hardDeadlineMs: 240_000,
+};
+
+/** Set SPECIALIST_LOOKUPS=off to run every specialist on the single-call path (for comparison runs). */
+const lookupsEnabled = () => process.env.SPECIALIST_LOOKUPS !== 'off';
+
+// Added to the domain specialists' prompt when lookups are on. The general internist never sees it.
+const LOOKUP_ADDENDUM = `
+
+===== LOOKUPS YOU CAN MAKE BEFORE ANSWERING =====
+You can call lookup tools before giving your answer. They exist because the profiles shown to you are only the ten best matches for your specialty out of thousands.
+- kb_lookup_disease: read the full profile of one named disease (criteria, every feature with its frequency, key findings, look-alikes).
+- kb_search_diseases: search every profile for conditions matching a set of clinical features. Try the subset of features your specialty weighs most, and any confirmed finding that your leading candidates do not explain.
+How to use them:
+- For every condition you intend to propose that is NOT among the profiles shown, look it up first, so that your evidence mapping and diagnosticCriteriaAssessment use its recorded criteria instead of recall. If no profile exists, say so in clinicalReasoning and proceed on clinical knowledge.
+- Run at least one feature search aimed at what only your specialty would look for. A search that returns nothing useful is a legitimate outcome.
+- Issue several lookups in the same turn when you can. You have a limited number of lookups and rounds; when told that no further lookups are available, answer.
+- Lookup results are reference material, not a ranking. A missing profile says nothing about likelihood, and a high match score is feature overlap, not probability.
+- Finish by calling generate_specialist_hypotheses exactly once.`;
 
 // v17 ADDENDUM appended to BOTH v5 system prompts. Adds the v16 annotation
 // fields the specialist must populate per hypothesis.
@@ -154,7 +201,7 @@ OUTPUT RULES:
 - Be precise — vague reasoning undermines clinical credibility
 - For diagnoses NOT in the provided knowledge base profiles, provide your own assessment of which diagnostic criteria or clinical features support the diagnosis
 - DIAGNOSIS NAMING: Always use the most specific disease name the evidence supports. Use "Retinitis Pigmentosa" not "Inherited Retinal Dystrophy". Use "Leber Congenital Amaurosis" not "Hereditary Retinal Dystrophy". Use "Charcot-Marie-Tooth Disease Type 2A" not "Hereditary Motor Sensory Neuropathy". The diagnosis name should identify a specific disease entity, not a broad disease category.
-- SUBTYPE RESTRAINT (critical): when the disease has multiple numbered or gene-keyed subtypes (Loeys-Dietz syndrome 1-5, DEE 1-100+, SPG 1-90+, ADTKD-MUC1/UMOD/REN/HNF1B, Osteogenesis imperfecta I-XXII, Cone-rod dystrophy 1-21, Immunodeficiency-N series, etc.) AND the clinical features in this vignette CANNOT reliably distinguish which numbered/gene-keyed subtype is present, name the UMBRELLA disease — NOT a specific subtype with a confident gene attribution. Naming "Loeys-Dietz syndrome type 2 (TGFBR2)" when the vignette has no TGFBR2-specific evidence is a confident wrong-gene error that sends physicians on a tangent. Use \`clinicalReasoning\` to list the candidate subtypes the umbrella would need genetic panel testing to differentiate. Specifying a subtype is only appropriate when the case carries subtype-distinguishing evidence (e.g., a distinctive EEG pattern, a pathognomonic radiographic finding, or explicit family-history pattern keyed to that subtype).${V17_ANNOTATION_ADDENDUM}`;
+- SUBTYPE RESTRAINT (critical): when the disease has multiple numbered or gene-keyed subtypes (Loeys-Dietz syndrome 1-5, DEE 1-100+, SPG 1-90+, ADTKD-MUC1/UMOD/REN/HNF1B, Osteogenesis imperfecta I-XXII, Cone-rod dystrophy 1-21, Immunodeficiency-N series, etc.) AND the clinical features in this vignette CANNOT reliably distinguish which numbered/gene-keyed subtype is present, name the UMBRELLA disease — NOT a specific subtype with a confident gene attribution. Naming "Loeys-Dietz syndrome type 2 (TGFBR2)" when the vignette has no TGFBR2-specific evidence is a confident wrong-gene error that sends physicians on a tangent. Use \`clinicalReasoning\` to list the candidate subtypes the umbrella would need genetic panel testing to differentiate. Specifying a subtype is only appropriate when the case carries subtype-distinguishing evidence (e.g., a distinctive EEG pattern, a pathognomonic radiographic finding, or explicit family-history pattern keyed to that subtype).${V17_ANNOTATION_ADDENDUM}${lookupsEnabled() ? LOOKUP_ADDENDUM : ''}`;
 
     const generalInternistPrompt = `You are Dr. Internist, a ${title} with 25+ years of experience. You are the senior diagnostician on this case — the one who asks "what is everyone else missing?"
 
@@ -207,9 +254,8 @@ OUTPUT RULES:
     const { patientCase, candidateDiseases } = input;
     const userPrompt = this.buildPrompt(patientCase, candidateDiseases || []);
 
-    const result = await this.callWithTools(userPrompt, [
-      {
-        type: 'function',
+    const finalTool = {
+        type: 'function' as const,
         function: {
           name: 'generate_specialist_hypotheses',
           description: 'Generate specialist diagnostic hypotheses with evidence mapping plus v17 annotation fields',
@@ -311,8 +357,31 @@ OUTPUT RULES:
             required: ['hypotheses', 'overallReasoning'],
           },
         },
-      },
-    ], { type: 'function', function: { name: 'generate_specialist_hypotheses' } });
+      };
+
+    const tools = lookupsEnabled() ? specialistTools(this.specialistType, patientCase) : [];
+    const single = () => this.callWithTools(userPrompt, [finalTool], { type: 'function', function: { name: 'generate_specialist_hypotheses' } });
+    let toolCalls: SpecialistToolCall[] = [];
+    let turns = 1;
+    let toolLoopFallback: string | undefined;
+    let exact: { tokensIn: number; tokensOut: number; cachedTokensIn: number } | undefined;
+    let result;
+    if (tools.length === 0) {
+      result = await single();
+    } else {
+      try {
+        const looped = await this.callWithToolLoop(userPrompt, tools, finalTool, SPECIALIST_LOOKUP_LIMITS);
+        result = looped;
+        toolCalls = looped.toolCalls;
+        turns = looped.turns;
+        exact = { tokensIn: looped.tokensIn, tokensOut: looped.tokensOut, cachedTokensIn: looped.cachedTokensIn };
+      } catch (err: any) {
+        // The single-call path is the fallback: a specialist without lookups is better than no specialist.
+        toolLoopFallback = String(err?.message || err).slice(0, 200);
+        console.warn(`[${this.name}] tool loop failed, answering without lookups: ${toolLoopFallback}`);
+        result = await single();
+      }
+    }
 
     // Map LLM output to SpecialistV17Hypothesis (DiagnosisHypothesis + specialty attribution).
     const hypotheses: SpecialistV17Hypothesis[] = (result.content.hypotheses || []).map((h: any): SpecialistV17Hypothesis => ({
@@ -381,6 +450,10 @@ OUTPUT RULES:
       tokensUsed: result.tokensUsed,
       durationMs: result.durationMs,
       model: result.model,
+      toolCalls,
+      turns,
+      ...(toolLoopFallback ? { toolLoopFallback } : {}),
+      ...(exact || {}),
     };
   }
 

@@ -1038,7 +1038,8 @@ export class DiagnosticPipeline {
         lowConfidenceWarning,
         pipelineMetadata: {
           commonReview: commonReview ?? undefined,
-          pipelineVersion: '30.3.1',
+          // 30.4.0: specialists and critic moved from o3 (shut down 2026-12-11) to gpt-6.3-astra. No other change.
+          pipelineVersion: '30.4.0',
           stages,
           totalDurationMs: Date.now() - pipelineStart,
           totalTokensUsed: budgetSummary.totalTokens,

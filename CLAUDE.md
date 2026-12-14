@@ -94,7 +94,7 @@ Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `
 
 ## Diagnostic Pipeline (V2)
 
-`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 30.3.1). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
+`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 30.4.0; 30.4.0 is 30.3.1 with the specialists and critic on gpt-6.3-astra after o3's shutdown). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
 
 | # | Stage | Model role (`lib/models.ts`) | Purpose | On failure |
 |---|-------|------------------------------|---------|------------|

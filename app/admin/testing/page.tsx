@@ -1377,7 +1377,7 @@ export default function AdminPage() {
                         <tbody>
                           {(["sl", "oai", "claude"] as const).map((model) => {
                             const s = stats[model]
-                            const label = model === "sl" ? "SecondLook" : model === "oai" ? "OpenAI o3" : "Claude Opus"
+                            const label = model === "sl" ? "SecondLook" : model === "oai" ? "OpenAI single-shot" : "Claude Opus"
                             const accent = model === "sl" ? "text-[#8b2500] font-bold" : ""
                             if (!s) {
                               return (
@@ -1420,7 +1420,7 @@ export default function AdminPage() {
                             <th className="text-left px-3 py-2 font-semibold">Difficulty</th>
                             <th className="text-left px-3 py-2 font-semibold">Ground Truth</th>
                             <th className="text-left px-3 py-2 font-semibold">SecondLook</th>
-                            <th className="text-left px-3 py-2 font-semibold">OpenAI o3</th>
+                            <th className="text-left px-3 py-2 font-semibold">OpenAI single-shot</th>
                             <th className="text-left px-3 py-2 font-semibold">Claude Opus</th>
                           </tr>
                         </thead>

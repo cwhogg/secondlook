@@ -595,6 +595,11 @@ async function stepDoubleCheck(sp: string) {
             for (const x of codeCheckStatements(live, text).removed) x.statement.code2 = x.reason;
           }
           r = await review(sp, 2, file, text);
+          // The issuing body is recorded only if both reviewers found it named in the text.
+          if (!r.bodyOk) {
+            file.source.issuingBody = undefined;
+            file.extraction.issuingBody = '';
+          }
           const rep = await replacement(sp, 2, file);
           if (rep.replacedBy) {
             replacedBy = rep.replacedBy;

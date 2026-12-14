@@ -189,7 +189,9 @@ export function specialtyKbSearchTool(specialty: SpecialistType, state: Knowledg
     run: async (args) => {
       const query = String(args?.query || '').trim().slice(0, 160);
       if (!query) return { text: 'Give a search phrase.', results: 0, query };
-      const found = await searchSpecialtyKnowledge(specialty, [query], { topK: KB_SEARCH_RESULTS, exclude: new Set(state.items.map((i) => i.id)) });
+      const hits = await searchSpecialtyKnowledge(specialty, [query], { topK: KB_SEARCH_RESULTS, exclude: new Set(state.items.map((i) => i.id)) });
+      // Searches issued in the same turn run side by side, so check again for items another search has just added.
+      const found = hits.filter((h) => !state.items.some((i) => i.id === h.id));
       if (found.length === 0) return { text: `Nothing in the knowledge base matches "${query}" beyond what you have already been shown. The knowledge base is not complete: an absent item says nothing about a condition.`, results: 0, query };
       const first = state.items.length + 1;
       state.items.push(...found.map((f) => ({ ...f, via: 'search' as const })));

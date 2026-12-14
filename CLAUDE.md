@@ -102,7 +102,7 @@ Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `
 | 0 | Lab-derived symptoms | code | Abnormal lab values become symptoms | — |
 | 1 | Triage + KB retrieval | triage | Body systems, ranking of 15 specialist types, top-75 KB candidates (Upstash Vector when configured) | run fails |
 | 2 | Panel selection | code | Always 5: geneticist + general-internist + top 3 from triage | — |
-| 3 | Specialists ×5 (parallel) | specialist | Hypotheses with evidence, tests, clarifying-question candidates. Internist sees no KB profiles | failed specialist dropped |
+| 3 | Specialists ×5 (parallel) | specialist | Hypotheses with evidence, tests, clarifying-question candidates. Internist sees no KB profiles | failed specialist dropped; run fails if all five fail |
 | 4 | Canonicalize → dedup → broaden → KB attach | code + broadener | Standard names, merged duplicates, 2–4 extra rare candidates, criteria attached | broadener skipped |
 | 5 | Evidence evaluation | claudeEvaluator | Criteria-grounded scores where a KB profile exists, reasoning-evaluated otherwise | run fails |
 | 6 | Synthesis | claudeSynth | First full ranking, consensus, gaps, ruled-out common conditions | run fails |

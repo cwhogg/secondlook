@@ -14,6 +14,7 @@
  *                the summary page and source list are written to docs/specialist-knowledge/
  *   all          every step in order (replacement sources found in "confirm" are followed up)
  *   status       counts and cost so far
+ *   record       one table across all specialties, written to docs/specialist-knowledge/build-record.md
  *
  * Working files hold copied source text, so they live under data/specialty-kb/,
  * which git ignores. Only source lists (names and identifiers) and summary
@@ -770,6 +771,76 @@ function stepStatus(sp: string) {
   );
 }
 
+// ---------- step: record (one table across specialties, committed) ----------
+
+function writeRecord() {
+  const rows = SPECIALTIES.map((sp) => {
+    const sources = readJson<SourceEntry[]>(sourcesFile(sp), []);
+    const files = allFiles(sp);
+    const final = files.flatMap((f) => f.final || []);
+    const pub = final.filter(isPublishable);
+    const st = files.flatMap((f) => f.items.flatMap((i) => i.statements));
+    const from = files.filter((f) => (f.final || []).some(isPublishable));
+    return {
+      sp,
+      leads: readJson<Lead[]>(dir(sp, 'leads.json'), []).length,
+      read: files.length,
+      fullText: files.filter((f) => f.source.textKind === 'full-text').length,
+      publishedFrom: from.length,
+      items: pub.length,
+      byType: ITEM_TYPES.map((t) => pub.filter((i) => i.type === t).length),
+      extracted: st.length,
+      code: st.filter((x) => x.code || x.code2).length,
+      p1: st.filter((x) => x.p1?.verdict === 'supported').length,
+      p2: st.filter((x) => x.p2?.verdict === 'supported').length,
+      statements: pub.reduce((n, i) => n + i.statements.length, 0),
+      held: final.filter((i) => i.status === 'held').length,
+      unfinished: files.filter((f) => f.stage !== 'pass2').length + sources.filter((x) => x.state === 'queued').length,
+      cost: costOf(sp).dollars,
+    };
+  });
+  type Row = (typeof rows)[number];
+  const sum = (pick: (r: Row) => number) => rows.reduce((n, r) => n + pick(r), 0);
+  const line = (r: Row) =>
+    '| ' + [r.sp, r.leads, r.read, r.fullText, r.publishedFrom, r.items, r.byType.join(' / '), r.extracted, r.code, r.p1, r.p2, r.statements, r.held, r.unfinished, '$' + r.cost.toFixed(2)].join(' | ') + ' |';
+  const total =
+    '| ' +
+    [
+      '**All 14**',
+      sum((r) => r.leads),
+      sum((r) => r.read),
+      sum((r) => r.fullText),
+      sum((r) => r.publishedFrom),
+      sum((r) => r.items),
+      ITEM_TYPES.map((_, i) => sum((r) => r.byType[i])).join(' / '),
+      sum((r) => r.extracted),
+      sum((r) => r.code),
+      sum((r) => r.p1),
+      sum((r) => r.p2),
+      sum((r) => r.statements),
+      sum((r) => r.held),
+      sum((r) => r.unfinished),
+      '$' + sum((r) => r.cost).toFixed(2),
+    ].join(' | ') +
+    ' |';
+  const md = [
+    '# Specialty knowledge bases: build record',
+    '',
+    'Written ' + now().slice(0, 10) + ' by `node scripts/specialty-kb/run.cjs record`. Counts come from the working files; cost is an estimate from token counts and the price table in `scripts/specialty-kb/build.ts`.',
+    '',
+    '| Specialty | Leads | Sources read | Read in full text | Sources published from | Items | Criteria / pathway / questionnaire / test | Statements extracted | Removed by code | Supported, pass 1 | Supported, pass 2 | Statements published | Items held | Sources unfinished | Cost |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...rows.map(line),
+    total,
+    '',
+    'A statement is published only when the code check passed on both fetches of the text and both reviewers called it supported, so "statements published" is smaller than either "supported" column. "Items held" are items whose source a reviewer found replaced by a newer one. The general internist has no knowledge base.',
+    '',
+  ].join('\n');
+  fs.mkdirSync(DOCS, { recursive: true });
+  fs.writeFileSync(path.join(DOCS, 'build-record.md'), md);
+  console.log('build record written: ' + sum((r) => r.items) + ' items, ' + sum((r) => r.statements) + ' statements, $' + sum((r) => r.cost).toFixed(2));
+}
+
 // ---------- main ----------
 
 async function run(sp: string) {
@@ -778,16 +849,24 @@ async function run(sp: string) {
   if (STEP === 'sources' || STEP === 'all') await stepSources(sp);
   if (STEP === 'extract' || STEP === 'all') await stepExtract(sp);
   if (STEP === 'confirm') await stepConfirm(sp);
+  const left = (stage: WorkFile['stage']) => allFiles(sp).filter((f) => f.stage === stage).length;
   if (STEP === 'all') {
-    // Follow replacement sources: fetch, extract and confirm them too (at most three rounds).
-    for (let round = 0; round < 3; round++) {
+    // Follow replacement sources (fetch, extract and confirm them too), and try again any source a
+    // step could not finish, for example after a "too many requests" answer. At most four rounds.
+    for (let round = 0; round < 4; round++) {
       const queued = await stepConfirm(sp);
-      if (queued === 0) break;
-      await stepSources(sp);
-      await stepExtract(sp);
+      if (queued === 0 && left('extracted') === 0) break;
+      if (queued > 0) {
+        await stepSources(sp);
+        await stepExtract(sp);
+      }
     }
   }
-  if (STEP === 'doublecheck' || STEP === 'all') await stepDoubleCheck(sp);
+  if (STEP === 'doublecheck' || STEP === 'all') {
+    await stepDoubleCheck(sp);
+    if (left('pass1') > 0) await stepDoubleCheck(sp);
+    if (left('extracted') + left('pass1') > 0) console.log(`[${sp}] NOT FINISHED: ${left('extracted')} source(s) await pass 1 and ${left('pass1')} await pass 2. Run the step again.`);
+  }
   if (STEP === 'publish' || STEP === 'all') await stepPublish(sp);
   if (STEP === 'summary') writeSummary(sp, allFiles(sp).filter((f) => f.stage === 'pass2'));
   stepStatus(sp);
@@ -795,6 +874,7 @@ async function run(sp: string) {
 }
 
 (async () => {
+  if (STEP === 'record') return writeRecord();
   const which = flag('specialty', 'all')!;
   const list = which === 'all' ? SPECIALTIES : which.split(',');
   for (const sp of list) {

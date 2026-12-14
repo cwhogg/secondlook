@@ -9,6 +9,9 @@
  * The first confirmation pass reads from NCBI. The second, independent pass
  * reads the record and, where it can, the text from Europe PMC.
  */
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { fetchWithResilience } from '../../lib/llm-retry';
 import { scoreCandidate, tierOf, type EvidenceTier, type PubmedCandidate } from '../../lib/assistant/pubmed-rank';
 
@@ -18,23 +21,51 @@ const TOOL = `&tool=secondlook${KEY}`;
 // NCBI allows 3 requests a second without a key and 10 with one.
 const GAP_MS = process.env.NCBI_API_KEY ? 130 : 400;
 
-let nextAt = 0;
+// NCBI's limit is per address, and several build processes may run at once, so the turn is taken
+// through a lock directory they all share: whoever makes it holds it for one gap.
+const LOCK = path.join(os.tmpdir(), 'secondlook-ncbi-turn.lock');
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function turn(): Promise<void> {
-  const now = Date.now();
-  const at = Math.max(now, nextAt);
-  nextAt = at + GAP_MS;
-  if (at > now) await new Promise((r) => setTimeout(r, at - now));
+  for (;;) {
+    try {
+      fs.mkdirSync(LOCK);
+      setTimeout(() => {
+        try {
+          fs.rmdirSync(LOCK);
+        } catch {
+          /* already gone */
+        }
+      }, GAP_MS);
+      return;
+    } catch {
+      // Held by another call. A lock left behind by a process that died is cleared after five seconds.
+      try {
+        if (Date.now() - fs.statSync(LOCK).mtimeMs > 5000) fs.rmdirSync(LOCK);
+      } catch {
+        /* released meanwhile */
+      }
+      await sleep(40 + Math.random() * 60);
+    }
+  }
 }
 
 async function get(url: string, label: string, timeoutMs = 30_000): Promise<{ status: number; text: string }> {
   const res = await fetchWithResilience(url, { method: 'GET', headers: { 'User-Agent': 'secondlook-kb-build/1.0' } }, { timeoutMs, maxRetries: 3, label });
   return { status: res.status, text: await res.text() };
 }
-async function ncbi(path: string, label: string): Promise<string> {
-  await turn();
-  const r = await get(`${EUTILS}/${path}${TOOL}`, label);
-  if (r.status !== 200) throw new Error(`${label} ${r.status}`);
-  return r.text;
+async function ncbi(query: string, label: string): Promise<string> {
+  // "Too many requests" is waited out: up to six tries, each after its own turn and a longer pause.
+  for (let attempt = 0; ; attempt++) {
+    await turn();
+    const res = await fetchWithResilience(`${EUTILS}/${query}${TOOL}`, { method: 'GET', headers: { 'User-Agent': 'secondlook-kb-build/1.0' } }, { timeoutMs: 30_000, maxRetries: 0, label });
+    const text = await res.text();
+    if (res.status === 200) return text;
+    if ((res.status === 429 || res.status >= 500) && attempt < 5) {
+      await sleep(1500 * (attempt + 1));
+      continue;
+    }
+    throw new Error(`${label} ${res.status}`);
+  }
 }
 
 // Guidelines, consensus statements, systematic reviews, reviews and GeneReviews chapters.

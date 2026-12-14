@@ -380,38 +380,44 @@ OUTPUT RULES:
                 },
               },
               overallReasoning: { type: 'string' },
-              knowledgeItemsUsed: {
-                type: 'array',
-                items: { type: 'string' },
-                description: 'Labels of the knowledge-base passages you applied, e.g. ["K2", "K5"]. Empty if none.',
-              },
-              instrumentAssessments: {
-                type: 'array',
-                description: "Questionnaires or clinical scores from the knowledge base that you mapped the patient's input onto. Empty if none applied.",
-                items: {
-                  type: 'object',
-                  properties: {
-                    instrument: { type: 'string', description: 'Name of the questionnaire or score.' },
-                    knowledgeItem: { type: 'string', description: 'Its passage label, e.g. "K4".' },
-                    itemsAnswered: {
-                      type: 'array',
-                      items: {
-                        type: 'object',
-                        properties: {
-                          item: { type: 'string' },
-                          patientStatement: { type: 'string', description: 'What the patient reported that answers this item.' },
-                          value: { type: 'string', description: 'The answer or points this gives, if the instrument scores it.' },
-                        },
-                        required: ['item', 'patientStatement'],
-                      },
-                    },
-                    itemsNotAnswered: { type: 'array', items: { type: 'string' } },
-                    partialResult: { type: 'string', description: 'The result so far, described as partial, e.g. "4 of 9 items answered, 3 positive".' },
-                    interpretation: { type: 'string', description: 'What this partial result suggests, and for which hypothesis.' },
+              // Only offered when this specialist has a knowledge base, so that a run with it switched
+              // off sends exactly the request it sent before this work.
+              ...(this.specialistType !== 'general-internist' && isSpecialtyKbConfigured()
+                ? {
+                  knowledgeItemsUsed: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    description: 'Labels of the knowledge-base passages you applied, e.g. ["K2", "K5"]. Empty if none.',
                   },
-                  required: ['instrument', 'itemsAnswered', 'itemsNotAnswered', 'partialResult', 'interpretation'],
-                },
-              },
+                  instrumentAssessments: {
+                    type: 'array',
+                    description: "Questionnaires or clinical scores from the knowledge base that you mapped the patient's input onto. Empty if none applied.",
+                    items: {
+                      type: 'object',
+                      properties: {
+                        instrument: { type: 'string', description: 'Name of the questionnaire or score.' },
+                        knowledgeItem: { type: 'string', description: 'Its passage label, e.g. "K4".' },
+                        itemsAnswered: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              item: { type: 'string' },
+                              patientStatement: { type: 'string', description: 'What the patient reported that answers this item.' },
+                              value: { type: 'string', description: 'The answer or points this gives, if the instrument scores it.' },
+                            },
+                            required: ['item', 'patientStatement'],
+                          },
+                        },
+                        itemsNotAnswered: { type: 'array', items: { type: 'string' } },
+                        partialResult: { type: 'string', description: 'The result so far, described as partial, e.g. "4 of 9 items answered, 3 positive".' },
+                        interpretation: { type: 'string', description: 'What this partial result suggests, and for which hypothesis.' },
+                      },
+                      required: ['instrument', 'itemsAnswered', 'itemsNotAnswered', 'partialResult', 'interpretation'],
+                    },
+                  },
+                  }
+                : {}),
             },
             required: ['hypotheses', 'overallReasoning'],
           },

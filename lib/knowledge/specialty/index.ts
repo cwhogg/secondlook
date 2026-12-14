@@ -25,11 +25,14 @@ export interface RetrievedItem extends PublishedItem {
 }
 
 /**
- * Below this similarity an item is treated as unrelated to the query.
- * Measured on the neurology knowledge base (2026-12-14): see the note in
- * docs/specialist-knowledge/README.md.
+ * Below this score an item is treated as unrelated to the query. The index
+ * reports cosine similarity rescaled to 0-1, so 0.5 means "nothing in common".
+ * Measured on the neurology knowledge base, 2026-12-14: a nonsense query tops
+ * out at 0.50, an off-specialty medical query at 0.65, and items that are
+ * plainly about the query score 0.69 to 0.81. At 0.68 some loosely related
+ * items still come through; the specialist is told to ignore what does not fit.
  */
-export const MIN_SIMILARITY = 0.3;
+export const MIN_SIMILARITY = 0.68;
 /**
  * Room for knowledge-base text in a specialist's prompt, in characters
  * (about 6,000 tokens), and the most items placed there. The specialist can

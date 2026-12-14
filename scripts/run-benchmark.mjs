@@ -994,6 +994,25 @@ async function runSingleCase(entry, allTestCases, opts = { evalVersion: 'v3', ev
       score: grading?.score || null,
       tier: grading?.tierMatch?.tier || null,
       retrievalScores,
+      // Added 2026-12-14 for the specialist-knowledge comparison. Measurement only: nothing here feeds the rank.
+      top10: diffs.slice(0, 10).map(d => d.diagnosis),
+      retrievedNames: (analysis.pipelineMetadata?.retrievalScores || []).map(d => d.diseaseName),
+      costEstimate: analysis.pipelineMetadata?.totalCostEstimate ?? null,
+      specialists: (analysis.pipelineMetadata?.specialistPool?.perSpecialistResults || []).map(sp => ({
+        specialty: sp.specialty,
+        failed: sp.failureReason || null,
+        fallback: sp.toolLoopFallback || null,
+        hypotheses: sp.hypothesisNames || [],
+        durationSec: Math.round((sp.durationMs || 0) / 1000),
+        turns: sp.turns || 1,
+        tokensIn: sp.tokensIn ?? null,
+        tokensOut: sp.tokensOut ?? null,
+        cachedTokensIn: sp.cachedTokensIn ?? null,
+        toolCalls: (sp.toolCalls || []).map(c => ({ tool: c.tool, query: c.query, results: c.results, ...(c.rejected ? { rejected: c.rejected } : {}), ...(c.error ? { error: c.error } : {}) })),
+        knowledgeGiven: (sp.knowledgeItems || []).length,
+        knowledgeUsed: (sp.knowledgeItems || []).filter(k => k.used).map(k => k.id),
+        instruments: (sp.instrumentAssessments || []).map(a => a.instrument),
+      })),
     };
   } catch (err) {
     const totalSec = ((Date.now() - startTime) / 1000).toFixed(1);

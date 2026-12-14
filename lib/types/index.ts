@@ -445,7 +445,7 @@ export interface PipelineMetadata {
       tokensOut?: number;
       cachedTokensIn?: number;
       /** Specialty knowledge-base items placed in the prompt or returned by a search. */
-      knowledgeItems?: Array<{ id: string; title: string; type: string; source: string; via: 'prompt' | 'search' }>;
+      knowledgeItems?: Array<{ id: string; title: string; type: string; source: string; via: 'prompt' | 'search'; used: boolean }>;
       /** Questionnaires and clinical scores the specialist mapped the patient's input onto. */
       instrumentAssessments?: InstrumentAssessment[];
     }>;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { ageShort } from "@/lib/age"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
+import { SpecialistLookups } from "@/components/admin/specialist-lookups"
 
 const PASSWORD_STORAGE_KEY = "adminRunsPassword"
 
@@ -309,6 +310,8 @@ export default function AdminRunDetailPage() {
             </ol>
           </div>
         )}
+
+        <SpecialistLookups specialists={run.analysisResult?.pipelineMetadata?.specialistPool?.perSpecialistResults || []} />
 
         {/* Pipeline stages */}
         {stages.length > 0 && (

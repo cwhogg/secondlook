@@ -19,6 +19,11 @@ import type { MappedSymptom, PatientCase } from '../types';
 import type { DiseaseProfile } from '../types/knowledge-base';
 import { findDiseaseByName, getDiseaseById, loadDiseaseDatabase } from '../knowledge';
 import { findMatchingDiseases } from '../knowledge/retrieval';
+import { SEARCH_RESULTS as KB_SEARCH_RESULTS, isSpecialtyKbConfigured, renderKnowledge, searchSpecialtyKnowledge } from '../knowledge/specialty';
+import type { PublishedItem } from '../knowledge/specialty/schema';
+import { runLookups } from '../assistant/sources';
+import type { SourceKind } from '../types/assistant';
+import { outgoingQueryProblem, visitorTexts } from './lookup-guard';
 
 /**
  * How many profiles one feature search returns. Each line is about 60 tokens,
@@ -161,8 +166,106 @@ export function kbSearchDiseasesTool(patientCase: PatientCase): AgentTool {
   };
 }
 
+/**
+ * The knowledge-base items one specialist has been given in this call, in the
+ * order they were numbered ([K1], [K2], …): first those placed in the prompt,
+ * then those returned by searches.
+ */
+export interface KnowledgeState {
+  items: Array<PublishedItem & { via: 'prompt' | 'search' }>;
+}
+
+export function specialtyKbSearchTool(specialty: SpecialistType, state: KnowledgeState): AgentTool {
+  return {
+    name: 'specialty_kb_search',
+    description: `Search your specialty's sourced knowledge base: diagnostic and classification criteria, differential pathways for presenting problems, questionnaires and clinical scores with their items and scoring, and test references with their pitfalls. Every item was taken from a published source and checked against it twice, and names that source. Returns up to ${KB_SEARCH_RESULTS} items not already shown to you.`,
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'A condition, presenting problem, questionnaire or test, as a short medical phrase, e.g. "autoimmune encephalitis diagnostic criteria" or "small fibre neuropathy questionnaire".' },
+      },
+      required: ['query'],
+    },
+    run: async (args) => {
+      const query = String(args?.query || '').trim().slice(0, 160);
+      if (!query) return { text: 'Give a search phrase.', results: 0, query };
+      const found = await searchSpecialtyKnowledge(specialty, [query], { topK: KB_SEARCH_RESULTS, exclude: new Set(state.items.map((i) => i.id)) });
+      if (found.length === 0) return { text: `Nothing in the knowledge base matches "${query}" beyond what you have already been shown. The knowledge base is not complete: an absent item says nothing about a condition.`, results: 0, query };
+      const first = state.items.length + 1;
+      state.items.push(...found.map((f) => ({ ...f, via: 'search' as const })));
+      return { text: renderKnowledge(found, first), results: found.length, query };
+    },
+  };
+}
+
+/** Outside sources a specialist may search. Drug labels and trial listings are left out: they do not bear on a differential. */
+const LITERATURE_SOURCES: Record<string, { kind: SourceKind; what: string }> = {
+  pubmed: { kind: 'pubmed', what: 'PubMed, with guidelines, GeneReviews chapters and reviews read first' },
+  medlineplus: { kind: 'medlineplus', what: 'MedlinePlus Genetics and MedlinePlus condition pages' },
+  clinvar: { kind: 'clinvar', what: "ClinVar's classification of a named gene variant" },
+  litvar: { kind: 'litvar', what: 'LitVar2: papers that mention a named gene variant' },
+};
+/** Longest a specialist waits for one outside lookup. */
+const LITERATURE_TIMEOUT_MS = 40_000;
+/** Text returned per source, in characters, and sources per lookup. An abstract is about 1,500-2,500 characters. */
+const LITERATURE_CHARS = 3_000;
+const LITERATURE_ITEMS = 4;
+
+// Results by source and search term, shared by the specialists of a run and by later runs on the same server.
+const literatureCache = new Map<string, { at: number; text: string; results: number }>();
+const CACHE_MS = 60 * 60 * 1000;
+const CACHE_MAX = 500;
+
+export function literatureLookupTool(patientCase: PatientCase): AgentTool {
+  const visitor = visitorTexts(patientCase);
+  return {
+    name: 'literature_lookup',
+    description: `Search published sources outside the knowledge base: ${Object.entries(LITERATURE_SOURCES).map(([k, v]) => `"${k}" (${v.what})`).join('; ')}. The query must be medical terms only, at most 12 words: a condition, gene, variant, finding or test. Never the patient's own wording, age or dates: such a query is refused and not sent.`,
+    parameters: {
+      type: 'object',
+      properties: {
+        source: { type: 'string', enum: Object.keys(LITERATURE_SOURCES) },
+        query: { type: 'string', description: 'Medical search terms, e.g. "GLA c.644A>G" or "cerebrotendinous xanthomatosis diagnosis".' },
+      },
+      required: ['source', 'query'],
+    },
+    run: async (args) => {
+      const source = LITERATURE_SOURCES[String(args?.source || 'pubmed')] ? String(args?.source || 'pubmed') : 'pubmed';
+      const query = String(args?.query || '').replace(/\s+/g, ' ').trim();
+      const label = `${source}: ${query.slice(0, 160)}`;
+      const problem = outgoingQueryProblem(query, visitor);
+      if (problem) {
+        return { text: `Not sent: the query ${problem}. Search with medical terms only (a condition, gene, variant, finding or test).`, results: 0, query: label, rejected: problem };
+      }
+      const key = `${source}|${query.toLowerCase()}`;
+      const cached = literatureCache.get(key);
+      if (cached && Date.now() - cached.at < CACHE_MS) return { text: cached.text, results: cached.results, query: label };
+      const { sources, log } = await Promise.race([
+        runLookups([{ kind: LITERATURE_SOURCES[source].kind, query }]),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`no answer from ${source} within ${LITERATURE_TIMEOUT_MS / 1000}s`)), LITERATURE_TIMEOUT_MS)),
+      ]);
+      if (log[0]?.error) throw new Error(log[0].error);
+      const items = sources.slice(0, LITERATURE_ITEMS);
+      const text = items.length
+        ? items.map((it) => `• ${it.title} — ${it.sourceName}${it.date ? `, ${it.date}` : ''}${it.url ? ` (${it.url})` : ''}\n${it.text.slice(0, LITERATURE_CHARS)}`).join('\n\n')
+        : `Nothing found in ${source} for "${query}". That says nothing about the condition itself.`;
+      if (literatureCache.size >= CACHE_MAX) literatureCache.delete(literatureCache.keys().next().value as string);
+      literatureCache.set(key, { at: Date.now(), text, results: items.length });
+      return { text, results: items.length, query: label };
+    },
+  };
+}
+
+/** SPECIALIST_LITERATURE=off removes outside lookups and keeps the rest. */
+export const literatureEnabled = () => process.env.SPECIALIST_LITERATURE !== 'off';
+
 /** The tools one specialist gets. The general internist gets none. */
-export function specialistTools(specialty: SpecialistType, patientCase: PatientCase): AgentTool[] {
+export function specialistTools(specialty: SpecialistType, patientCase: PatientCase, knowledge: KnowledgeState): AgentTool[] {
   if (specialty === 'general-internist') return [];
-  return [kbLookupDiseaseTool(), kbSearchDiseasesTool(patientCase)];
+  return [
+    kbLookupDiseaseTool(),
+    kbSearchDiseasesTool(patientCase),
+    ...(isSpecialtyKbConfigured() ? [specialtyKbSearchTool(specialty, knowledge)] : []),
+    ...(literatureEnabled() ? [literatureLookupTool(patientCase)] : []),
+  ];
 }

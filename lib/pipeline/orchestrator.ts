@@ -1076,6 +1076,8 @@ export class DiagnosticPipeline {
                 hypothesisNames: sr.hypotheses.map((h) => h.diagnosis),
                 toolCalls: sr.toolCalls,
                 turns: sr.turns,
+                knowledgeItems: sr.knowledgeItems,
+                instrumentAssessments: sr.instrumentAssessments,
                 tokensIn: sr.tokensIn,
                 tokensOut: sr.tokensOut,
                 cachedTokensIn: sr.cachedTokensIn,

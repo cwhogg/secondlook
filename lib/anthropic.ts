@@ -7,12 +7,22 @@ export interface AnthropicCallOptions {
   maxTokens: number;
   temperature?: number;
   model?: string;
+  /**
+   * Thinking effort for models that take one (Opus 5.x, Fable). The default
+   * for those models is 'low' (see claudeThinkingControl); a careful reading
+   * job such as checking a statement against its source can ask for more.
+   */
+  effort?: 'low' | 'medium' | 'high';
+  /** Per-attempt timeout. Default 240 seconds. */
+  timeoutMs?: number;
 }
 
 export interface AnthropicCallResult {
   content: any;
   rawText: string;
   tokensUsed: number;
+  tokensIn: number;
+  tokensOut: number;
   durationMs: number;
   model: string;
 }
@@ -42,6 +52,7 @@ export async function callAnthropic(options: AnthropicCallOptions): Promise<Anth
   const supportsTemperature = claudeAcceptsTemperature(model);
 
   const thinking = claudeThinkingControl(model, maxTokens);
+  if (options.effort && thinking.fields.output_config) thinking.fields.output_config = { effort: options.effort };
   const requestBody: Record<string, unknown> = {
     model,
     max_tokens: thinking.maxTokens,
@@ -66,7 +77,7 @@ export async function callAnthropic(options: AnthropicCallOptions): Promise<Anth
       label: `anthropic:${model}`,
       // Opus 5.x always thinks; a slow-but-successful call (~150-200s on the
       // evaluator) shouldn't be thrown away and retried from scratch.
-      timeoutMs: 240_000,
+      timeoutMs: options.timeoutMs ?? 240_000,
       onRetry: (info) =>
         console.warn(
           `[callAnthropic] retry ${info.attempt + 1} (${info.status || info.error}) in ${info.delayMs}ms — ${model}`,
@@ -161,6 +172,8 @@ export async function callAnthropic(options: AnthropicCallOptions): Promise<Anth
     content,
     rawText,
     tokensUsed,
+    tokensIn: data.usage?.input_tokens || 0,
+    tokensOut: data.usage?.output_tokens || 0,
     durationMs,
     model: data.model || model,
   };

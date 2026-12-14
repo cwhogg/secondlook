@@ -51,6 +51,15 @@ export const MODELS = {
   assistantWriter: 'claude-opus-5-5',
   assistantChecker: 'gpt-4.1',
 
+  // ---- Specialty knowledge bases (build scripts, scripts/specialty-kb/) ----
+  // The scout only proposes what to search for. The extractor writes items from
+  // fetched source text. Two reviewers from different vendors each confirm
+  // every statement against the source, the second without seeing the first.
+  kbScout: 'claude-opus-5-5',
+  kbExtractor: 'claude-opus-5-5',
+  kbReviewer: 'claude-opus-5-5',
+  kbSecondReviewer: 'gpt-6.2-sol',
+
   harnessDefault: 'claude-sonnet-5-5',
   blogWriter: 'claude-sonnet-5-5',
 

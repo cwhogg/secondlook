@@ -96,13 +96,16 @@ A statement is supported only if everything it asserts is stated in, or follows 
 
 A statement is also NOT supported if it is one-sided: it reports only part of a result when the same cited text gives another part that changes the picture (for example a treatment's harms without saying that the same patients improved, or its benefit without the harm the text reports), or if it presents what happened to a few patients in a case report as how a treatment performs in general.
 
+Describing a condition on the person's report as a possibility to discuss with their doctor is standing wording, not a claim. Do not mark a statement not supported for that wording alone.
+
 Be strict. When in doubt, mark it not supported.
 
 Return JSON only: {"verdicts":[{"n":1,"supported":true,"reason":"short reason"}]}`;
 
 class AssistantChecker extends BaseAgent {
   constructor() {
-    super({ name: 'assistant-checker', model: MODELS.assistantChecker, temperature: 0, maxTokens: 2500, systemPrompt: CHECKER_PROMPT });
+    // The limit covers the model's reasoning as well as its verdicts.
+    super({ name: 'assistant-checker', model: MODELS.assistantChecker, temperature: 0, maxTokens: 8000, reasoningEffort: 'low', systemPrompt: CHECKER_PROMPT });
   }
   run(prompt: string) {
     return this.callPlain(prompt);

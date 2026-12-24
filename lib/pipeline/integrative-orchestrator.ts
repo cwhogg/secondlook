@@ -25,8 +25,8 @@ export interface IntegrativeProgressCallback {
   ): void;
 }
 
-const OPENAI_COST_PER_1K_INPUT = 0.003;   // gpt-4.1 input
-const OPENAI_COST_PER_1K_OUTPUT = 0.012;  // gpt-4.1 output
+const OPENAI_COST_PER_1K_INPUT = 0.00075;  // gpt-5.4-mini input, dollars (same figure as lib/pipeline/budget.ts)
+const OPENAI_COST_PER_1K_OUTPUT = 0.0045;  // gpt-5.4-mini output
 const CLAUDE_OPUS_PER_1K_INPUT = 0.015;
 const CLAUDE_OPUS_PER_1K_OUTPUT = 0.075;
 

@@ -35,13 +35,19 @@ export const MODELS = {
 
   // ---- Intake + document reading ----
   parseSymptoms: 'gpt-5.4-mini',
-  // gpt-4.1 (198 tok/s) not gpt-5.4 (50 tok/s): long uploads are output-bound.
-  documentVision: 'gpt-4.1',
+  // Long uploads are limited by writing speed. gpt-6-luna with reasoning off
+  // (openaiReasoningOff) wrote at 106-121 tok/s on 2026-12-24, about what
+  // gpt-4.1 did; it replaced gpt-4.1, which OpenAI shuts down on 2027-01-14.
+  documentVision: 'gpt-6-luna',
 
   // ---- Integrative report ----
-  // gpt-4.1 for the same reason as documentVision: integrative specialists are
-  // output-bound, and gpt-5.4/5.5 (50/39 tok/s vs 198) pushed runs past Vercel's limit.
-  integrativeSpecialist: 'gpt-4.1',
+  // Limited by writing speed (gpt-5.4/5.5 at 50/39 tok/s pushed runs past
+  // Vercel's limit). gpt-5.4-mini replaced gpt-4.1 on 2026-12-24 because it
+  // writes the same kind of report: on 15 made-up outputs it suggested 22
+  // supplements where gpt-4.1 suggested 23. gpt-6-luna and gpt-6.1-terra
+  // suggested 2 and 0 and sent the reader to a clinician instead, which is a
+  // different product; switching to them is the owner's decision.
+  integrativeSpecialist: 'gpt-5.4-mini',
   integrativeSynth: 'claude-opus-5-5',
 
   // ---- Content + test harness (Anthropic) ----
@@ -49,7 +55,10 @@ export const MODELS = {
   // different vendor's model from the writer, so the two do not share blind spots.
   assistantPlanner: 'claude-sonnet-5-5',
   assistantWriter: 'claude-opus-5-5',
-  assistantChecker: 'gpt-4.1',
+  // gpt-6.2-sol at low effort since 2026-12-24 (gpt-4.1 shuts down 2027-01-14).
+  // Not gpt-6-luna, OpenAI's named replacement: the checker is the last guard
+  // on what a visitor reads, and Luna is the cheapest tier.
+  assistantChecker: 'gpt-6.2-sol',
 
   harnessDefault: 'claude-sonnet-5-5',
   blogWriter: 'claude-sonnet-5-5',
@@ -67,13 +76,10 @@ export type ModelRole = keyof typeof MODELS;
 /**
  * Shutdown dates a provider has announced for models named above. The daily
  * model check (app/api/cron/model-check) emails the owner from 30 days before.
- * Add an entry when a provider announces a date; remove it with the model.
- * gpt-4.1: OpenAI's deprecations page, read 2026-12-13 (it names gpt-6-luna
- * as the replacement).
+ * Add an entry ('model-id': 'YYYY-MM-DD') when a provider announces a date;
+ * remove it with the model. Empty since gpt-4.1 was replaced on 2026-12-24.
  */
-export const MODEL_SHUTDOWNS: Record<string, string> = {
-  'gpt-4.1': '2027-01-14',
-};
+export const MODEL_SHUTDOWNS: Record<string, string> = {};
 
 /**
  * How a chat-completions request must be shaped for an OpenAI model.
@@ -104,6 +110,16 @@ export function openaiStyle(model: string): OpenAIStyle {
     return { reasoning: false, tokenParam: 'max_completion_tokens', toolsWithEffortNeedResponsesApi: false };
   }
   return { reasoning: false, tokenParam: 'max_tokens', toolsWithEffortNeedResponsesApi: false };
+}
+
+/**
+ * Turns reasoning off where the model allows it. gpt-6-luna and gpt-6.1-terra
+ * accept reasoning_effort "none" (OpenAI's model page, 2026-12-24); the larger
+ * gpt-6 models start at "low". Spread into a chat-completions body next to
+ * openaiLimits. Empty for every other model.
+ */
+export function openaiReasoningOff(model: string): Record<string, string> {
+  return /^gpt-6-luna|^gpt-6\.1-terra/.test(model) ? { reasoning_effort: 'none' } : {};
 }
 
 /** Token limit (+ temperature when accepted), to spread into a chat-completions body. */

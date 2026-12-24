@@ -6,7 +6,7 @@ AI-powered rare disease diagnostic tool. Patients input symptoms through a multi
 
 - **Framework**: Next.js 14 (App Router) + React 19 + TypeScript
 - **Styling**: Tailwind CSS + Radix UI (shadcn/ui)
-- **AI**: OpenAI API and Anthropic API. Every model id lives in `lib/models.ts` — change models there, never inline. Currently: gpt-6.3-astra (specialists, critic; o3 until OpenAI shut it down on 2026-12-11, swapped without a benchmark because none was possible), gpt-5.4-mini (symptom parsing, triage, report), gpt-4.1 (document/photo reading, integrative specialists), Claude Opus 5.5 (evaluator, synthesizer, finalizer, common-explanations review, integrative synthesis), Claude Sonnet 5.5 (broadener, narrative merger, clarifier, test harness, assistant planner). The assistant writes with Claude Opus 5.5 and is checked by gpt-4.1
+- **AI**: OpenAI API and Anthropic API. Every model id lives in `lib/models.ts` — change models there, never inline. Currently: gpt-6.3-astra (specialists, critic; o3 until OpenAI shut it down on 2026-12-11, swapped without a benchmark because none was possible), gpt-5.4-mini (symptom parsing, triage, report, integrative specialists), gpt-6-luna with reasoning off (document/photo reading), Claude Opus 5.5 (evaluator, synthesizer, finalizer, common-explanations review, integrative synthesis), Claude Sonnet 5.5 (broadener, narrative merger, clarifier, test harness, assistant planner). The assistant writes with Claude Opus 5.5 and is checked by gpt-6.2-sol. gpt-4.1 was replaced in all three roles on 2026-12-24, ahead of its shutdown on 2027-01-14
 - **Content**: MDX blog/FAQ system with gray-matter frontmatter
 - **Validation**: Zod
 - **Deployment**: Vercel
@@ -151,6 +151,8 @@ Answer flow, `lib/assistant/answer.ts`:
    The writer must report a source's result whole (benefit and harm both), may not describe how a treatment performs in general from a case report, and may not present the drug labels found as a complete list of treatments.
 4. **Code check** (`checks.ts`, tests in `checks.test.ts`): a statement needs a real citation of the right type; every number must appear in a cited item; uncited statements may not carry numbers or outcome/treatment claims.
 5. **Model check** (`assistantChecker`, a different vendor's model from the writer): reads each statement against its cited text; unsupported ones are removed, and so are one-sided ones (part of a result reported when the same text gives another part that changes the picture). If this check cannot run, no answer is shown.
+
+The checker is much stricter since it moved from gpt-4.1 to gpt-6.2-sol (2026-12-24). On the same 70 statements from twelve made-up questions, gpt-4.1 called 69 supported; gpt-6.2-sol removed 10 to 12 of the 58 that state what sources say, mostly for a result described more favourably or more broadly than its source. Expect answers and the report's sourced section to be about a fifth shorter. The blog's guide checker uses the same model and also flags more than gpt-4.1 did, so fewer guides may pass.
 
 Rules that must hold:
 - **Nothing about a condition, variant, test or treatment is stated from model memory.** No lookup result → "not established".

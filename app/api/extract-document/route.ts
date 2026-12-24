@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { randomUUID } from "crypto"
-import { MODELS, openaiLimits } from "@/lib/models"
+import { MODELS, openaiLimits, openaiReasoningOff } from "@/lib/models"
 
 export const maxDuration = 60
 
@@ -98,6 +98,7 @@ When classification is anything else:
           },
         ],
         ...openaiLimits(MODELS.documentVision, 4000, 0.1),
+        ...openaiReasoningOff(MODELS.documentVision),
       }),
     })
 

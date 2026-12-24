@@ -173,6 +173,12 @@ What reaches Sentry: uncaught errors in pages and routes, a failed analysis (`ap
 
 Rules that must hold, all in `lib/monitoring/sentry-scrub.ts` (tests in `sentry-scrub.test.ts`): no request bodies, cookies, headers other than the browser type, or query strings; no log lines in the trail; no performance traces (they would carry lookup addresses with their search terms); no session replay (the screens show health information); `sendDefaultPii` stays false. A report is tagged with the run id. Sentry is listed in the privacy policy; keep the two in step.
 
+### Daily model check
+
+`/api/cron/model-check` (daily, `vercel.json`) sends a tiny request to every model in `lib/models.ts`. It emails the owner at `ALERT_EMAIL` (through Resend) when a model is failing (every day until fixed), when an announced shutdown in `MODEL_SHUTDOWNS` (`lib/models.ts`) is within 30 days (weekly, then daily in the last week), and when a provider lists a model it did not list on the previous check (`modelcheck:known` in Upstash). Failures also go to the server log and Sentry. Rules in `lib/monitoring/model-watch.ts` (tests in `model-watch.test.ts`).
+
+It does not judge whether a newer model suits a stage better: that takes a benchmark run. When a provider announces a shutdown date, add it to `MODEL_SHUTDOWNS`. The email was added 2026-12-24 after o3's shutdown was caught by this check for 13 days and reached nobody.
+
 ### Pages about the product, and content written to be quoted
 
 Added 2026-12-11 after the visit records showed AI assistants (ChatGPT mainly) sending the visitors who complete an analysis, and sending them to the homepage and FAQ, not to blog posts.
@@ -242,6 +248,7 @@ node --test --experimental-strip-types lib/assistant/pubmed-rank.test.ts  # whic
 node --test --experimental-strip-types lib/results/related-groups.test.ts # related-conditions grouping on the results page
 node --test --experimental-strip-types lib/assistant/drug-names.test.ts   # one drug label per active ingredient
 node --test --experimental-strip-types lib/monitoring/sentry-scrub.test.ts # what an error report may carry
+node --test --experimental-strip-types lib/monitoring/model-watch.test.ts # when the daily model check emails the owner
 node --test --experimental-strip-types lib/admin/visit-source.test.ts     # where a visitor came from (runs table)
 node --test --experimental-strip-types lib/admin/ai-agents.test.ts        # which AI readers are counted, and the roll-up
 node --test --experimental-strip-types lib/indexnow.test.ts               # a page is reported to Bing once per change

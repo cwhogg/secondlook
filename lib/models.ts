@@ -65,6 +65,17 @@ export const MODELS = {
 export type ModelRole = keyof typeof MODELS;
 
 /**
+ * Shutdown dates a provider has announced for models named above. The daily
+ * model check (app/api/cron/model-check) emails the owner from 30 days before.
+ * Add an entry when a provider announces a date; remove it with the model.
+ * gpt-4.1: OpenAI's deprecations page, read 2026-12-13 (it names gpt-6-luna
+ * as the replacement).
+ */
+export const MODEL_SHUTDOWNS: Record<string, string> = {
+  'gpt-4.1': '2027-01-14',
+};
+
+/**
  * How a chat-completions request must be shaped for an OpenAI model.
  * Verified against the live API on 2026-11-21:
  * - o-series and gpt-5.5: reasoning models — developer role, no temperature,

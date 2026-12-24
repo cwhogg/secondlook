@@ -10,6 +10,8 @@
  *   confirm      pass 1: the source is real and current, and Claude reads every statement against it
  *   doublecheck  pass 2: the record and text are fetched again (Europe PMC where it has them) and a
  *                model from another vendor reads every statement, without seeing pass 1
+ *   repair       a statement or title a reviewer rejected is rewritten once from the source, using the
+ *                objection, and both reviewers read it again; what is still rejected stays out
  *   publish      items confirmed twice are embedded and written to the private vector index;
  *                the summary page and source list are written to docs/specialist-knowledge/
  *   all          every step in order (replacement sources found in "confirm" are followed up)
@@ -28,7 +30,7 @@ import { MODELS } from '../../lib/models';
 import { SPECIALIST_TYPES } from '../../lib/agents/types';
 import { SPECIALTY_REFERENCES } from '../../lib/agents/specialty-reference';
 import { generateEmbeddings } from '../../lib/knowledge/embeddings';
-import { codeCheckStatements, quoteInSource, sameTitle, tokens } from '../../lib/knowledge/specialty/checks';
+import { codeCheckStatements, quoteInSource, sameTitle, statementProblem, tokens } from '../../lib/knowledge/specialty/checks';
 import {
   ITEM_TYPES,
   ITEM_TYPE_LABEL,
@@ -55,6 +57,9 @@ import {
   scoutPrompt,
   type Lead,
   type ReviewableItem,
+  REPAIR_SYSTEM,
+  repairPrompt,
+  type RepairEntry,
 } from './prompts';
 import {
   candidatesForLead,
@@ -186,6 +191,13 @@ interface WorkStatement {
   /** Why the code check removed it on the second fetch, if it did. */
   code2?: string;
   p2?: { verdict: string; reason?: string };
+  /** Set by the repair step. `original` is kept when the statement was rewritten. */
+  repair?: {
+    at: string;
+    outcome: 'rewritten' | 'dropped' | 'no-answer' | 'failed-code';
+    reason?: string;
+    original?: { text: string; quote: string; p1?: { verdict: string; reason?: string }; p2?: { verdict: string; reason?: string } };
+  };
 }
 interface WorkItem {
   type: string;
@@ -194,6 +206,8 @@ interface WorkItem {
   statements: WorkStatement[];
   p1Title?: { ok: boolean; reason?: string };
   p2Title?: { ok: boolean; reason?: string };
+  /** Set by the repair step when the title was rewritten. */
+  titleRepair?: { at: string; original: string; p1Title?: { ok: boolean; reason?: string }; p2Title?: { ok: boolean; reason?: string } };
 }
 interface WorkFile {
   pmid: string;
@@ -205,6 +219,8 @@ interface WorkFile {
   pass1?: Confirmation & { replacedBy?: string; corrections?: string[] };
   pass2?: Confirmation & { replacedBy?: string };
   final?: KnowledgeItem[];
+  /** Set once the repair step has handled this source (also when it had nothing to repair). */
+  repair?: { at: string; model: string; statementsTried: number; statementsRewritten: number; statementsConfirmed: number; titlesTried: number; titlesConfirmed: number };
 }
 
 const sourcesFile = (sp: string) => dir(sp, 'sources.json');
@@ -529,12 +545,13 @@ function finalise(sp: string, file: WorkFile): KnowledgeItem[] {
   const out: KnowledgeItem[] = [];
   file.items.forEach((it, i) => {
     const both = it.statements.filter((s) => !s.code && !s.code2 && s.p1?.verdict === 'supported' && s.p2?.verdict === 'supported');
-    // Disagreements are not resolved in favour of either reviewer: the statement is left out, and logged.
+    // Disagreements are not resolved in favour of either reviewer. The repair step rewrites a disputed
+    // statement once and both reviewers read it again; one still in dispute is left out, and logged.
     for (const s of it.statements) {
       if (s.code || s.code2) continue;
       const a = s.p1?.verdict;
       const b = s.p2?.verdict;
-      if (a && b && (a === 'supported') !== (b === 'supported')) log(sp, { step: 'disagreement', pmid: file.pmid, statement: s.n, pass1: s.p1, pass2: s.p2 });
+      if (a && b && (a === 'supported') !== (b === 'supported')) log(sp, { step: file.repair ? 'disagreement-after-repair' : 'disagreement', pmid: file.pmid, statement: s.n, pass1: s.p1, pass2: s.p2 });
     }
     const titleOk = it.p1Title?.ok === true && it.p2Title?.ok === true;
     const status: KnowledgeItem['status'] = !sourceOk ? (p1.sourceIsReal && p2.sourceIsReal ? 'held' : 'rejected') : both.length === 0 || !titleOk || it.appliesTo.length === 0 ? 'rejected' : 'confirmed-twice';
@@ -551,6 +568,16 @@ function finalise(sp: string, file: WorkFile): KnowledgeItem[] {
       confirmations: [bare(p1), bare(p2)],
     };
     if (item.statements.length === 0) return;
+    // What the source gave that is not published: said on the item, so it is not read as the full set.
+    if (status === 'confirmed-twice') {
+      const kept = new Set(both.slice(0, 40));
+      const left = it.statements.filter((s) => !kept.has(s));
+      if (left.length) {
+        const byRole: Record<string, number> = {};
+        for (const s of left) byRole[s.role] = (byRole[s.role] || 0) + 1;
+        item.omitted = { total: left.length, byRole };
+      }
+    }
     const parsed = KnowledgeItemSchema.safeParse(item);
     if (!parsed.success) {
       log(sp, { step: 'finalise', pmid: file.pmid, item: item.id, error: parsed.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`).join('; ').slice(0, 300) });
@@ -630,6 +657,160 @@ async function stepDoubleCheck(sp: string) {
     if (done % 10 === 0) console.log(`[${sp}] doublecheck: ${done}/${files.length}`);
   });
   console.log(`[${sp}] doublecheck: ${done} source(s) reviewed`);
+}
+
+// ---------- step: repair (rewrite what a reviewer rejected, then both reviewers again) ----------
+
+/**
+ * Both reviewers read a chosen set of statements (and their items' titles) against the source.
+ * `entries[k].index` is the item's position in file.items.
+ */
+async function reviewEntries(
+  sp: string,
+  pass: 1 | 2,
+  file: WorkFile,
+  text: string,
+  entries: Array<{ index: number; item: ReviewableItem }>,
+): Promise<{ verdicts: Map<number, { verdict: string; reason?: string }>; titles: Map<number, { ok: boolean; reason?: string }> }> {
+  const prompt = reviewPrompt({ title: file.source.title, journal: file.source.journal, year: file.source.year, issuingBody: file.extraction.issuingBody }, entries.map((e) => e.item), text);
+  const out =
+    pass === 1
+      ? await claudeJson(sp, 'repair-confirm', MODELS.kbReviewer, REVIEW_SYSTEM, prompt, 12000, REVIEW_EFFORT)
+      : await openaiJson(sp, 'repair-doublecheck', MODELS.kbSecondReviewer, REVIEW_SYSTEM, prompt, 30000);
+  const verdicts = new Map<number, { verdict: string; reason?: string }>();
+  for (const v of Array.isArray(out.statements) ? out.statements : []) {
+    if (typeof v?.n === 'number' && typeof v?.verdict === 'string') verdicts.set(v.n, { verdict: v.verdict, ...(v.reason ? { reason: String(v.reason).slice(0, 300) } : {}) });
+  }
+  const titles = new Map<number, { ok: boolean; reason?: string }>();
+  for (const t of Array.isArray(out.items) ? out.items : []) {
+    const e = typeof t?.i === 'number' ? entries[t.i - 1] : undefined;
+    if (e) titles.set(e.index, { ok: t.titleAccurate !== false, ...(t.reason ? { reason: String(t.reason).slice(0, 300) } : {}) });
+  }
+  return { verdicts, titles };
+}
+
+const supportedTwice = (s: WorkStatement) => !s.code && !s.code2 && s.p1?.verdict === 'supported' && s.p2?.verdict === 'supported';
+
+async function stepRepair(sp: string) {
+  const files = allFiles(sp).filter((f) => f.stage === 'pass2' && f.pass1 && f.pass2 && !f.repair);
+  // --max-sources N: stop after N sources that need a model call (for a trial run).
+  let callsLeft = flag('max-sources') ? Number(flag('max-sources')) : Infinity;
+  let done = 0;
+  await pool(files, CONCURRENCY, async (file) => {
+    try {
+      const p1 = file.pass1!;
+      const p2 = file.pass2!;
+      const at = now();
+      const sourceOk = p1.sourceIsReal && p2.sourceIsReal && p1.sourceIsCurrent && p2.sourceIsCurrent;
+      const haveText = fs.existsSync(textFile(sp, file.pmid, 1)) && fs.existsSync(textFile(sp, file.pmid, 2));
+      // A statement is in dispute when both reviewers ruled on it and at least one did not call it supported.
+      const targets = file.items
+        .map((it, index) => {
+          const ruled = it.statements.filter((s) => !s.code && !s.code2 && s.p1 && s.p2);
+          return { it, index, rejected: ruled.filter((s) => !supportedTwice(s)), badTitle: ruled.length > 0 && !(it.p1Title?.ok === true && it.p2Title?.ok === true) };
+        })
+        .filter((t) => t.rejected.length > 0 || t.badTitle);
+      const counts = { statementsTried: 0, statementsRewritten: 0, statementsConfirmed: 0, titlesTried: 0, titlesConfirmed: 0 };
+      if (sourceOk && haveText && targets.length > 0 && callsLeft-- <= 0) return;
+      if (sourceOk && haveText && targets.length > 0) {
+        const text1 = fs.readFileSync(textFile(sp, file.pmid, 1), 'utf8');
+        const text2 = fs.readFileSync(textFile(sp, file.pmid, 2), 'utf8');
+        const entries: RepairEntry[] = targets.map((t) => ({
+          i: t.index + 1,
+          type: t.it.type,
+          title: t.it.title,
+          titleObjections: t.badTitle ? [t.it.p1Title, t.it.p2Title].filter((x) => x && x.ok !== true).map((x) => x!.reason || 'title called inaccurate') : [],
+          kept: t.it.statements.filter(supportedTwice).map((s) => s.text),
+          rejected: t.rejected.map((s) => ({
+            n: s.n,
+            role: s.role,
+            text: s.text,
+            quote: s.quote,
+            objections: [s.p1, s.p2].filter((v) => v && v.verdict !== 'supported').map((v) => `${v!.verdict}: ${v!.reason || 'no reason given'}`),
+          })),
+        }));
+        counts.statementsTried = targets.reduce((n, t) => n + t.rejected.length, 0);
+        counts.titlesTried = targets.filter((t) => t.badTitle).length;
+        const out = await claudeJson(sp, 'repair', MODELS.kbExtractor, REPAIR_SYSTEM, repairPrompt({ title: file.source.title, journal: file.source.journal, year: file.source.year }, entries, text1), 16000, 'high');
+        const answers = new Map<number, any>((Array.isArray(out.statements) ? out.statements : []).filter((a: any) => typeof a?.n === 'number').map((a: any) => [a.n, a]));
+        const newTitles = new Map<number, string>((Array.isArray(out.titles) ? out.titles : []).filter((a: any) => typeof a?.i === 'number' && typeof a?.title === 'string').map((a: any) => [a.i, a.title.trim()]));
+        const tok1 = tokens(text1);
+        const tok2 = tokens(text2);
+        const rewritten = new Set<WorkStatement>();
+        const retitled = new Set<WorkItem>();
+        for (const t of targets) {
+          for (const s of t.rejected) {
+            const a = answers.get(s.n);
+            if (!a || a.action !== 'rewrite' || typeof a.text !== 'string' || typeof a.quote !== 'string') {
+              s.repair = { at, outcome: a?.action === 'drop' ? 'dropped' : 'no-answer' };
+              continue;
+            }
+            const cand = { text: a.text.trim(), quote: a.quote.trim() };
+            // The same code check as extraction, against both copies of the text, and the lengths the schema allows.
+            const problem =
+              cand.text.length > 700 || cand.quote.length > 900 || cand.quote.length < 15
+                ? 'statement or passage outside the allowed length'
+                : statementProblem(cand, tok1) || statementProblem(cand, tok2);
+            if (problem) {
+              s.repair = { at, outcome: 'failed-code', reason: problem };
+              continue;
+            }
+            s.repair = { at, outcome: 'rewritten', original: { text: s.text, quote: s.quote, p1: s.p1, p2: s.p2 } };
+            s.text = cand.text;
+            s.quote = cand.quote;
+            // Verdicts on the old wording do not carry over.
+            s.p1 = { verdict: 'no-verdict', reason: 'rewritten; not yet reviewed' };
+            s.p2 = { verdict: 'no-verdict', reason: 'rewritten; not yet reviewed' };
+            rewritten.add(s);
+          }
+          const title = newTitles.get(t.index + 1);
+          if (t.badTitle && title && title.length >= 8 && title.length <= 200 && title !== t.it.title) {
+            t.it.titleRepair = { at, original: t.it.title, p1Title: t.it.p1Title, p2Title: t.it.p2Title };
+            t.it.title = title;
+            t.it.p1Title = { ok: false, reason: 'rewritten; not yet reviewed' };
+            t.it.p2Title = { ok: false, reason: 'rewritten; not yet reviewed' };
+            retitled.add(t.it);
+          }
+        }
+        counts.statementsRewritten = rewritten.size;
+        // Both reviewers again. A retitled item is shown with every statement it would publish, so the
+        // title can be judged; statements already confirmed twice keep the verdicts they have.
+        const toReview = targets
+          .map((t) => {
+            const shown = t.it.statements.filter((s) => rewritten.has(s) || (retitled.has(t.it) && supportedTwice(s)));
+            return { index: t.index, it: t.it, item: { title: t.it.title, type: t.it.type, statements: shown.map((s) => ({ n: s.n, text: s.text, quote: s.quote })) } };
+          })
+          .filter((e) => e.item.statements.length > 0);
+        if (toReview.length > 0) {
+          const [r1, r2] = await Promise.all([reviewEntries(sp, 1, file, text1, toReview), reviewEntries(sp, 2, file, text2, toReview)]);
+          const none = { verdict: 'no-verdict', reason: 'the reviewer returned no verdict' };
+          for (const e of toReview) {
+            for (const s of e.it.statements) {
+              if (!rewritten.has(s)) continue;
+              s.p1 = r1.verdicts.get(s.n) || none;
+              s.p2 = r2.verdicts.get(s.n) || none;
+              if (supportedTwice(s)) counts.statementsConfirmed++;
+            }
+            if (retitled.has(e.it)) {
+              e.it.p1Title = r1.titles.get(e.index) || { ok: false, reason: 'the reviewer returned no verdict on the title' };
+              e.it.p2Title = r2.titles.get(e.index) || { ok: false, reason: 'the reviewer returned no verdict on the title' };
+              if (e.it.p1Title.ok && e.it.p2Title.ok) counts.titlesConfirmed++;
+            }
+          }
+        }
+      }
+      file.repair = { at, model: MODELS.kbExtractor, ...counts };
+      file.final = finalise(sp, file);
+      writeJson(itemsFile(sp, file.pmid), file);
+      log(sp, { step: 'repair', pmid: file.pmid, ...counts, published: file.final.filter(isPublishable).length });
+    } catch (err: any) {
+      log(sp, { step: 'repair', pmid: file.pmid, error: String(err?.message || err).slice(0, 300) });
+    }
+    done++;
+    if (done % 10 === 0) console.log(`[${sp}] repair: ${done}/${files.length}`);
+  });
+  const left = allFiles(sp).filter((f) => f.stage === 'pass2' && !f.repair).length;
+  console.log(`[${sp}] repair: ${done} source(s) handled${left ? `; NOT FINISHED: ${left} left, run the step again` : ''}`);
 }
 
 // ---------- step: publish ----------
@@ -741,7 +922,7 @@ Built ${now().slice(0, 10)} by \`scripts/specialty-kb/build.ts\`. This page is a
 - **Statements:** ${rows.reduce((n, r) => n + r.statementsExtracted, 0)} extracted; ${rows.reduce((n, r) => n + r.removedByCode, 0)} removed by the code check; ${rows.reduce((n, r) => n + r.statementsPublished, 0)} confirmed by both passes and published
 - **Model cost of this build:** $${cost.dollars.toFixed(2)} (estimate from token counts)
 
-How every item was confirmed: the supporting passage of each statement was found word for word in the fetched text and its numbers were found in that passage (code); Claude read each statement against the source (pass 1); the record and text were fetched again, from Europe PMC where it serves them, and a model from another vendor read each statement without seeing pass 1 (pass 2). A statement is published only if both passes called it supported. Guidelines were also checked for a newer version by both passes.
+How every item was confirmed: the supporting passage of each statement was found word for word in the fetched text and its numbers were found in that passage (code); Claude read each statement against the source (pass 1); the record and text were fetched again, from Europe PMC where it serves them, and a model from another vendor read each statement without seeing pass 1 (pass 2). A statement is published only if both passes called it supported. One that either pass rejected was rewritten once from the source, using the objection, and both passes read it again; one still rejected is left out, and its item says that statements were left out. Guidelines were also checked for a newer version by both passes.
 
 ## Sources that items were published from
 
@@ -800,6 +981,14 @@ function writeRecord() {
       p2: st.filter((x) => x.p2?.verdict === 'supported').length,
       statements: pub.reduce((n, i) => n + i.statements.length, 0),
       held: final.filter((i) => i.status === 'held').length,
+      inDispute: st.filter((x) => x.repair).length,
+      rewritten: st.filter((x) => x.repair?.outcome === 'rewritten').length,
+      rewrittenConfirmed: st.filter((x) => x.repair?.outcome === 'rewritten' && supportedTwice(x)).length,
+      retitled: files.flatMap((f) => f.items).filter((i) => i.titleRepair).length,
+      retitledConfirmed: files.flatMap((f) => f.items).filter((i) => i.titleRepair && i.p1Title?.ok === true && i.p2Title?.ok === true).length,
+      incomplete: pub.filter((i) => i.omitted).length,
+      incompleteCore: pub.filter((i) => i.omitted && ['criterion', 'threshold', 'scoring', 'item'].some((r) => i.omitted!.byRole[r])).length,
+      notRepaired: files.filter((f) => f.stage === 'pass2' && !f.repair).length,
       unfinished: files.filter((f) => f.stage !== 'pass2').length + sources.filter((x) => x.state === 'queued').length,
       cost: costOf(sp).dollars,
     };
@@ -840,6 +1029,15 @@ function writeRecord() {
     '',
     'A statement is published only when the code check passed on both fetches of the text and both reviewers called it supported, so "statements published" is smaller than either "supported" column. "Items held" are items whose source a reviewer found replaced by a newer one. The general internist has no knowledge base.',
     '',
+    '## Repair pass',
+    '',
+    'A statement that either reviewer rejected was rewritten once from the source, using the objection, then put through the code check and both reviewers again; it is published only if both now call it supported. An item whose title a reviewer rejected was given a new title and checked the same way. The two "supported" columns above count verdicts after this pass. A published item that still lacks statements its source gave says so to the specialist ("Left out in review").',
+    '',
+    '| Specialty | Statements in dispute | Rewritten | Rewritten and confirmed by both | Titles rewritten | Titles confirmed by both | Published items marked incomplete | of which missing a criterion, threshold, item or scoring rule | Sources not yet repaired |',
+    '|---|---|---|---|---|---|---|---|---|',
+    ...rows.map((r) => '| ' + [r.sp, r.inDispute, r.rewritten, r.rewrittenConfirmed, r.retitled, r.retitledConfirmed, r.incomplete, r.incompleteCore, r.notRepaired].join(' | ') + ' |'),
+    '| ' + ['**All 14**', sum((r) => r.inDispute), sum((r) => r.rewritten), sum((r) => r.rewrittenConfirmed), sum((r) => r.retitled), sum((r) => r.retitledConfirmed), sum((r) => r.incomplete), sum((r) => r.incompleteCore), sum((r) => r.notRepaired)].join(' | ') + ' |',
+    '',
   ].join('\n');
   fs.mkdirSync(DOCS, { recursive: true });
   fs.writeFileSync(path.join(DOCS, 'build-record.md'), md);
@@ -872,6 +1070,7 @@ async function run(sp: string) {
     if (left('pass1') > 0) await stepDoubleCheck(sp);
     if (left('extracted') + left('pass1') > 0) console.log(`[${sp}] NOT FINISHED: ${left('extracted')} source(s) await pass 1 and ${left('pass1')} await pass 2. Run the step again.`);
   }
+  if (STEP === 'repair') await stepRepair(sp);
   if (STEP === 'publish' || STEP === 'all') await stepPublish(sp);
   if (STEP === 'summary') writeSummary(sp, allFiles(sp).filter((f) => f.stage === 'pass2'));
   stepStatus(sp);

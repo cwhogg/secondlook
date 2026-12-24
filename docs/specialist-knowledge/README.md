@@ -20,11 +20,13 @@ The same recipe runs for every specialty (`scripts/specialty-kb/build.ts`). Noth
 | code check | The passage must be in the fetched text word for word. Every number in the statement must be in that passage, or be a label the source itself uses (a year, "panel 2") | Code (`lib/knowledge/specialty/checks.ts`) |
 | pass 1 | The PubMed record is checked for retraction and for a recorded update. For guidelines, later publications are searched for a newer version. Claude reads every statement against the source: supported, distorted or not supported | Code and Claude |
 | pass 2 | The record is looked up again in Europe PMC (same title, same year, not retracted). The text is fetched again, from Europe PMC where it serves it. A model from another vendor reads every statement without seeing pass 1. Guidelines are searched again for a newer version | Code and an OpenAI model |
+| repair | A statement or title that either pass rejected is rewritten once by Claude from the source text, with the objections in front of it. The rewrite must pass the code check on both copies of the text; then both passes read it again | Code, Claude and an OpenAI model |
 | publish | Only statements both passes called supported are kept. An item needs a real, current source and an accurate title by both passes. Published items go to the private vector index, one namespace per specialty | Code |
 
 Three points about how strict this is:
 
-- **A disagreement is not resolved in either reviewer's favour.** The statement is left out and the disagreement is logged.
+- **A disagreement is not resolved in either reviewer's favour.** A statement either reviewer rejects is rewritten once from the source, using the objection, and goes through the code check and both reviewers again (the `repair` step, added 2026-12-24 at the owner's request). If either still rejects it, it is left out. A rejected title is rewritten and re-checked the same way.
+- **An item says when it is not complete.** A published item whose source gave statements that were left out, by the code check or by a reviewer, carries a line the specialist sees: "Left out in review: 2 statements taken from this source (1 criterion, 1 threshold). This entry is not the source's full set."
 - **The two reviewers are not equally strict.** In neurology, pass 1 called 1,285 of 1,292 statements supported and pass 2 called 1,153 supported. Most rejections come from pass 2, typically for a dropped qualifier ("may" written as "does", a rule detached from its condition).
 - **Both reviewers are models.** The code check is the only part that is not.
 

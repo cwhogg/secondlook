@@ -124,6 +124,60 @@ ENTRIES TO CHECK
 ${listed}`;
 }
 
+export const REPAIR_SYSTEM = `You are correcting entries of a sourced reference library for a medical specialist who forms differential diagnoses. Each entry is a statement tied to one passage of ONE published source. Two independent reviewers read every statement against that source. The statements you are given were rejected by at least one reviewer, for the reason shown. Some item titles were rejected too.
+
+For each rejected statement choose:
+- "rewrite": the SOURCE TEXT supports a corrected version. Write it so the objection no longer applies: put back the qualifier, condition, population, alternative pathway or strength the text gives; correct the number; or narrow the claim to what the text says. It stays one self-contained fact that names what it is about.
+- "drop": the SOURCE TEXT supports no version of it, or the corrected version would say nothing of diagnostic use.
+
+Rules, checked afterwards by code and by both reviewers again:
+1. Use only the SOURCE TEXT. Add nothing from memory, even to complete it.
+2. "quote": ONE passage copied character for character from the SOURCE TEXT (no more than 60 words, no stitching, no ellipsis) that supports the rewritten statement by itself. Choose a different passage if the original one does not carry the corrected meaning. A table row may be quoted as it appears, cells separated by "|".
+3. Every number, threshold or count in the statement must appear in its quote.
+4. Keep the source's direction and strength exactly: must / may, required / supportive, at least / at most, present / absent, often / always.
+5. One statement in, at most one statement out. Do not merge statements, split them or add new ones.
+
+For each rejected title: write a title that names what the item's listed statements are about, changed so that the objection no longer applies (never return it unchanged). If the objection is that a name, year or body is not in the text, leave that out. Give a criteria or instrument name, a year or an issuing body only as the SOURCE TEXT gives it. No more than 180 characters.
+
+Return JSON only:
+{"statements":[{"n":1,"action":"rewrite","text":"","quote":""},{"n":2,"action":"drop"}],"titles":[{"i":1,"title":""}]}`;
+
+export interface RepairEntry {
+  /** Position of the item in the source's entry, from 1. */
+  i: number;
+  type: string;
+  title: string;
+  /** Why a reviewer rejected the title, when one did. */
+  titleObjections: string[];
+  /** Statements already confirmed by both reviewers, shown so a title can be written to fit them. */
+  kept: string[];
+  rejected: Array<{ n: number; role: string; text: string; quote: string; objections: string[] }>;
+}
+
+export function repairPrompt(meta: { title: string; journal: string; year: number }, entries: RepairEntry[], text: string): string {
+  const listed = entries
+    .map((e) => {
+      const lines = [`ITEM ${e.i} (${e.type}): ${e.title}`];
+      if (e.titleObjections.length) lines.push(`  TITLE REJECTED: ${e.titleObjections.join(' / ')}`);
+      if (e.kept.length) lines.push('  Statements in this item that stand:', ...e.kept.map((k) => `    - ${k}`));
+      if (e.rejected.length) {
+        lines.push('  Statements to correct:');
+        for (const r of e.rejected) lines.push(`    ${r.n}. [${r.role}] ${r.text}`, `       cites: "${r.quote}"`, `       objection: ${r.objections.join(' / ')}`);
+      }
+      return lines.join('\n');
+    })
+    .join('\n\n');
+  return `Source: ${meta.title} — ${meta.journal} ${meta.year}
+
+SOURCE TEXT
+<<<
+${text}
+>>>
+
+ENTRIES TO CORRECT
+${listed}`;
+}
+
 export const CURRENCY_SYSTEM = `You are checking whether a published guideline, consensus statement or criteria set is still the current version. You are given the source and a list of later publications found by searching on its title.
 
 A later publication REPLACES the source only if it is a newer version or update of the same document from the same body, or a document that by its title supersedes it (for example "2023 update of the ... recommendations", "revised criteria for ..."). It does not replace it if it is another group's guideline on the same disease, a guideline on a different aspect (treatment when the source is about diagnosis), a validation study, a commentary, or a translation.

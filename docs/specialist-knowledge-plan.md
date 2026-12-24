@@ -33,6 +33,19 @@ Phases 0 to 3 are built on the branch `loss-loop/specialist-knowledge` (pipeline
 
 Checked so far: the app builds, the unit tests pass, and the whole pipeline was run on two made-up cases (not benchmark cases, not visitors' cases), each both with and without the new parts. In both, the first-ranked condition was the same with and without them. That shows the parts work together. It says nothing about accuracy.
 
+### Repair pass (24 December 2026)
+
+The owner questioned decision 5 below. Checking the build's own records showed two consequences that had not been reported: 742 of the 1,774 published items had lost at least one statement to a reviewer's objection with nothing marking the gap, and 152 items had been left out entirely because a reviewer rejected the title, although they held 1,133 statements both reviewers had approved. Most objections said "distorted": the passage was right and the statement had lost a qualifier, a scope or a hedge.
+
+What was done, on the owner's word ("repair the kb"):
+
+- A `repair` step (`scripts/specialty-kb/build.ts`). Each statement that either reviewer rejected is rewritten once by Claude from the source text, with the objection in front of it; the rewrite goes through the code check on both copies of the text and then both reviewers again. It is published only if both now call it supported. Rejected titles are rewritten and re-checked the same way.
+- Every published item whose source gave statements that are not published now says so to the specialist ("Left out in review: …"), and the specialist prompt says not to read such an item as the full set.
+
+Result: 1,568 statements were in dispute; 1,532 were rewritten (14 were dropped as unsupportable, 22 rewrites failed the code check); 1,465 were confirmed by both reviewers and 67 were rejected again. All 152 titles were rewritten and 147 confirmed. Published: 1,924 items holding 15,881 statements (before: 1,773 and 13,328). 487 published items carry the "left out" line, 202 of them for a missing criterion, threshold, questionnaire item or scoring rule; that count includes statements removed by the code check, which the earlier figures did not. The repair cost about $72.57, bringing the build to about $221.97.
+
+Claude read 16 of the confirmed rewrites against their passages: 15 fixed what the objection named, and 1 replaced a criterion with its footnote caveat, losing the criterion. No clinician has reviewed any of it. The figures elsewhere in this section were written on 14 December and describe the build before this pass.
+
 ### Decisions Claude made while building (for the owner to review)
 
 | # | Decision | Why | Alternative |
@@ -41,7 +54,7 @@ Checked so far: the app builds, the unit tests pass, and the whole pipeline was 
 | 2 | A run in which **all five specialists fail now fails** | Otherwise a visitor gets a report no specialist contributed to | Keep producing a report |
 | 3 | Version numbers: **30.4.0** for the model change, **31.0.0** for this work | Keeps o3-era runs, astra runs and lookup runs apart in saved data | |
 | 4 | First reviewer is Claude (the model that also extracts), second is **gpt-6.2-sol**, blind to the first | "Confirmed by Claude, double-checked"; a different vendor for the second pass | Two non-Claude reviewers |
-| 5 | **A disagreement between reviewers removes the statement.** It is not adjudicated | The plan said disagreements are "resolved by reading the source"; removing is the cautious reading and needs no third model | A third reviewer decides |
+| 5 | **A disagreement between reviewers removes the statement.** It is not adjudicated. *Changed 2026-12-24 on the owner's word: a rejected statement or title is rewritten once and re-checked by both; see "Repair pass" below* | The plan said disagreements are "resolved by reading the source"; removing is the cautious reading and needs no third model | A third reviewer decides |
 | 6 | The number check accepts a number outside the quoted passage only as a **label the source itself uses** (a year, "panel 2") | The strict form removed 26 of 327 statements in a test, almost all for labels | Strict form |
 | 7 | Sources are **chosen by a model from PubMed's ranked candidates** | Ranking alone picked off-topic papers and missed documents titled by full name when the lead used an acronym | Ranking alone |
 | 8 | When the best source can only be read as an abstract, a **full-text companion** on the same subject is also read | Most primary guidelines are paywalled; their abstracts hold few criteria | Abstract only |

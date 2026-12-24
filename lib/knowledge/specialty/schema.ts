@@ -104,6 +104,11 @@ export const KnowledgeItemSchema = z.object({
   madeBy: z.object({ model: z.string(), at: z.string(), lead: z.string() }),
   status: z.enum(ITEM_STATUSES),
   confirmations: z.array(ConfirmationSchema),
+  /**
+   * Statements taken from the source that are not in `statements`, because the code check or a
+   * reviewer rejected them. An item with any is not the source's full set.
+   */
+  omitted: z.object({ total: z.number().int().min(1), byRole: z.record(z.string(), z.number().int()) }).optional(),
 });
 export type KnowledgeItem = z.infer<typeof KnowledgeItemSchema>;
 
@@ -116,6 +121,8 @@ export interface PublishedItem {
   appliesTo: string[];
   /** The statements, one per line, each prefixed with its role. */
   text: string;
+  /** Set when statements from the source were left out in review, so the specialist does not read the item as complete. */
+  incomplete?: string;
   /** "Aringer M et al., Arthritis Rheumatol 2019 (EULAR/ACR) · PMID 31385462 · guideline" */
   sourceLabel: string;
   sourceUrl: string;
@@ -138,6 +145,15 @@ export function sourceLabel(s: KnowledgeSource): string {
   return `${s.title.replace(/\.$/, '')} — ${s.journal} ${s.year}${body} · PMID ${s.pmid} · ${s.tier}${s.textKind === 'abstract' ? ' · abstract only' : ''}`;
 }
 
+/** What a specialist is told about an item that lost statements in review. */
+export function incompleteNote(omitted: { total: number; byRole: Record<string, number> }): string {
+  const roles = Object.entries(omitted.byRole)
+    .sort((x, y) => y[1] - x[1])
+    .map(([role, n]) => `${n} ${role}`)
+    .join(', ');
+  return `Left out in review: ${omitted.total} statement${omitted.total === 1 ? '' : 's'} taken from this source (${roles}). This entry is not the source's full set.`;
+}
+
 export function toPublished(item: KnowledgeItem): PublishedItem {
   if (!isPublishable(item)) throw new Error(`Item ${item.id} is not confirmed twice and cannot be published`);
   return {
@@ -147,6 +163,7 @@ export function toPublished(item: KnowledgeItem): PublishedItem {
     title: item.title,
     appliesTo: item.appliesTo,
     text: item.statements.map((s) => `- [${s.role}] ${s.text}`).join('\n'),
+    ...(item.omitted ? { incomplete: incompleteNote(item.omitted) } : {}),
     sourceLabel: sourceLabel(item.source),
     sourceUrl: item.source.url,
     year: item.source.year,

@@ -147,7 +147,7 @@ export function renderKnowledge(items: PublishedItem[], firstNumber = 1): string
   return items
     .map(
       (it, i) =>
-        `[K${firstNumber + i}] ${it.title} — ${ITEM_TYPE_LABEL[it.type]}\nApplies to: ${it.appliesTo.join('; ')}\nSource: ${it.sourceLabel}\n${it.text}`,
+        `[K${firstNumber + i}] ${it.title} — ${ITEM_TYPE_LABEL[it.type]}\nApplies to: ${it.appliesTo.join('; ')}\nSource: ${it.sourceLabel}\n${it.incomplete ? `${it.incomplete}\n` : ''}${it.text}`,
     )
     .join('\n\n');
 }

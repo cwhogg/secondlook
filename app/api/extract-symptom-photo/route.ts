@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { randomUUID } from "crypto"
-import { MODELS, openaiLimits } from "@/lib/models"
+import { MODELS, openaiLimits, openaiReasoningOff } from "@/lib/models"
 
 // Symptom-photo extractor: the user uploads a photo of a visible finding
 // on their own body (rash, lesion, eye redness, swelling, joint deformity,
@@ -114,6 +114,7 @@ Description guidelines (when classification is "symptom_photo"):
           },
         ],
         ...openaiLimits(MODELS.documentVision, 600, 0.1),
+        ...openaiReasoningOff(MODELS.documentVision),
       }),
     })
 

@@ -6,7 +6,7 @@ AI-powered rare disease diagnostic tool. Patients input symptoms through a multi
 
 - **Framework**: Next.js 14 (App Router) + React 19 + TypeScript
 - **Styling**: Tailwind CSS + Radix UI (shadcn/ui)
-- **AI**: OpenAI API and Anthropic API. Every model id lives in `lib/models.ts` — change models there, never inline. Currently: gpt-6.3-astra (specialists, critic; o3 until OpenAI shut it down on 2026-12-11, swapped without a benchmark because none was possible), gpt-5.4-mini (symptom parsing, triage, report), gpt-4.1 (document/photo reading, integrative specialists), Claude Opus 5.5 (evaluator, synthesizer, finalizer, common-explanations review, integrative synthesis), Claude Sonnet 5.5 (broadener, narrative merger, clarifier, test harness, assistant planner). The assistant writes with Claude Opus 5.5 and is checked by gpt-4.1
+- **AI**: OpenAI API and Anthropic API. Every model id lives in `lib/models.ts` — change models there, never inline. Currently: gpt-6.3-astra (specialists, critic; o3 until OpenAI shut it down on 2026-12-11, swapped without a benchmark because none was possible), gpt-5.4-mini (symptom parsing, triage, report, integrative specialists), gpt-6-luna with reasoning off (document/photo reading), Claude Opus 5.5 (evaluator, synthesizer, finalizer, common-explanations review, integrative synthesis), Claude Sonnet 5.5 (broadener, narrative merger, clarifier, test harness, assistant planner). The assistant writes with Claude Opus 5.5 and is checked by gpt-6.2-sol. gpt-4.1 was replaced in all three roles on 2026-12-24, ahead of its shutdown on 2027-01-14
 - **Content**: MDX blog/FAQ system with gray-matter frontmatter
 - **Validation**: Zod
 - **Deployment**: Vercel
@@ -155,6 +155,8 @@ Answer flow, `lib/assistant/answer.ts`:
 4. **Code check** (`checks.ts`, tests in `checks.test.ts`): a statement needs a real citation of the right type; every number must appear in a cited item; uncited statements may not carry numbers or outcome/treatment claims.
 5. **Model check** (`assistantChecker`, a different vendor's model from the writer): reads each statement against its cited text; unsupported ones are removed, and so are one-sided ones (part of a result reported when the same text gives another part that changes the picture). If this check cannot run, no answer is shown.
 
+The checker is much stricter since it moved from gpt-4.1 to gpt-6.2-sol (2026-12-24). On the same 70 statements from twelve made-up questions, gpt-4.1 called 69 supported; gpt-6.2-sol removed 10 to 12 of the 58 that state what sources say, mostly for a result described more favourably or more broadly than its source. Expect answers and the report's sourced section to be about a fifth shorter. The blog's guide checker uses the same model and also flags more than gpt-4.1 did, so fewer guides may pass.
+
 Rules that must hold:
 - **Nothing about a condition, variant, test or treatment is stated from model memory.** No lookup result → "not established".
 - **Lookups carry medical terms only**, never the visitor's narrative.
@@ -175,6 +177,12 @@ On Vercel a server function can be suspended as soon as its response is sent, an
 What reaches Sentry: uncaught errors in pages and routes, a failed analysis (`app/api/analyze-patient-v2/route.ts` reports it, because the route catches the error itself), failures the waiting screen shows, and the daily model check's alerts. `/api/admin/sentry-test` (admin only) throws on purpose to check the server side.
 
 Rules that must hold, all in `lib/monitoring/sentry-scrub.ts` (tests in `sentry-scrub.test.ts`): no request bodies, cookies, headers other than the browser type, or query strings; no log lines in the trail; no performance traces (they would carry lookup addresses with their search terms); no session replay (the screens show health information); `sendDefaultPii` stays false. A report is tagged with the run id. Sentry is listed in the privacy policy; keep the two in step.
+
+### Daily model check
+
+`/api/cron/model-check` (daily, `vercel.json`) sends a tiny request to every model in `lib/models.ts`. It emails the owner at `ALERT_EMAIL` (through Resend) when a model is failing (every day until fixed), when an announced shutdown in `MODEL_SHUTDOWNS` (`lib/models.ts`) is within 30 days (weekly, then daily in the last week), and when a provider lists a model it did not list on the previous check (`modelcheck:known` in Upstash). Failures also go to the server log and Sentry. Rules in `lib/monitoring/model-watch.ts` (tests in `model-watch.test.ts`).
+
+It does not judge whether a newer model suits a stage better: that takes a benchmark run. When a provider announces a shutdown date, add it to `MODEL_SHUTDOWNS`. The email was added 2026-12-24 after o3's shutdown was caught by this check for 13 days and reached nobody.
 
 ### Pages about the product, and content written to be quoted
 
@@ -266,6 +274,7 @@ node --test --experimental-strip-types lib/assistant/pubmed-rank.test.ts  # whic
 node --test --experimental-strip-types lib/results/related-groups.test.ts # related-conditions grouping on the results page
 node --test --experimental-strip-types lib/assistant/drug-names.test.ts   # one drug label per active ingredient
 node --test --experimental-strip-types lib/monitoring/sentry-scrub.test.ts # what an error report may carry
+node --test --experimental-strip-types lib/monitoring/model-watch.test.ts # when the daily model check emails the owner
 node --test --experimental-strip-types lib/admin/visit-source.test.ts     # where a visitor came from (runs table)
 node --test --experimental-strip-types lib/admin/ai-agents.test.ts        # which AI readers are counted, and the roll-up
 node --test --experimental-strip-types lib/indexnow.test.ts               # a page is reported to Bing once per change

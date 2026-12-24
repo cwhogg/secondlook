@@ -2,14 +2,14 @@ import { type NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { randomUUID } from "crypto"
 import type { LabResult } from "@/lib/types/index"
-import { MODELS, openaiLimits } from "@/lib/models"
+import { MODELS, openaiLimits, openaiReasoningOff } from "@/lib/models"
 
 // Mirrors /api/extract-document but returns a structured LabResult[] instead
 // of free-form text. Client pre-processes PDFs to page-images and compresses
 // raw images the same way (in components/lab-upload.tsx), so this route
 // accepts the same image payload shape.
 //
-// Vision-capable model (gpt-4.1) with function-call structured output —
+// Vision-capable model (MODELS.documentVision) with function-call structured output —
 // schema-constrained JSON rather than freeform parsing.
 export const maxDuration = 60
 
@@ -158,6 +158,7 @@ Process every page in order. Within a single report, the dateDrawn and labName a
           },
         ],
         ...openaiLimits(MODELS.documentVision, 8000, 0.1),
+        ...openaiReasoningOff(MODELS.documentVision),
         tool_choice: { type: "function", function: { name: "report_lab_results" } },
         tools: [
           {

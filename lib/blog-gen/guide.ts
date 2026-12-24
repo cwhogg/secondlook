@@ -65,7 +65,8 @@ Return JSON only: {"violations":[{"sentence":"the sentence, quoted exactly","why
 
 class GuideChecker extends BaseAgent {
   constructor() {
-    super({ name: "guide-checker", model: MODELS.assistantChecker, temperature: 0, maxTokens: 2000, systemPrompt: CHECKER_PROMPT })
+    // The limit covers the model's reasoning as well as its findings.
+    super({ name: "guide-checker", model: MODELS.assistantChecker, temperature: 0, maxTokens: 8000, reasoningEffort: "low", systemPrompt: CHECKER_PROMPT })
   }
   run(prompt: string) {
     return this.callPlain(prompt)

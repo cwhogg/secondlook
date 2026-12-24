@@ -43,6 +43,19 @@ async function send(to: string, subject: string, text: string): Promise<boolean>
   }
 }
 
+/**
+ * An operational alert to the site owner, at the address in ALERT_EMAIL.
+ * Returns false when no address or no Resend key is set.
+ */
+export function sendOwnerAlert(subject: string, text: string): Promise<boolean> {
+  const to = process.env.ALERT_EMAIL;
+  if (!to) {
+    console.warn('[email] ALERT_EMAIL not set; not sending:', subject);
+    return Promise.resolve(false);
+  }
+  return send(to, subject, text);
+}
+
 export function sendPasswordReset(to: string, token: string): Promise<boolean> {
   const link = `${siteUrl()}/reset-password?token=${encodeURIComponent(token)}`;
   return send(

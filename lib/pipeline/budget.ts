@@ -13,6 +13,7 @@ const MODEL_COSTS: Record<string, { input: number; output: number }> = {
   'gpt-5.4-mini': { input: 0.075, output: 0.45 },
   'gpt-5.5': { input: 0.5, output: 3.0 },
   // 2026-12-13, from OpenAI's model pages ($ per 1M: sol 2 / 10, astra 8 / 40).
+  'gpt-6-luna': { input: 0.01, output: 0.05 },
   'gpt-6.2-sol': { input: 0.2, output: 1.0 },
   'gpt-6.3-astra': { input: 0.8, output: 4.0 },
   'claude-opus-5-5': { input: 0.4, output: 2.0 },

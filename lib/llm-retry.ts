@@ -16,6 +16,12 @@ export interface ResilienceOptions {
   maxRetries?: number;
   /** Per-attempt timeout in ms before the request is aborted. Default 120s. */
   timeoutMs?: number;
+  /**
+   * Try again after a timeout. Default true (a stalled connection usually works the second time).
+   * Set false for reasoning-model calls: one that ran out of time is slow on this input, and the
+   * same request takes as long again.
+   */
+  retryOnTimeout?: boolean;
   /** Label for logs. */
   label?: string;
   /** Called before each retry sleep. */
@@ -69,7 +75,7 @@ export async function fetchWithResilience(
   init: RequestInit,
   opts: ResilienceOptions = {},
 ): Promise<Response> {
-  const { maxRetries = 3, timeoutMs = 120_000, label = 'llm', onRetry } = opts;
+  const { maxRetries = 3, timeoutMs = 120_000, label = 'llm', onRetry, retryOnTimeout = true } = opts;
   let lastErr: any;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -97,7 +103,8 @@ export async function fetchWithResilience(
       // timeout message so isRetryableError classifies it correctly.
       const e = controller.signal.aborted && controller.signal.reason ? controller.signal.reason : err;
       lastErr = e;
-      if (attempt < maxRetries) {
+      const timedOut = controller.signal.aborted;
+      if (attempt < maxRetries && (retryOnTimeout || !timedOut)) {
         const delay = backoffMs(attempt);
         onRetry?.({ attempt, error: e?.message, delayMs: delay });
         await sleep(delay);

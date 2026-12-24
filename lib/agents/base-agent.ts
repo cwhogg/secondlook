@@ -80,10 +80,15 @@ export abstract class BaseAgent {
    * 5xx, overload, and network errors / timeouts). Delegates to the shared
    * resilience helper so OpenAI and Anthropic calls share one policy.
    */
-  private async fetchWithRetry(url: string, init: RequestInit, maxRetries = 3): Promise<Response> {
+  private async fetchWithRetry(url: string, init: RequestInit, maxRetries = 3, timeoutMs = 150_000): Promise<Response> {
     return fetchWithResilience(url, init, {
       maxRetries,
-      timeoutMs: 150_000, // reasoning models (o3) can run long per call
+      timeoutMs,
+      // A reasoning call that runs out of time is slow on this case, and asking again takes as long.
+      // Measured 2026-12-24 on gpt-6.3-astra: in 4 of 22 benchmark cases the general internist timed
+      // out four times in a row (ten minutes), which took the run past the 800-second limit of the
+      // live route. Rate limits, server errors and dropped connections are still retried.
+      retryOnTimeout: !this.isReasoningModel(),
       label: `openai:${this.config.model}`,
       onRetry: (info) =>
         this.log(
@@ -136,6 +141,8 @@ export abstract class BaseAgent {
     this.log('USER_PROMPT', userPrompt);
     this.log('TOOLS', JSON.stringify(tools.map((t: any) => t.function?.name || t.name || 'unknown')));
 
+    // One call that writes the whole answer: a reasoning model gets five minutes, once (see fetchWithRetry).
+    const singleCallTimeoutMs = reasoning ? 300_000 : 150_000;
     const response = await this.fetchWithRetry(
       useResponses ? 'https://api.openai.com/v1/responses' : 'https://api.openai.com/v1/chat/completions',
       {
@@ -145,7 +152,7 @@ export abstract class BaseAgent {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(useResponses ? toResponsesRequest(requestBody) : requestBody),
-    });
+    }, 3, singleCallTimeoutMs);
 
     if (!response.ok) {
       const errorText = await response.text();

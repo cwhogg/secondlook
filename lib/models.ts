@@ -12,11 +12,14 @@
 export const MODELS = {
   // ---- Diagnostic pipeline (BENCHMARK) ----
   triage: 'gpt-5.4-mini',
-  // o3 stays for the output-heavy OpenAI stages: measured 2026-11-21 at
-  // 188 tok/s vs gpt-5.5's 39 — on gpt-5.5 specialists took 130-150s each
-  // and a full run blew Vercel's 800s limit. Revisit when gpt-5.x is faster.
-  specialist: 'o3',
-  critic: 'o3',
+  // OpenAI shut o3 down on 2026-12-11 (every specialist and the critic failed
+  // until this change). gpt-6.3-astra is OpenAI's top reasoning model, priced
+  // about as o3 was; measured 2026-12-13 on one specialist prompt at 36-43s
+  // (o3's median was 42s). gpt-6.2-sol, the replacement OpenAI names for o3,
+  // took 66s on the same prompt at a quarter of the price. NOT benchmarked:
+  // no ranking comparison against o3 is possible now that o3 is gone.
+  specialist: 'gpt-6.3-astra',
+  critic: 'gpt-6.3-astra',
   broadener: 'claude-sonnet-5-5',
   claudeEvaluator: 'claude-opus-5-5',
   claudeSynth: 'claude-opus-5-5',
@@ -53,7 +56,9 @@ export const MODELS = {
 
   // ---- PINNED measuring stick ----
   grader: 'claude-opus-4-7',
-  baselineOpenAI: 'o3',
+  // Was o3 until its shutdown on 2026-12-11. Single-shot baselines recorded
+  // before then are o3's and are not comparable with new ones.
+  baselineOpenAI: 'gpt-6.3-astra',
   baselineClaude: 'claude-opus-4-7',
 } as const;
 
@@ -79,7 +84,9 @@ export function openaiStyle(model: string): OpenAIStyle {
   if (/^o\d/.test(model)) {
     return { reasoning: true, tokenParam: 'max_completion_tokens', toolsWithEffortNeedResponsesApi: false };
   }
-  if (/^gpt-5\.5/.test(model)) {
+  // gpt-6.x (verified 2026-12-13 on gpt-6.2-sol and gpt-6.3-astra): same rule as gpt-5.5 —
+  // "Function tools with reasoning_effort are not supported ... in /v1/chat/completions".
+  if (/^gpt-5\.5/.test(model) || /^gpt-6/.test(model)) {
     return { reasoning: true, tokenParam: 'max_completion_tokens', toolsWithEffortNeedResponsesApi: true };
   }
   if (/^gpt-5/.test(model)) {

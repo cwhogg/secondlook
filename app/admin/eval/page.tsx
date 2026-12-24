@@ -81,9 +81,9 @@ const TAB_LABEL: Record<EvalTab, string> = {
 }
 
 const TAB_SUBTITLE: Record<EvalTab, string> = {
-  runevals: "Run the same cases across SecondLook, OpenAI o3, and Claude opus-4-7 in parallel. Cases where any model errors are skipped entirely so each row in the comparison table uses the same denominator.",
+  runevals: "Run the same cases across SecondLook, an OpenAI single-shot baseline, and Claude opus-4-7 in parallel. Cases where any model errors are skipped entirely so each row in the comparison table uses the same denominator.",
   secondlook: "Run real clinical vignettes from the Phenopacket2Prompt dataset through the full SecondLook diagnostic pipeline.",
-  openai: "Send each vignette verbatim to OpenAI's top reasoning model (o3, reasoning effort high) and ask for the top 5 differential diagnoses. No pipeline, no KB.",
+  openai: "Send each vignette verbatim to OpenAI's top reasoning model (o3 until its shutdown on 11 Dec 2026, gpt-6.3-astra since; reasoning effort high) and ask for the top 5 differential diagnoses. No pipeline, no KB.",
   claude: "Send each vignette verbatim to Anthropic's top model (claude-opus-4-7) and ask for the top 5 differential diagnoses. No pipeline, no KB.",
 }
 
@@ -91,7 +91,7 @@ const tabOf = (tc: TestCase): ModelTab => (tc.evalRunMode as ModelTab) ?? "secon
 
 const MODEL_DISPLAY: Record<ModelTab, string> = {
   secondlook: "SecondLook",
-  openai: "OpenAI o3",
+  openai: "OpenAI single-shot",
   claude: "Claude opus-4-7",
 }
 
@@ -677,7 +677,7 @@ export default function EvalPage() {
     setIsRunning(true)
     setPipelineEvents([])
     setProgressPercent(0)
-    setExtractionStatus(`Calling ${model === "openai" ? "OpenAI (o3)" : "Claude (opus-4-7)"} ...`)
+    setExtractionStatus(`Calling ${model === "openai" ? "OpenAI" : "Claude (opus-4-7)"} ...`)
 
     patchCase(testId, {
       status: "running",
@@ -1541,7 +1541,7 @@ export default function EvalPage() {
               <StepIndicator
                 label={
                   activeTab === "openai"
-                    ? "OpenAI (o3)"
+                    ? "OpenAI"
                     : activeTab === "claude"
                       ? "Claude (opus-4-7)"
                       : "Pipeline"

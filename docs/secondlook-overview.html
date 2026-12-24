@@ -870,7 +870,7 @@
         <!-- 3 Specialists -->
         <div class="tile openai">
           <div class="tile-head"><span class="t-num">3</span><span class="t-name">Specialists ×5</span></div>
-          <div class="t-model">o3 high · parallel</div>
+          <div class="t-model">gpt-6.3-astra high · parallel</div>
           <div class="t-block"><div class="t-lbl in">In</div><ul class="t-list"><li>Case + KB candidates</li></ul></div>
           <div class="spec-lanes">
             <div class="spec-lane anchor">Geneticist (anchor)</div>
@@ -940,7 +940,7 @@
         <!-- 7 o3 critic -->
         <div class="tile openai">
           <div class="tile-head"><span class="t-num">7</span><span class="t-name">o3 critic</span></div>
-          <div class="t-model">o3 high</div>
+          <div class="t-model">gpt-6.3-astra high</div>
           <div class="t-block"><div class="t-lbl in">In</div><ul class="t-list"><li>Claude ranking + case</li></ul></div>
           <div class="t-block"><div class="t-lbl out">Out</div><ul class="t-list"><li>promote / demote</li><li>add / merge / flag-gap</li><li>w/ cited evidence</li></ul></div>
         </div>
@@ -1111,7 +1111,7 @@
       <div class="detail-step-head">
         <span class="detail-num">3</span>
         <span class="detail-name">Specialist consultation — 5 agents in parallel</span>
-        <span class="detail-tags"><span class="tag tag-openai">o3 high · ×5</span></span>
+        <span class="detail-tags"><span class="tag tag-openai">gpt-6.3-astra high · ×5</span></span>
       </div>
       <div class="detail-body">
         <div class="detail-cell detail-in"><div class="detail-lbl">Input per specialist</div><ul><li>Patient case</li><li>Reranked KB candidates relevant to this specialty</li><li>(General internist receives <em>no</em> KB candidates — by design)</li></ul></div>
@@ -1171,7 +1171,7 @@
       <div class="detail-step-head">
         <span class="detail-num">7</span>
         <span class="detail-name">o3 critic — second opinion</span>
-        <span class="detail-tags"><span class="tag tag-openai">o3 high</span></span>
+        <span class="detail-tags"><span class="tag tag-openai">gpt-6.3-astra high</span></span>
       </div>
       <div class="detail-body">
         <div class="detail-cell detail-in"><div class="detail-lbl">Input</div><ul><li>Claude's full ranking</li><li>Patient case + KB candidates</li></ul></div>
@@ -1498,7 +1498,7 @@
         <div class="stage-title">Specialists <span class="sub">— 5 domain agents in parallel</span></div>
       </div>
       <div class="stage-tags">
-        <span class="tag tag-openai">o3 high</span>
+        <span class="tag tag-openai">gpt-6.3-astra high</span>
       </div>
     </div>
     <div class="stage-body">
@@ -1588,11 +1588,11 @@
         <div class="stage-title">o3 critic <span class="sub">— second-opinion challenge to the ranking</span></div>
       </div>
       <div class="stage-tags">
-        <span class="tag tag-openai">o3 high</span>
+        <span class="tag tag-openai">gpt-6.3-astra high</span>
       </div>
     </div>
     <div class="stage-body">
-      <p>OpenAI o3 reviews Claude's ranking and emits structured critique suggestions: <code>promote</code>, <code>demote</code>, <code>reorder</code>, <code>merge</code>, <code>flag-gap</code>, or <code>add</code>. Each suggestion carries cited patient evidence and a confidence score. The <code>add</code> action — proposing a new diagnosis not in Claude's draft — is gated on a minimum confidence floor.</p>
+      <p>OpenAI gpt-6.3-astra (o3 until its shutdown on 11 Dec 2026; the stage keeps its old name) reviews Claude's ranking and emits structured critique suggestions: <code>promote</code>, <code>demote</code>, <code>reorder</code>, <code>merge</code>, <code>flag-gap</code>, or <code>add</code>. Each suggestion carries cited patient evidence and a confidence score. The <code>add</code> action — proposing a new diagnosis not in Claude's draft — is gated on a minimum confidence floor.</p>
       <div class="stage-meta">
         <span><span class="label">Files:</span> <code>lib/agents/o3-critic.ts</code></span>
       </div>

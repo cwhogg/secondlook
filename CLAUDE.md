@@ -6,7 +6,7 @@ AI-powered rare disease diagnostic tool. Patients input symptoms through a multi
 
 - **Framework**: Next.js 14 (App Router) + React 19 + TypeScript
 - **Styling**: Tailwind CSS + Radix UI (shadcn/ui)
-- **AI**: OpenAI API and Anthropic API. Every model id lives in `lib/models.ts` — change models there, never inline. Currently: o3 (specialists, critic), gpt-5.4-mini (symptom parsing, triage, report), gpt-4.1 (document/photo reading, integrative specialists), Claude Opus 5.5 (evaluator, synthesizer, finalizer, common-explanations review, integrative synthesis), Claude Sonnet 5.5 (broadener, narrative merger, clarifier, test harness, assistant planner). The assistant writes with Claude Opus 5.5 and is checked by gpt-4.1
+- **AI**: OpenAI API and Anthropic API. Every model id lives in `lib/models.ts` — change models there, never inline. Currently: gpt-6.3-astra (specialists, critic; o3 until OpenAI shut it down on 2026-12-11, swapped without a benchmark because none was possible), gpt-5.4-mini (symptom parsing, triage, report), gpt-4.1 (document/photo reading, integrative specialists), Claude Opus 5.5 (evaluator, synthesizer, finalizer, common-explanations review, integrative synthesis), Claude Sonnet 5.5 (broadener, narrative merger, clarifier, test harness, assistant planner). The assistant writes with Claude Opus 5.5 and is checked by gpt-4.1
 - **Content**: MDX blog/FAQ system with gray-matter frontmatter
 - **Validation**: Zod
 - **Deployment**: Vercel
@@ -94,7 +94,7 @@ Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `
 
 ## Diagnostic Pipeline (V2)
 
-`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 30.3.1). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
+`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 30.4.0; 30.4.0 is 30.3.1 with the specialists and critic on gpt-6.3-astra after o3's shutdown). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
 
 | # | Stage | Model role (`lib/models.ts`) | Purpose | On failure |
 |---|-------|------------------------------|---------|------------|
@@ -102,7 +102,7 @@ Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `
 | 0 | Lab-derived symptoms | code | Abnormal lab values become symptoms | — |
 | 1 | Triage + KB retrieval | triage | Body systems, ranking of 15 specialist types, top-75 KB candidates (Upstash Vector when configured) | run fails |
 | 2 | Panel selection | code | Always 5: geneticist + general-internist + top 3 from triage | — |
-| 3 | Specialists ×5 (parallel) | specialist | Hypotheses with evidence, tests, clarifying-question candidates. Internist sees no KB profiles | failed specialist dropped |
+| 3 | Specialists ×5 (parallel) | specialist | Hypotheses with evidence, tests, clarifying-question candidates. Internist sees no KB profiles | failed specialist dropped; run fails if all five fail |
 | 4 | Canonicalize → dedup → broaden → KB attach | code + broadener | Standard names, merged duplicates, 2–4 extra rare candidates, criteria attached | broadener skipped |
 | 5 | Evidence evaluation | claudeEvaluator | Criteria-grounded scores where a KB profile exists, reasoning-evaluated otherwise | run fails |
 | 6 | Synthesis | claudeSynth | First full ranking, consensus, gaps, ruled-out common conditions | run fails |

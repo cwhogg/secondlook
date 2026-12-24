@@ -267,6 +267,13 @@ export class DiagnosticPipeline {
         clearInterval(specHeartbeat);
       }
 
+      // No specialist answered: stop. Carrying on would rank only the broadener's two to four
+      // candidates and show the visitor a report with no specialist behind it, which is what
+      // happened after o3 was shut down on 2026-12-11 and nobody was told.
+      if (specialistResults.length === 0) {
+        throw new Error(`All ${selectedSpecialties.length} specialists failed: ${(failedSpecialists[0]?.error || 'unknown').slice(0, 200)}`);
+      }
+
       log("orch.stage.specialists.done", {
         durationMs: Date.now() - specialistStart,
         succeeded: specialistResults.length,
@@ -1038,7 +1045,8 @@ export class DiagnosticPipeline {
         lowConfidenceWarning,
         pipelineMetadata: {
           commonReview: commonReview ?? undefined,
-          pipelineVersion: '30.3.1',
+          // 30.4.0: specialists and critic moved from o3 (shut down 2026-12-11) to gpt-6.3-astra. No other change.
+          pipelineVersion: '30.4.0',
           stages,
           totalDurationMs: Date.now() - pipelineStart,
           totalTokensUsed: budgetSummary.totalTokens,

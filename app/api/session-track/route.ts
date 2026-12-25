@@ -66,6 +66,7 @@ const formPatchSchema = z
     labResultCount: z.number().int().min(0).max(500).optional(),
     photoCount: z.number().int().min(0).max(50).optional(),
     hasClarifications: z.boolean().optional(),
+    historyNotices: z.array(z.string().max(40)).max(5).optional(),
   })
   .optional();
 

@@ -36,6 +36,8 @@ interface TrackEventOpts {
     labResultCount?: number;
     photoCount?: number;
     hasClarifications?: boolean;
+    /** Which history notices the Review step showed (lib/intake/history-check.ts). */
+    historyNotices?: string[];
     mode?: 'test' | 'real';
   };
   analysis?: {

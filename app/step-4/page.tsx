@@ -8,6 +8,7 @@ import { IntakeBreadcrumb } from "@/components/intake-breadcrumb"
 import { trackEvent } from "@/lib/session-tracker"
 import { mapSingleSymptom } from "@/lib/symptom-parser"
 import { composeAge } from "@/lib/age"
+import { historyNotices, type HistoryNotice, type ReportCheck } from "@/lib/intake/history-check"
 import { ArrowLeft, ArrowRight, CheckCircle, Loader2, Sparkles } from "lucide-react"
 import type { ExtractedSymptomPhoto } from "@/components/symptom-photo-upload"
 
@@ -52,6 +53,8 @@ export default function Step4() {
   const [extractError, setExtractError] = useState<string | null>(null)
   const [extracted, setExtracted] = useState<ExtractedPreview[]>([])
   const [excluded, setExcluded] = useState<string[]>([])
+  // Advice about a history that will give a weak analysis (lib/intake/history-check.ts). Never blocks.
+  const [notices, setNotices] = useState<HistoryNotice[]>([])
   const [photoCount, setPhotoCount] = useState(0)
   const [labCount, setLabCount] = useState(0)
 
@@ -127,6 +130,16 @@ export default function Step4() {
           return
         }
 
+        // Asked beside the symptom reading, about the visitor's own text only: does it hold a test
+        // report whose results cannot be told from the text? A failure just means no notice.
+        const reportCheck: Promise<ReportCheck | null> = fetch("/api/intake-check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: parsedStep2.primaryConcern || "" }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+
         const res = await fetch("/api/parse-symptoms", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -170,6 +183,11 @@ export default function Step4() {
           }
         })
         setExtracted(previews)
+        // The review is not held up for the report check: its notice is added when it answers.
+        setNotices(historyNotices(previews.length, null))
+        reportCheck.then((report) => {
+          if (!cancelled && report) setNotices(historyNotices(previews.length, report))
+        })
 
         const exc: string[] = Array.isArray(data.excludedFindings)
           ? data.excludedFindings
@@ -241,6 +259,8 @@ export default function Step4() {
           medicalTerm: s.medicalTerm || undefined,
         })),
         hasClarifications: (formData.clarifications || "").trim().length > 0,
+        // Which history notices were on screen, so their effect can be measured.
+        historyNotices: notices.map((n) => n.kind),
       },
     })
     router.push("/step-5")
@@ -325,6 +345,34 @@ export default function Step4() {
                       )}
                     </div>
                   )}
+                  {notices.map((n) => (
+                    <div
+                      key={n.kind}
+                      role="status"
+                      className="bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900"
+                    >
+                      {n.kind === "report-unclear" ? (
+                        <>
+                          <span className="font-semibold">We could not read the results in your {n.reportKind || "test report"}.</span>{" "}
+                          Reports often mark results with highlighting or colour, which is lost when a
+                          report is read as text, so we cannot tell which results were positive. Please
+                          type the results in the box below, for example which tests were positive and
+                          which were negative.
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-semibold">
+                            We could read only {n.findings === 1 ? "one symptom" : `${n.findings} symptoms`} from your history.
+                          </span>{" "}
+                          The analysis compares your findings with the diagnostic criteria for each
+                          condition, so a short history gives a weak result. If you can, add more in
+                          the box below: when each symptom started and how it has changed, what has
+                          been tested and what the results were, and anything that runs in your family.
+                          You can also submit as it is.
+                        </>
+                      )}
+                    </div>
+                  ))}
                   {excluded.length > 0 && (
                     <div className="text-xs text-gray-600">
                       Also flagged as <span className="font-semibold">explicitly excluded</span>:{" "}

@@ -47,6 +47,7 @@ app/
     analyze-integrative-v1/   # Integrative pipeline
     get-analysis/             # Resume polling by requestId
     parse-symptoms/           # Narrative → symptoms + findings reported absent
+    intake-check/             # Review step: is there a test report whose results cannot be read? (advice only)
     extract-document/ extract-labs/ extract-symptom-photo/
     umls-search/ consent/ feedback/ session-track/ generate-pdf/ generate-integrative-pdf/
     admin/                    # Admin APIs call requireAdmin() (exceptions listed under Conventions)
@@ -200,6 +201,15 @@ Added 2026-12-11 after the visit records showed AI assistants (ChatGPT mainly) s
 - **What AI assistants and crawlers fetch**: `middleware.ts` runs on every page request; when the User-Agent names a known AI reader (`lib/admin/ai-agents.ts`: an assistant fetching for a live question, an AI search index, a training crawler, or a search engine) it adds one to a daily counter (`aifetch:<day>`, `lib/admin/ai-fetch-store.ts`, kept 100 days). Only the reader's name and the page are stored. The name is self-declared and not verified. Shown on `/admin/sessions`. The same middleware still gates `/admin/*`; keep the `/admin/login` exception.
 - **IndexNow**: `/api/cron/indexnow` (daily) tells Bing which pages are new or changed (`lib/indexnow.ts`; sent markers in `indexnow:sent`). The key file in `public/` is public by design.
 
+### History notices on the Review step
+
+Added 2026-12-25 (owner's request) after a real run whose history was one sentence plus a lab report that marked its results by highlighting: it was read into three general findings, no ranked condition met a single criterion, and nothing had told the visitor why. Two notices on `/step-4`, both advice only:
+
+- **Few findings**: code alone. Shown when the history was read into three symptoms or fewer (`FEW_FINDINGS`; three is a judgement, not a measurement).
+- **A test report whose results cannot be told from the text**: one small model call, `/api/intake-check` (`MODELS.intakeCheck`), run beside the symptom reading on the visitor's own text. It answers only whether the text holds such a report; the visitor is then asked to type the results in the clarifications box. Histories under 400 characters are not sent. A failed call means no notice.
+
+Rules and tests are in `lib/intake/history-check.ts`. **The symptom reading (`/api/parse-symptoms`) and the pipeline are deliberately untouched**, so the benchmark cannot change; do not fold this question into the parse prompt without a benchmark run. The notices never block submitting and never enter a prompt. Which notices were shown is kept with the visit record (`form.historyNotices`) so their effect can be measured. Checked on four made-up histories and once on screen; not measured on real visitors.
+
 ### Low-confidence flag
 
 After finalization the orchestrator sets `lowConfidenceWarning` when all top-5 scores are < 40, consensus is weak/divergent, or reliability is low. It only drives a banner on the results page; nothing is injected into prompts.
@@ -321,6 +331,7 @@ node --test --experimental-strip-types lib/knowledge/specialty/checks.test.ts # 
 node --test --experimental-strip-types lib/knowledge/catalogue.test.ts    # finding a disease profile by OMIM number, gene or subtype name
 node scripts/kb-catalogue-links.mjs --dry-run                             # catalogue names, numbers, genes and subtypes on the profiles: counts only
 node --test --experimental-strip-types lib/agents/lookup-guard.test.ts    # what a specialist's outside search may carry
+node --test --experimental-strip-types lib/intake/history-check.test.ts   # when the Review step asks for more history
 node scripts/specialty-kb/run.cjs status --specialty all                  # knowledge-base build: counts and cost so far
 node scripts/judged-grading/run.cjs judge                                 # judge every benchmark answer not judged yet (paid; needs the dev server)
 node scripts/judged-grading/run.cjs score --pair today,dec                # tables for every run, and two runs case by case

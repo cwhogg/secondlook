@@ -1465,6 +1465,7 @@
     </div>
     <div class="stage-body">
       <p>Patient's narrative is split into structured symptoms. Each symptom is mapped to a UMLS CUI / SNOMED term using <code>searchUMLSWithFallbacks()</code> with intelligent fallback strategies. The output is a clean list of named medical findings, plus a list of <em>excluded findings</em> (things the patient explicitly says they don't have).</p>
+      <p><strong>History notices on the Review step (25 Dec 2026).</strong> Advice only: the reading above and the pipeline are untouched. Code shows a notice when the history was read into three symptoms or fewer. A separate small model call (<code>/api/intake-check</code>, same model, run beside the reading) answers one question: does the text hold a test report whose results cannot be told from it, for example because positives were marked by highlighting? If so, the visitor is asked to type the results. Rules and tests: <code>lib/intake/history-check.ts</code>. Neither notice blocks submitting.</p>
       <div class="stage-meta">
         <span><span class="label">Routes:</span> <code>/api/parse-symptoms</code></span>
         <span><span class="label">Files:</span> <code>lib/umls-search.ts</code></span>
@@ -1770,6 +1771,7 @@
         <li><strong>Grade</strong> — Claude Sonnet 4.6 grades the pipeline output against ground truth using a 7-tier rubric with partial credit for correct disease category / organ system.</li>
       </ol>
       <p>Test cases persist in Upstash Redis via <code>/api/admin/test-cases</code>. The dashboard groups history by test version (v1 legacy → v4 Orphanet-enriched KB) and shows top-1 / top-3 / top-5 / top-10 rates per difficulty cohort.</p>
+      <p>Each saved case (<code>tc:&lt;id&gt;</code>, about 1 MB from v31 on) has a slim copy beside it (<code>tcs:&lt;id&gt;</code>) written on every save. The list reads only the slim copies; the full records are read on request (<code>?includeLlmCalls=1</code>). Added 25 Dec 2026: listing 100 cases had meant reading 100 MB, about ten seconds a page.</p>
       <p><strong>Auto-chained progression:</strong> generate → pipeline → grade all run on a single click. Difficulty levels are multi-dimensional, not pure prevalence.</p>
     </div>
     <div class="harness-card">

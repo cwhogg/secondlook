@@ -79,6 +79,8 @@ export interface FormSnapshot {
   labResultCount?: number;
   photoCount?: number;
   hasClarifications?: boolean;
+  /** Which history notices the Review step showed (lib/intake/history-check.ts). */
+  historyNotices?: string[];
   // 'test' when the visitor generated a synthetic patient via the Create
   // Test User button on step-1. Absent (or 'real') for organic patients.
   // Set exactly once — the first form-snapshot event carrying the flag

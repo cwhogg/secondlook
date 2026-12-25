@@ -35,6 +35,9 @@ export const MODELS = {
 
   // ---- Intake + document reading ----
   parseSymptoms: 'gpt-5.4-mini',
+  // Review step only: does the history hold a test report whose results cannot be
+  // told from the text? Never feeds the pipeline (app/api/intake-check).
+  intakeCheck: 'gpt-5.4-mini',
   // Long uploads are limited by writing speed. gpt-6-luna with reasoning off
   // (openaiReasoningOff) wrote at 106-121 tok/s on 2026-12-24, about what
   // gpt-4.1 did; it replaced gpt-4.1, which OpenAI shuts down on 2027-01-14.

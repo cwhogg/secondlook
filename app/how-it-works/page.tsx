@@ -49,6 +49,7 @@ const SECTIONS: PageSection[] = [
           "You do not need medical vocabulary. Plain description works; the tool maps it to medical terms and shows you the result.",
           "What you say you do not have matters too. Findings you report as absent are kept and used.",
           "More detail gives a better result: the order things happened in, tests already done and what they showed, and family history.",
+          "If your history could only be read into a few symptoms, or it includes a test report whose results could not be read, the review screen says so and asks you to add them. You can still submit as it is.",
         ]}
       />
     ),

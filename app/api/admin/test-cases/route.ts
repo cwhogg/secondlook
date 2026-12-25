@@ -13,9 +13,19 @@ export const maxDuration = 60
 // single sorted set (`tc:index`, score = createdAt ms). Per-key writes are
 // atomic, so the read-merge-write race that plagued the Vercel Blob backend
 // is gone: concurrent saves no longer overwrite each other's progress.
+//
+// Beside each case sits a slim copy (`tcs:<id>`): the case as the list returns it, without the
+// prompts, lookup logs and per-diagnosis evidence (see stripHeavyFields). The list reads only
+// these. Added 2026-12-25: a v31 case is about 1 MB, so listing 100 meant reading 100 MB to
+// return 2 MB, which took ten seconds a page and crossed the store's 10 MB limit per request.
+// The slim copy is written with every save and removed with every delete; a case saved before
+// that gets its copy the first time the list meets it. If stripHeavyFields changes what it
+// keeps, change the prefix below so the copies are rebuilt.
 const KEY_INDEX = "tc:index"
 const KEY_PREFIX = "tc:"
+const SUMMARY_PREFIX = "tcs:"
 const caseKey = (id: string) => `${KEY_PREFIX}${id}`
+const summaryKey = (id: string) => `${SUMMARY_PREFIX}${id}`
 
 let cachedRedis: Redis | null = null
 function getRedis(): Redis | null {
@@ -155,6 +165,47 @@ function stripHeavyFields(tc: TestCase): TestCase {
   return next as unknown as TestCase
 }
 
+// Slim copies read per request. One is 3 to 25 KB, so 50 stay near 1 MB.
+const SUMMARY_BATCH = 50
+
+/** One page of the list, from the slim copies. A case without one is read in full, slimmed, and given one. */
+async function loadTestCaseSummaries(
+  redis: Redis,
+  limit: number,
+  offset: number,
+): Promise<{ cases: TestCase[]; total: number }> {
+  const total = await redis.zcard(KEY_INDEX)
+  const ids = (await redis.zrange<string[]>(KEY_INDEX, offset, offset + limit - 1, { rev: true })) || []
+  if (ids.length === 0) return { cases: [], total }
+
+  const out: (TestCase | null)[] = new Array(ids.length).fill(null)
+  const missing: number[] = []
+  for (let i = 0; i < ids.length; i += SUMMARY_BATCH) {
+    const got = await redis.mget<(TestCase | null)[]>(...ids.slice(i, i + SUMMARY_BATCH).map(summaryKey))
+    got.forEach((v, j) => {
+      if (v && typeof v === "object") out[i + j] = v
+      else missing.push(i + j)
+    })
+  }
+
+  // Full records, a few at a time (they are up to about 1 MB each).
+  for (let i = 0; i < missing.length; i += MGET_BATCH) {
+    const idx = missing.slice(i, i + MGET_BATCH)
+    const full = await redis.mget<(TestCase | null)[]>(...idx.map((n) => caseKey(ids[n])))
+    const pipe = redis.pipeline()
+    let writes = 0
+    full.forEach((v, j) => {
+      if (!v || typeof v !== "object") return
+      const slim = stripHeavyFields(v)
+      out[idx[j]] = slim
+      pipe.set(summaryKey(ids[idx[j]]), slim)
+      writes++
+    })
+    if (writes > 0) await pipe.exec()
+  }
+  return { cases: out.filter((c): c is TestCase => c !== null), total }
+}
+
 export async function GET(request: Request) {
   const redis = getRedis()
   if (!redis) return NextResponse.json({ testCases: [] })
@@ -181,8 +232,10 @@ export async function GET(request: Request) {
       return NextResponse.json({ count: total })
     }
 
-    const { cases: raw, total } = await loadAllTestCases(redis, limit, offset)
-    const testCases = includeLlmCalls ? raw : raw.map(stripHeavyFields)
+    // The full records are read only when asked for (the deep-dive script).
+    const { cases: testCases, total } = includeLlmCalls
+      ? await loadAllTestCases(redis, limit, offset)
+      : await loadTestCaseSummaries(redis, limit, offset)
     return NextResponse.json({
       testCases,
       pagination: { offset, limit, returned: testCases.length, total },
@@ -221,12 +274,14 @@ export async function POST(request: Request) {
       for (const tc of upserts) {
         if (!tc || typeof tc.id !== "string") continue
         pipe.set(caseKey(tc.id), tc)
+        pipe.set(summaryKey(tc.id), stripHeavyFields(tc))
         pipe.zadd(KEY_INDEX, { score: createdAtScore(tc), member: tc.id })
         cmds += 2
       }
       for (const id of deleteIds) {
         if (typeof id !== "string") continue
         pipe.del(caseKey(id))
+        pipe.del(summaryKey(id))
         pipe.zrem(KEY_INDEX, id)
         cmds += 2
       }
@@ -256,6 +311,7 @@ export async function POST(request: Request) {
     for (const id of existingIds) {
       if (!incomingIds.has(id)) {
         pipe.del(caseKey(id))
+        pipe.del(summaryKey(id))
         pipe.zrem(KEY_INDEX, id)
         cmds += 2
       }
@@ -263,6 +319,7 @@ export async function POST(request: Request) {
     for (const tc of testCases) {
       if (!tc || typeof tc.id !== "string") continue
       pipe.set(caseKey(tc.id), tc)
+      pipe.set(summaryKey(tc.id), stripHeavyFields(tc))
       pipe.zadd(KEY_INDEX, { score: createdAtScore(tc), member: tc.id })
       cmds += 2
     }

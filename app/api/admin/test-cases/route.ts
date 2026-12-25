@@ -40,11 +40,12 @@ function createdAtScore(tc: TestCase): number {
 // v17 cases carry full pipelineMetadata.llmCalls[] arrays (per-call system
 // prompt, user prompt, raw response, structured output) which can be 500
 // KB-1 MB each. 30-per-batch could exceed 30 MB and trip the 10 MB cap.
-// Dropped to 8 so even at 1 MB/case the batch stays well under cap. Extra
-// round-trips add ~50ms total since the batches run in parallel.
-const MGET_BATCH = 8
-// How many of those batches go to the store together (see loadAllTestCases).
-const BATCHES_PER_REQUEST = 4
+// Now 4: measured 2026-12-25, the newest v31 cases are about 1 MB each (largest 1.14 MB), so
+// eight came to 8 MB a request, too close to the cap. Four is at most about 4.6 MB.
+const MGET_BATCH = 4
+// How many of those batches go to the store together (see loadAllTestCases). One: the
+// store's plan allows 10 MB a request, and the store's client merges requests issued together.
+const BATCHES_PER_REQUEST = 1
 
 async function loadAllTestCases(
   redis: Redis,
@@ -65,9 +66,10 @@ async function loadAllTestCases(
   }
   // The store's client sends commands issued together as ONE request, so running every
   // batch at once undid the batching: on 2026-12-25 a page of 300 recent cases (v31 cases
-  // carry full lookup logs, about 370 KB each) reached 110 MB against a 100 MB limit per
-  // request, and the list failed. A few batches at a time keeps a request near 30 MB even
-  // at 1 MB a case.
+  // carry full lookup logs, about 1 MB each) reached 110 MB against a 100 MB limit per
+  // request, and the list failed. The first fix sent four batches of eight at a time (about 31 MB a
+  // request), which no longer failed but crossed the plan's 10 MB limit on every page and set
+  // off the provider's limit notices the same day. Batches now go one after another.
   const batchResults: Array<(TestCase | null)[] | null> = []
   for (let i = 0; i < batches.length; i += BATCHES_PER_REQUEST) {
     batchResults.push(

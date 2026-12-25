@@ -43,6 +43,8 @@ function createdAtScore(tc: TestCase): number {
 // Dropped to 8 so even at 1 MB/case the batch stays well under cap. Extra
 // round-trips add ~50ms total since the batches run in parallel.
 const MGET_BATCH = 8
+// How many of those batches go to the store together (see loadAllTestCases).
+const BATCHES_PER_REQUEST = 4
 
 async function loadAllTestCases(
   redis: Redis,
@@ -61,9 +63,19 @@ async function loadAllTestCases(
   for (let i = 0; i < ids.length; i += MGET_BATCH) {
     batches.push(ids.slice(i, i + MGET_BATCH).map(caseKey))
   }
-  const batchResults = await Promise.all(
-    batches.map((keys) => redis.mget<(TestCase | null)[]>(...keys))
-  )
+  // The store's client sends commands issued together as ONE request, so running every
+  // batch at once undid the batching: on 2026-12-25 a page of 300 recent cases (v31 cases
+  // carry full lookup logs, about 370 KB each) reached 110 MB against a 100 MB limit per
+  // request, and the list failed. A few batches at a time keeps a request near 30 MB even
+  // at 1 MB a case.
+  const batchResults: Array<(TestCase | null)[] | null> = []
+  for (let i = 0; i < batches.length; i += BATCHES_PER_REQUEST) {
+    batchResults.push(
+      ...(await Promise.all(
+        batches.slice(i, i + BATCHES_PER_REQUEST).map((keys) => redis.mget<(TestCase | null)[]>(...keys))
+      ))
+    )
+  }
 
   const out: TestCase[] = []
   for (const arr of batchResults) {
@@ -150,13 +162,14 @@ export async function GET(request: Request) {
     const includeLlmCalls = url.searchParams.get("includeLlmCalls") === "1"
     const limitParam = url.searchParams.get("limit")
     const offsetParam = url.searchParams.get("offset")
-    // Default page size: 300. Corpus is multi-MB even after the slim above,
-    // and Vercel caps function responses around 4.5 MB — full-corpus loads
-    // hit the cap once we crossed ~2,500 cases. Pagination + load-more in
-    // /eval keeps each response well under that.
+    // Default page size: 100. Vercel caps function responses around 4.5 MB.
+    // A case from v31 on is about 21 KB even after the slim above (it carries
+    // each specialist's lookups), so 300 of them came to 4.5 MB on 2026-12-25
+    // with only a third of the page being v31 cases. The admin pages ask for
+    // 100 at a time (loadTestCases in components/testing-shared.tsx).
     const limit = limitParam
       ? Math.max(1, Math.min(5000, parseInt(limitParam, 10)))
-      : 300
+      : 100
     const offset = offsetParam ? Math.max(0, parseInt(offsetParam, 10)) : 0
     const countOnly = url.searchParams.get("countOnly") === "1"
 

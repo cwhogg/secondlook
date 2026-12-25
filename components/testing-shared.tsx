@@ -78,22 +78,28 @@ export interface LoadTestCasesResult {
 // Default initial page. Corpus is multi-MB; full-load exceeds Vercel's response
 // cap once we cross ~2,500 cases. Caller uses LoadTestCasesResult to drive
 // "Load more" UI.
+const REQUEST_SIZE = 100
+
 export async function loadTestCases(
   offset = 0,
   limit = 300,
 ): Promise<LoadTestCasesResult> {
   try {
-    const res = await fetch(`/api/admin/test-cases?offset=${offset}&limit=${limit}`)
-    if (!res.ok) return { cases: [], total: 0, offset, returned: 0 }
-    const data = await res.json()
-    const cases: TestCase[] = data.testCases ?? []
-    const pagination = data.pagination ?? {}
-    return {
-      cases,
-      total: typeof pagination.total === "number" ? pagination.total : cases.length,
-      offset: typeof pagination.offset === "number" ? pagination.offset : offset,
-      returned: cases.length,
+    // Asked for in requests of REQUEST_SIZE: one response has to stay under Vercel's 4.5 MB cap, and
+    // a case from v31 on is about 21 KB in this list, so 300 of them in one response would not fit.
+    const cases: TestCase[] = []
+    let total = 0
+    while (cases.length < limit) {
+      const want = Math.min(REQUEST_SIZE, limit - cases.length)
+      const res = await fetch(`/api/admin/test-cases?offset=${offset + cases.length}&limit=${want}`)
+      if (!res.ok) break
+      const data = await res.json()
+      const page: TestCase[] = data.testCases ?? []
+      if (typeof data.pagination?.total === "number") total = data.pagination.total
+      cases.push(...page)
+      if (page.length < want) break
     }
+    return { cases, total: total || cases.length, offset, returned: cases.length }
   } catch {
     return { cases: [], total: 0, offset, returned: 0 }
   }

@@ -363,7 +363,7 @@ See `.env.example` for all options.
 
 - The V1 analysis endpoint (`/api/analyze-patient`) is a single GPT-4o call — kept as fallback; nothing calls it
 - The V2 pipeline streams progress via SSE (Server-Sent Events)
-- Per-analysis budget cap is $25, hard-coded in `app/api/analyze-patient-v2/route.ts` (`new DiagnosticPipeline(2500)`); `ANALYSIS_BUDGET_CENTS` in `lib/env.ts` is not read by that route. A typical run costs under $2
+- Per-analysis budget cap is $25, hard-coded in `app/api/analyze-patient-v2/route.ts` (`new DiagnosticPipeline(2500)`); `ANALYSIS_BUDGET_CENTS` in `lib/env.ts` is not read by that route. A typical run costs about $4 since v31 (median $4.17 over the 50 benchmark cases, by the pipeline's own estimate); it was about $2.30 before the specialist lookups
 - Intake data lives in `localStorage`/`sessionStorage` until submission. Each completed run (case + report) is saved server-side for 90 days in Upstash (`pr:<id>`), as the privacy policy states; refinements are saved onto the same record. The finished report sits in the tab's `sessionStorage`; `lib/results/last-run.ts` keeps a pointer to the run (`sl_last_run`, the run id only) in `localStorage` so the results pages can fetch it again after the tab closes — keep that working when touching the results pages
 - Disease profile `confidenceInData` field tracks whether data has been human-reviewed
 - General-internist is always included in specialist panel and receives no KB profiles (un-anchored counterweight)

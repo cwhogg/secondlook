@@ -18,6 +18,7 @@ import type { SpecialistType } from './types';
 import type { MappedSymptom, PatientCase } from '../types';
 import type { DiseaseProfile } from '../types/knowledge-base';
 import { findDiseaseByName, getDiseaseById, loadDiseaseDatabase } from '../knowledge';
+import { describeSubtype, findDiseaseByOmim, findDiseasesByGene, findSubtype, findSubtypesByGene, genesNamedIn } from '../knowledge/catalogue';
 import { findMatchingDiseases } from '../knowledge/retrieval';
 import { SEARCH_RESULTS as KB_SEARCH_RESULTS, isSpecialtyKbConfigured, renderKnowledge, searchSpecialtyKnowledge } from '../knowledge/specialty';
 import type { PublishedItem } from '../knowledge/specialty/schema';
@@ -31,6 +32,13 @@ import { outgoingQueryProblem, visitorTexts } from './lookup-guard';
  * with kb_lookup_disease.
  */
 const SEARCH_RESULTS = 15;
+
+/**
+ * How many alternative names a profile shows. The catalogue's names come after the profile's
+ * own, so a short limit would hide exactly the names a specialist is likely to have used
+ * (the OMIM name, the gene-based name). Twenty names cost about 150 tokens.
+ */
+const NAMES_SHOWN = 20;
 
 const pct = (f: number) => `${Math.round((f <= 1 ? f * 100 : f))}%`;
 
@@ -53,8 +61,12 @@ export function renderFullProfile(d: DiseaseProfile): string {
     .join('\n');
   return [
     `### ${d.name} (${d.id})`,
-    d.aliases?.length ? `Also called: ${d.aliases.slice(0, 8).join('; ')}` : '',
-    [d.omimId && `OMIM ${d.omimId}`, d.orphanetId && `Orphanet ${d.orphanetId}`].filter(Boolean).join(' · '),
+    d.aliases?.length ? `Also called: ${d.aliases.slice(0, NAMES_SHOWN).join('; ')}` : '',
+    [omimNumbers(d).length && `OMIM ${omimNumbers(d).join(', ')}`, d.orphanetId && `Orphanet ${d.orphanetId}`].filter(Boolean).join(' · '),
+    d.genes?.length ? `Causative gene${d.genes.length > 1 ? 's' : ''}: ${d.genes.join(', ')}` : '',
+    d.subtypes?.length
+      ? `Subtypes the catalogue lists under this condition (${d.subtypes.length}; * has its own profile):\n${d.subtypes.map((s) => `  - ${describeSubtype(s)}${s.profileId ? ' *' : ''}`).join('\n')}`
+      : '',
     `Prevalence: ${d.prevalence.estimate} (${d.prevalence.classification})`,
     `Onset: age ${d.demographics.typicalOnsetAge.min}-${d.demographics.typicalOnsetAge.max}; sex: ${d.demographics.sexPredilection}`,
     `Systems: ${d.systemsAffected.join(', ')}`,
@@ -73,6 +85,8 @@ export function renderFullProfile(d: DiseaseProfile): string {
     .filter(Boolean)
     .join('\n');
 }
+
+const omimNumbers = (d: DiseaseProfile) => [...new Set([d.omimId, ...(d.omimIds || [])].filter(Boolean).map((o) => String(o).replace(/\D/g, '')))];
 
 const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
 
@@ -105,17 +119,45 @@ export function kbLookupDiseaseTool(): AgentTool {
   return {
     name: 'kb_lookup_disease',
     description:
-      'Read the full knowledge-base profile of one named disease: diagnostic criteria, every recorded feature with its frequency, key laboratory, imaging and genetic findings, the conditions it must be told from, and red flags. Use it for any condition you are considering that is not among the profiles you were shown.',
+      'Read the full knowledge-base profile of one disease: its names and OMIM numbers, causative genes, the subtypes listed under it, diagnostic criteria, every recorded feature with its frequency, key laboratory, imaging and genetic findings, the conditions it must be told from, and red flags. Find it by disease name (any of its names), by OMIM number, or by a gene symbol on its own, which returns the conditions that gene causes. Use it for any condition you are considering that is not among the profiles you were shown.',
     parameters: {
       type: 'object',
-      properties: { name: { type: 'string', description: 'Disease name, e.g. "Fabry disease". One disease per call.' } },
+      properties: { name: { type: 'string', description: 'Disease name, e.g. "Fabry disease"; or an OMIM number, e.g. "301500"; or a gene symbol, e.g. "GLA". One per call.' } },
       required: ['name'],
     },
     run: async (args) => {
       const name = String(args?.name || '').trim().slice(0, 160);
       if (!name) return { text: 'Give a disease name.', results: 0, query: '' };
-      const d = findDiseaseByName(name);
+      const db = loadDiseaseDatabase();
+      // A subtype that has no profile of its own: say so, and give the group's profile.
+      const subtype = findSubtype(db, name);
+      if (subtype) {
+        return {
+          text: `"${subtype.subtype.name}" has no profile of its own. The catalogue lists it under ${subtype.parent.name}: ${describeSubtype(subtype.subtype)}. The profile below is the group's: its features and criteria describe the group, not this subtype.\n\n${renderFullProfile(subtype.parent)}`,
+          results: 1,
+          query: name,
+        };
+      }
+      const d = findDiseaseByName(name) || findDiseaseByOmim(db, name);
       if (d) return { text: renderFullProfile(d), results: 1, query: name };
+      // A gene symbol, on its own or inside a name no profile answers to ("TUBB2B-related tubulinopathy"):
+      // the conditions that gene causes. Which of them is meant is left to the specialist.
+      const genes = genesNamedIn(db, /^[A-Za-z][A-Za-z0-9]{1,11}$/.test(name) ? name.toUpperCase() : name);
+      if (genes.length === 1) {
+        const gene = genes[0];
+        const caused = findDiseasesByGene(db, gene);
+        const unprofiled = findSubtypesByGene(db, gene);
+        const lines = [
+          ...caused.map((c) => `  - ${c.name}${(c.genes?.length || 0) > 1 ? ` (one of ${c.genes!.length} genes)` : ''}`),
+          ...unprofiled.map((u) => `  - ${describeSubtype(u.subtype)}: no profile of its own; listed under ${u.parent.name}`),
+        ];
+        if (name.toUpperCase() === gene && caused.length === 1 && unprofiled.length === 0) return { text: renderFullProfile(caused[0]), results: 1, query: name };
+        return {
+          text: `${name.toUpperCase() === gene ? '' : `No profile under "${name}". `}Conditions the knowledge base links to ${gene}:\n${lines.join('\n')}\nRead any of them in full with kb_lookup_disease. A gene can cause conditions that are not listed here.`,
+          results: lines.length,
+          query: name,
+        };
+      }
       const near = nearbyNames(name);
       return {
         text: `No profile under "${name}". ${near.length ? `Profiles with similar names: ${near.join('; ')}.` : 'No similarly named profile.'} A missing profile says nothing about how likely the condition is.`,

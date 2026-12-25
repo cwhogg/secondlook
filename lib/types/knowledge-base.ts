@@ -33,6 +33,15 @@ export interface DiagnosticCriterion {
   requiredForDiagnosis: boolean;
 }
 
+/** A condition the catalogue places under a group profile: a numbered or gene-specific subtype. */
+export interface DiseaseSubtype {
+  name: string;
+  omimId?: string;
+  genes?: string[];
+  /** Set when the subtype has a profile of its own. */
+  profileId?: string;
+}
+
 export interface DiseaseProfile {
   // Identification
   id: string; // e.g., "ehlers-danlos-hypermobile"
@@ -41,6 +50,11 @@ export interface DiseaseProfile {
   icd10Codes: string[];
   omimId?: string;
   orphanetId?: string;
+  // Copied from the Mondo catalogue by scripts/kb-catalogue-links.mjs. Identification only, never clinical content.
+  mondoId?: string;
+  omimIds?: string[]; // every OMIM number the catalogue gives this condition
+  genes?: string[]; // causative genes (HGNC symbols)
+  subtypes?: DiseaseSubtype[]; // conditions the catalogue places under this one
 
   // Epidemiology
   prevalence: {

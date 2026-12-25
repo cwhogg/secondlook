@@ -71,6 +71,7 @@ lib/
   knowledge/
     diseases/                 # One JSON profile per disease
     specialty/                # Specialty knowledge bases: schema, statement checks, run-time retrieval
+    catalogue.ts              # Finding a profile by OMIM number, gene or subtype name (+ catalogue.test.ts)
     index.ts retrieval.ts validation.ts embeddings.ts
   pipeline/
     orchestrator.ts           # Stage coordinator
@@ -97,7 +98,7 @@ Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `
 
 ## Diagnostic Pipeline (V2)
 
-`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 31.0.0 on the branch `loss-loop/specialist-knowledge`: specialists can look things up and read a specialty knowledge base; 30.4.0 on `main`, which is 30.3.1 with the specialists and critic on gpt-6.3-astra after o3's shutdown). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
+`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 31.0.0 on the branch `loss-loop/specialist-knowledge`: specialists can look things up and read a specialty knowledge base; 31.1.0 with the catalogue names, numbers and genes on the disease profiles, see Knowledge Base; 30.4.0 on `main`, which is 30.3.1 with the specialists and critic on gpt-6.3-astra after o3's shutdown). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
 
 | # | Stage | Model role (`lib/models.ts`) | Purpose | On failure |
 |---|-------|------------------------------|---------|------------|
@@ -220,7 +221,7 @@ Known limits: the lookup reads abstracts (whole, up to 6,000 characters) and can
 
 ### Specialist lookups and specialty knowledge bases (proof of concept, branch `loss-loop/specialist-knowledge`)
 
-Built 2026-12-14 from `docs/specialist-knowledge-plan.md`. **Not merged and not measured**: the owner asked for no evaluation runs until they say so. The merge rule for this work only is "not materially worse" (plan, section 6; `scripts/compare-std50.mjs` applies it).
+Built 2026-12-14 from `docs/specialist-knowledge-plan.md`. **Not merged.** Measured once, on 24 December 2026 (50 std-50 cases): not distinguishable from the four earlier runs of the same cases, and the merge rule is met; the numbers and the limits are in the plan under "Evaluation run, 24 December 2026". The run could not separate the lookups and knowledge bases from the move to gpt-6.3-astra. The merge rule for this work only is "not materially worse" (plan, section 6; `scripts/compare-std50.mjs` applies it).
 
 - **Tool loop.** `BaseAgent.callWithToolLoop` (OpenAI `/v1/responses`, `store: false`): the specialist may call lookups over several turns and must end with the same structured answer as before. Limits and their reasons are in `SPECIALIST_LOOKUP_LIMITS` (12 lookups, 3 rounds, told to answer after 100 seconds, abandoned after 240). If the loop fails, the single-call path answers and the run records `toolLoopFallback`.
 - **Tools** (`lib/agents/specialist-tools.ts`): `kb_lookup_disease` and `kb_search_diseases` (the disease profiles), `specialty_kb_search` (the specialty's knowledge base), `literature_lookup` (PubMed, MedlinePlus, ClinVar, LitVar2 through `lib/assistant/sources.ts`).
@@ -252,6 +253,22 @@ symptom overlap (weighted by tier) + body system overlap + demographic fit + pre
 
 Use `getDiseaseCount()` from `lib/knowledge/index.ts` for dynamic counts in prompts — never hardcode the number.
 
+### Catalogue names, numbers, genes and subtypes (24 December 2026, not measured)
+
+Most profiles were built from Orphanet and could be found only under their Orphanet name. A specialist who looked one up by its OMIM name or by its gene got nothing back, and a correct gene-named answer was then scored without its profile. The pipeline also rewrites answers to a shortened catalogue form ("Chromosome 1p36 Deletion"), which an exact name comparison did not match to the profile.
+
+`scripts/kb-catalogue-links.mjs` links each profile to its entry in the Mondo catalogue and copies **identification data only**: catalogue names (appended to `aliases`), OMIM numbers (`omimIds`, and `omimId` where it was missing), the catalogue id (`mondoId`), causative genes (`genes`, from Mondo and Orphanet's gene file) and, for a group, the conditions the catalogue places under it (`subtypes`: name, OMIM number, gene, and `profileId` when the subtype has its own profile). It never touches symptoms, criteria or findings: an earlier re-enrichment of symptoms made rankings worse and was reverted (June 2026).
+
+- A profile is linked by its name first. Its Orphanet or OMIM number is trusted only when the names agree, because several hundred profiles carried a wrong number (one Orphanet number sat on 232 profiles). One catalogue entry gets one profile.
+- Result: 7,403 of 9,275 profiles linked; 16,753 names added; an OMIM number added to 1,694 profiles; genes on 3,318; subtype lists on 1,454 group profiles. 602 Orphanet numbers and 326 OMIM numbers that were demonstrably wrong were corrected; 178 OMIM numbers that disagree with the catalogue were left alone. Every link and correction is listed in `data/kb-catalogue-links-report.json` (not in git).
+- A subtype list is every condition below the group when that is at most 150, else the direct children, else nothing: a longer list is a chapter of the catalogue, not a set of subtypes.
+
+`lib/knowledge/catalogue.ts` holds the lookups (tests in `catalogue.test.ts`). `findDiseaseByName`, the one function every stage uses to find a profile, now tries in order: exact name or alias; the name without its brackets and filler words, when one profile fits; the old substring match. A gene-named answer ("TUBB2B-related tubulinopathy") finds the profile that gene has to itself, but only when the label shares meaningful words with that profile, and it replaces a name match only when the name matched a group that lists the gene's profile as a subtype. `kb_lookup_disease` also accepts an OMIM number or a gene symbol, and for a subtype without a profile it says so and returns the group's profile.
+
+Checked offline on 817 answer names from two saved benchmark runs: a profile was found for 641, up from 471, and no name lost its profile. **This changes which answers are scored against criteria, so rankings will change; it needs a benchmark run before merging.** Runs with it are labelled 31.1.0 (30.5.0 with lookups and knowledge bases off).
+
+Not done: profiles for conditions the knowledge base lacks altogether. Of the 694 distinct true conditions in the benchmark dataset, 190 have neither a profile nor a parent group within three levels.
+
 ## Testing Framework
 
 The `/testing` page provides an automated test harness:
@@ -280,6 +297,8 @@ node --test --experimental-strip-types lib/admin/ai-agents.test.ts        # whic
 node --test --experimental-strip-types lib/indexnow.test.ts               # a page is reported to Bing once per change
 node --test --experimental-strip-types lib/blog-gen/guide-check.test.ts   # navigation guides carry no unsourced medical facts
 node --test --experimental-strip-types lib/knowledge/specialty/checks.test.ts # a knowledge-base statement must be anchored in its source
+node --test --experimental-strip-types lib/knowledge/catalogue.test.ts    # finding a disease profile by OMIM number, gene or subtype name
+node scripts/kb-catalogue-links.mjs --dry-run                             # catalogue names, numbers, genes and subtypes on the profiles: counts only
 node --test --experimental-strip-types lib/agents/lookup-guard.test.ts    # what a specialist's outside search may carry
 node scripts/specialty-kb/run.cjs status --specialty all                  # knowledge-base build: counts and cost so far
 ```

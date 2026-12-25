@@ -119,6 +119,27 @@ Two changes to the rule in section 6 follow from the model change:
 - **Stable hits** are now cases right in the June run, the December run and the fresh before. The script applies the stable-hit limits only when earlier runs are given, because without them ordinary run-to-run change trips the limits: June to December alone flipped 7 Top-1 hits.
 - **A third arm is worth considering**: lookups on, knowledge bases off (`SPECIALTY_KB=off`), up to about another $180. Without it, a result cannot be attributed to the tools or to the knowledge bases.
 
+### Evaluation run, 24 December 2026
+
+The owner asked for the after-run only, compared with earlier runs of the same 50 cases. No before-run (lookups and knowledge bases off) was made, so the result cannot separate the move from o3 to gpt-6.3-astra from the lookups and knowledge bases.
+
+Result file: `scripts/benchmark-data/results.v31.0-std50.jsonl` (50 cases, no errors, commit e0bdff1b). Recorded cost $204.65, median $4.05 a case; median 343 s, longest 481 s.
+
+| Run | Benchmark's own grading, Top-1 / 3 / 5 / 10 | Mondo, exact or parent group | Mondo, exact only |
+|---|---|---|---|
+| 24 Dec v31.0.0 | 22 / 29 / 30 / 31 | 18 / 25 / 27 / 28 | 8 / 12 / 14 / 14 |
+| 5–6 Dec v30.2.0 (six reruns merged) | 18 / 28 / 30 / 33 | 15 / 26 / 27 / 28 | 7 / 9 / 10 / 11 |
+| 24 Jun v30.0.0 | 19 / 30 / 31 / 33 | 15 / 24 / 26 / 27 | 9 / 11 / 12 / 13 |
+| 24 Jun v29 | 13 / 24 / 28 / 32 | 15 / 25 / 26 / 29 | 8 / 12 / 12 / 13 |
+| 15 Jun v25 | 19 / 25 / 29 / 30 | 19 / 23 / 27 / 29 | 8 / 11 / 11 / 12 |
+
+- **Not distinguishable from the earlier runs.** Against December, Top-1 gained 10 cases and lost 6 (sign test p = 0.45) and Top-10 gained 1 and lost 3 (p = 0.63). Between any two of the four o3 runs, 8 to 17 cases change Top-1 status.
+- **The rule in section 6 is met**: Top-1 up 4 (a fall of 6 is allowed), Top-10 down 2 (3 allowed), 2 of 29 stable Top-10 hits lost (2 allowed). One of those two is a right answer the grading did not credit.
+- **The benchmark's own grading is inconsistent between runs.** It credited a wrong-gene answer in December and withheld credit from the right-gene answer in this run on the same case. Three right answers went uncredited in this run. Both runs were therefore re-scored with the Mondo grader (`lib/grading/mondo-match.ts`); that is the second and third column.
+- **Misses**: 19 uncredited. 3 are the right condition under another name, 2 name the right group, 1 names a wrong subtype of the right group, 13 were not found. No run of the five has found those 13.
+- **Timeouts**: on 4 of the first 22 cases the general internist's call timed out and was retried until the run passed or neared 900 s. Fixed in e0bdff1b (one 300-second attempt, no retry after a timeout for a reasoning model); the four cases were rerun. No specialist was dropped in the 50 kept runs. The fix is not on `main`.
+- **Lookups**: 2,264 over 200 specialist calls, median 12 per call (the limit). 198 of 1,350 disease-profile lookups found nothing; that led to the catalogue names work described in `CLAUDE.md` under Knowledge Base.
+
 ## 1. What the owner asked for
 
 > "Improve our specialist agents. Build a knowledge base for each specialist that is specific to their specialty: guidelines, disease information, PROs, differential diagnosis pathways, etc. Also add the ability of agents to look up information or search, if that is possible."

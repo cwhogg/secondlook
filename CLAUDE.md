@@ -223,7 +223,7 @@ Known limits: the lookup reads abstracts (whole, up to 6,000 characters) and can
 
 Built 2026-12-14 from `docs/specialist-knowledge-plan.md`. Merged on the owner's decision on 2026-12-24 after one 50-case run: not worse than the four earlier runs of the same cases, and under the judged grading (see Testing Framework) the right condition or its group was ranked first in 25 cases against 16 to 22 before. The run could not separate the lookups and knowledge bases from the move to gpt-6.3-astra. Numbers and limits are in the plan under "Evaluation run, 24 December 2026". A run costs about $4 (the pipeline's own estimate), up from about $2.30, and takes a median of about 340 seconds. The merge rule used for this work only was "not materially worse" (plan, section 6; `scripts/compare-std50.mjs` applies it).
 
-Still open after the merge: the site pages say nothing about the knowledge bases (owner's decision pending); the licence review of the sources comes before anything is said publicly about them; CareTeam, which shares this code, has not taken the change.
+Still open after the merge: the licence review of the sources has not been done, so the site explains the knowledge bases without naming, listing or quoting any source (see "What the site says about the knowledge bases" below); CareTeam, which shares this code, has not taken the change.
 
 - **Tool loop.** `BaseAgent.callWithToolLoop` (OpenAI `/v1/responses`, `store: false`): the specialist may call lookups over several turns and must end with the same structured answer as before. Limits and their reasons are in `SPECIALIST_LOOKUP_LIMITS` (12 lookups, 3 rounds, told to answer after 100 seconds, abandoned after 240). If the loop fails, the single-call path answers and the run records `toolLoopFallback`.
 - **Tools** (`lib/agents/specialist-tools.ts`): `kb_lookup_disease` and `kb_search_diseases` (the disease profiles), `specialty_kb_search` (the specialty's knowledge base), `literature_lookup` (PubMed, MedlinePlus, ClinVar, LitVar2 through `lib/assistant/sources.ts`).
@@ -240,7 +240,8 @@ Still open after the merge: the site pages say nothing about the knowledge bases
 Rules that must hold:
 - The report-scope rules are unchanged. Looked-up knowledge may inform the ranking, but the specialists', merger's and report writer's own text still carries no literature claims; the specialist prompt says so, and the merger and report prompts still drop them.
 - Nothing in a knowledge base is written from model memory, and the build refuses to publish an item that is not confirmed twice (`isPublishable`).
-- No clinician has reviewed any item. The site must not claim otherwise, and says nothing about the knowledge bases until the owner decides to.
+- No clinician has reviewed any item. The site must not claim otherwise.
+- **What the site says about the knowledge bases** (owner's decision 2026-12-25: reference and explain them, and how they make the specialists more like real specialists). The explanation is on `/how-it-works` (section `specialist-knowledge`), `/methodology` (section `specialist-libraries`, with the counts from `docs/specialist-knowledge/build-record.md`), the homepage comparison cards, `/compare`, `/faq` and `/llms.txt`. Three limits on that copy: it does not name, list or quote any source, because the licence review of the sources has not been done; it always says no clinician has reviewed the libraries; it claims no accuracy gain from them, because the one evaluation run could not separate them from the model change. If the libraries are rebuilt, update the counts on `/methodology`, `/how-it-works`, `/faq` and `/llms.txt` together.
 
 ## Knowledge Base
 

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 // Rewritten 2026-12-05 for optional logins (accounts). Drafted for the owner's
 // legal review; set the date to the day this version goes live.
-const EFFECTIVE_DATE = "December 10, 2026"
+const EFFECTIVE_DATE = "December 25, 2026"
 
 export default function PrivacyPage() {
   return (
@@ -174,7 +174,7 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>OpenAI</strong> — large language models used in the analysis pipeline
-                (triage, specialist agents, o3 critique). Your symptom narrative and the
+                (triage, specialist agents, critique). Your symptom narrative and the
                 generated context are sent to OpenAI to produce reasoning output. We use the
                 OpenAI API, which (under OpenAI&rsquo;s current default terms) is not used to
                 train OpenAI&rsquo;s models.{" "}
@@ -220,8 +220,8 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Public medical references searched for your report and by the
-                assistant</strong> — when your report is prepared, and when you ask the assistant
-                a question, we may search PubMed (including GeneReviews chapters), ClinVar,
+                assistant</strong> — when your case is analysed and your report is prepared, and
+                when you ask the assistant a question, we may search PubMed (including GeneReviews chapters), ClinVar,
                 LitVar and MedlinePlus (U.S. National Library of Medicine), ClinicalTrials.gov, and
                 the FDA&rsquo;s drug-label database (openFDA). Each search contains only a short
                 medical term, such as a condition name, a drug name, or a gene and variant. To

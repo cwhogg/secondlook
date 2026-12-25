@@ -8,7 +8,7 @@ import { Bullets, FactTable, MarketingPage, TextLink, pageJsonLd, type PageSecti
 const TITLE = "How SecondLook is tested, and what the results mean"
 const DESCRIPTION =
   "The benchmark SecondLook was tested on, the results with their sample sizes and versions, how answers were graded, and what the tests do not show."
-const UPDATED = "2026-12-11"
+const UPDATED = "2026-12-25"
 
 const SECTIONS: PageSection[] = [
   {
@@ -104,10 +104,41 @@ const SECTIONS: PageSection[] = [
           "Every benchmark case has a rare disease as its answer. The results say nothing about cases with a common explanation or with no diagnosis at all.",
           "The samples are small. For 14 of 29, the 95% confidence interval runs from about 31% to 66%; for 33 of 96, from about 26% to 44%.",
           "The case reports are public, so the AI models inside SecondLook may have seen some of them during their own training.",
-          "The tests were run on pipeline versions 26 and 27. The AI models inside SecondLook have been updated since, and the figures have not yet been re-measured. This page will be updated when they are.",
+          "The tests were run on pipeline versions 26 and 27. Since then the AI models inside SecondLook have been updated and the specialists have been given reference libraries and lookups (described below). The figures above have not yet been re-measured on the current version. This page will be updated when they are.",
           "SecondLook has not been evaluated in a clinical study, and no clinician has reviewed its reports.",
         ]}
       />
+    ),
+  },
+  {
+    id: "specialist-libraries",
+    question: "How are the specialists’ reference libraries built and checked?",
+    answer:
+      "Each of 14 specialties has a library of statements taken from published medical sources. A statement is used only if code finds its supporting passage word for word in the source and two AI models from different companies, reading the source independently, both call it supported. No clinician has reviewed the libraries.",
+    body: (
+      <>
+        <FactTable
+          head={["What", "Count"]}
+          rows={[
+            ["Libraries", "14, one per specialty; the general internist has none"],
+            ["Published sources read", "856, of which 392 could be read in full and the rest from their published abstract"],
+            ["Sources that yielded at least one entry", "819"],
+            ["Entries", "1,924: 522 diagnostic criteria or guidelines, 552 pathways for telling conditions apart, 265 questionnaires or clinical scores, 585 test references"],
+            ["Statements written from the sources", "17,060"],
+            ["Statements that passed every check and are in use", "15,881"],
+          ]}
+        />
+        <Bullets
+          items={[
+            "Sources are found through PubMed, with guidelines, GeneReviews chapters and reviews preferred, and their text is fetched from the U.S. National Library of Medicine and, for the second reading, from Europe PMC where it holds the text. Nothing in a library is written from an AI model’s memory.",
+            "Each statement goes through three checks. Code requires the supporting passage to appear word for word in the fetched text and every number in the statement to appear in that passage. One AI model reads each statement against the source. A model from a different company then reads it against a second copy of the source, without seeing the first verdict.",
+            "A disagreement is not settled in either model’s favour. A statement either one rejects is rewritten once from the source and goes through all three checks again; if it is still rejected it is left out. In all, 1,179 of the 17,060 statements are not in use, and an entry that lost statements this way says so to the specialist, so it is not read as complete.",
+            "Each source’s record is checked for retraction, and guidelines are checked for a newer version.",
+            "Limits: the checks confirm that a source says something, not that the source is right. More than half of the sources could be read only as an abstract, so their full criteria tables are missing. Criteria published only as an image are missed. Coverage follows the 50 subjects chosen for each specialty, so a topic outside them has no entry. Two of the three checks are AI models.",
+            "In December 2026 the version with the libraries and lookups was run once on a fixed set of 50 benchmark cases that earlier versions had also been run on. Its results were not worse than the earlier runs. The AI model the specialists use changed at the same time, so the run cannot show what the libraries themselves contributed, and no accuracy gain is claimed for them.",
+          ]}
+        />
+      </>
     ),
   },
   {

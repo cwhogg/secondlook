@@ -8,7 +8,7 @@ import { Bullets, FactTable, MarketingPage, TextLink, pageJsonLd, type PageSecti
 const TITLE = "SecondLook compared with ChatGPT and Claude"
 const DESCRIPTION =
   "How SecondLook differs from asking a general AI assistant such as ChatGPT or Claude about unexplained symptoms, what each is good at, and how to use them together."
-const UPDATED = "2026-12-11"
+const UPDATED = "2026-12-25"
 
 const SECTIONS: PageSection[] = [
   {
@@ -42,6 +42,11 @@ const SECTIONS: PageSection[] = [
             "Who reviews it",
             "One assistant answers",
             "Five AI specialists, chosen for your case from 15 possible specialties, review it separately; then a separate model challenges the ranking",
+          ],
+          [
+            "What the reviewers work from",
+            "The model’s general training and, in some products, a web search",
+            "A reference library for each specialty, built from published criteria, guidelines and test references, with every statement checked against its source; the specialists can also look up disease profiles and the medical literature as they review",
           ],
           [
             "What the ranking rests on",
@@ -99,7 +104,7 @@ const SECTIONS: PageSection[] = [
     id: "same-models",
     question: "Does SecondLook use ChatGPT or Claude?",
     answer:
-      "SecondLook is built on AI models from OpenAI and Anthropic, the companies that make ChatGPT and Claude, used through their developer services. The difference is not the underlying models but what is built around them: the intake, the specialist panel, scoring against diagnostic criteria, and the checks on what is stated.",
+      "SecondLook is built on AI models from OpenAI and Anthropic, the companies that make ChatGPT and Claude, used through their developer services. The difference is not the underlying models but what is built around them: the intake, the specialist panel and its reference libraries, scoring against diagnostic criteria, and the checks on what is stated.",
     body: (
       <p>
         Under those companies’ developer terms, what you enter into SecondLook is not used to train their models. The{" "}

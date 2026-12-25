@@ -2,7 +2,7 @@
 
 A sourced reference library for each specialist agent, built on 14 December 2026 as a proof of concept (plan: `docs/specialist-knowledge-plan.md`). One per specialty; the general internist has none, by the owner's decision.
 
-**Status: built, not measured, not live.** It exists on the branch `loss-loop/specialist-knowledge`. No evaluation has been run. No clinician has reviewed any item.
+**Status: live since 24 December 2026 (pipeline 31.0.0), described on the site since 25 December 2026.** Measured once on 50 benchmark cases: not worse than earlier runs of the same cases (`docs/specialist-knowledge-plan.md`, "Evaluation run, 24 December 2026"). No clinician has reviewed any item. The site describes how the libraries are built and checked; it does not name, list or quote sources, because the licence review below has not been done.
 
 ## What an item is
 

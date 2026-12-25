@@ -148,6 +148,30 @@ const SECTIONS: Section[] = [
           "SecondLook is tuned for rare and complex conditions across all body systems: genetic syndromes, autoimmune and inflammatory conditions, metabolic disorders, connective-tissue diseases, mitochondrial disorders, endocrine disorders, neurological rare diseases, and more. It is not built for common conditions where a general symptom checker would suffice.",
       },
       {
+        q: "What do the AI specialists know about their specialty?",
+        a: (
+          <>
+            A real specialist works from the diagnostic criteria, guidelines,
+            scoring tools and tests of their field, and looks things up. The AI
+            specialists are set up the same way. Each specialty except general
+            internal medicine has its own reference library: more than 1,900
+            entries in all, taken from more than 800 published medical sources.
+            Every statement is checked against the source it came from, by code
+            and by two AI models from different companies, before a specialist
+            can use it. While reviewing your case a specialist can also look up
+            any of our rare-disease profiles and search the medical literature.
+            They are still AI models, not doctors, and no clinician has reviewed
+            the libraries.{" "}
+            <Link href="/how-it-works#specialist-knowledge" className="text-[#8b2500] underline">
+              How it works
+            </Link>{" "}
+            has the detail.
+          </>
+        ),
+        aPlain:
+          "A real specialist works from the diagnostic criteria, guidelines, scoring tools and tests of their field, and looks things up. The AI specialists are set up the same way. Each specialty except general internal medicine has its own reference library: more than 1,900 entries in all, taken from more than 800 published medical sources. Every statement is checked against the source it came from, by code and by two AI models from different companies, before a specialist can use it. While reviewing a case a specialist can also look up any of the rare-disease profiles and search the medical literature. They are still AI models, not doctors, and no clinician has reviewed the libraries.",
+      },
+      {
         q: "What if the diagnosis SecondLook suggests isn't right?",
         a: (
           <>

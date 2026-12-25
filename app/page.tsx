@@ -76,7 +76,7 @@ const jsonLd = {
           name: "How does SecondLook work?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "SecondLook uses a multi-agent AI pipeline in which five specialist AI agents, chosen for your case from 15 possible specialties, analyze your symptoms from different medical perspectives. You describe your symptoms through a guided questionnaire, and our AI compares them against a curated knowledge base of rare diseases using evidence-based diagnostic criteria.",
+            text: "SecondLook uses a multi-agent AI pipeline in which five specialist AI agents, chosen for your case from 15 possible specialties, analyze your symptoms from different medical perspectives, working from reference libraries of published criteria and guidelines for their own fields. You describe your symptoms through a guided questionnaire, and our AI compares them against a curated knowledge base of rare diseases using evidence-based diagnostic criteria.",
           },
         },
         {
@@ -527,7 +527,7 @@ export default function HomePage() {
               num: "I",
               tag: "In about 10 minutes",
               title: "A ranked list, with the reasons",
-              body: "Five AI specialists, chosen for your case from 15 possible specialties, review your story against more than 9,000 rare-disease profiles and published diagnostic criteria. You see up to ten conditions in order, each with a score, what fits and what is still unknown. A few yes-or-no questions then sharpen the ranking.",
+              body: "Five AI specialists, chosen for your case from 15 possible specialties and working from reference libraries of their fields’ published criteria and guidelines, review your story against more than 9,000 rare-disease profiles and published diagnostic criteria. You see up to ten conditions in order, each with a score, what fits and what is still unknown. A few yes-or-no questions then sharpen the ranking.",
               panel: <ExampleDetail />,
             },
             {
@@ -593,9 +593,10 @@ export default function HomePage() {
             title="Already asked ChatGPT or Claude?"
             lede="A chatbot gives one answer from one model. SecondLook is a diagnostic pipeline built for rare disease."
           />
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 sm:mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 sm:mb-8">
             {[
               { h: "Five specialists, chosen from 15 specialties", p: "A geneticist and a general internist review every case. The other three are the specialties, out of 15 possible, that best match your symptoms. Each reviews your case separately." },
+              { h: "Specialists that know their own field", p: "A real specialist works from the criteria, guidelines and tests of their field, and looks things up. So do these: all but the general internist have a reference library built from published medical sources, with every statement checked against its source, and can search disease profiles and the literature as they review your case." },
               { h: "Scored against diagnostic criteria", p: "Each candidate is checked against published criteria for that condition, not ranked by how confident a model sounds." },
               { h: "Challenged before it reaches you", p: "A separate model critiques the ranking, and the list is revised before your report is written." },
             ].map((x) => (

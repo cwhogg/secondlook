@@ -6,7 +6,7 @@ import { Bullets, MarketingPage, Steps, TextLink, pageJsonLd, type PageSection }
 const TITLE = "How SecondLook works"
 const DESCRIPTION =
   "What SecondLook is, who it is for, what you enter, what the analysis does with it, what the report contains, and what it cannot do."
-const UPDATED = "2026-12-11"
+const UPDATED = "2026-12-25"
 
 const SECTIONS: PageSection[] = [
   {
@@ -57,7 +57,7 @@ const SECTIONS: PageSection[] = [
     id: "the-analysis",
     question: "What happens during the analysis?",
     answer:
-      "Your case goes through a fixed sequence: five AI specialists, chosen from 15 possible specialties, review it separately, each candidate condition is scored against published diagnostic criteria, a separate model challenges the ranking, and the list is revised before the report is written. It takes about ten minutes.",
+      "Your case goes through a fixed sequence: five AI specialists, chosen from 15 possible specialties, review it separately, working from reference libraries for their own fields; each candidate condition is scored against published diagnostic criteria; a separate model challenges the ranking; and the list is revised before the report is written. It takes about ten minutes.",
     body: (
       <Steps
         items={[
@@ -68,6 +68,10 @@ const SECTIONS: PageSection[] = [
           {
             title: "Five specialists are chosen from 15 possible specialties",
             text: "A geneticist and a general internist review every case. The other three are the specialties, out of the 15, that best match your symptoms. Each reviews the case on its own and proposes conditions with its reasons. The 15 specialties are neurology, rheumatology, cardiology, immunology, endocrinology, gastroenterology, genetics, hematology, psychiatry, oncology, pulmonology, nephrology, ophthalmology, dermatology and general internal medicine.",
+          },
+          {
+            title: "Each specialist works from its own field’s references",
+            text: "A specialist is given the passages from its specialty’s reference library that match your case: published diagnostic criteria, the usual ways of telling similar conditions apart, clinical scores, and what a test does and does not show. Before it answers it can also look up a disease profile, search its library again, or search the medical literature. The general internist reviews without any of this, so one opinion on the panel is independent of it.",
           },
           {
             title: "Candidates are scored against diagnostic criteria",
@@ -87,6 +91,30 @@ const SECTIONS: PageSection[] = [
           },
         ]}
       />
+    ),
+  },
+  {
+    id: "specialist-knowledge",
+    question: "What makes the AI specialists more like real specialists?",
+    answer:
+      "A real specialist does not work from memory alone: they know their field’s diagnostic criteria, how to tell its similar conditions apart, its scoring tools and its tests, and they look things up. Each AI specialist is set up the same way, with a reference library for its own field, built from published medical sources, and the ability to look things up while it reviews your case. They are still AI models, not doctors, and no clinician has reviewed the libraries.",
+    body: (
+      <>
+        <Bullets
+          items={[
+            "There are 14 libraries, one for each specialty except general internal medicine. Together they hold more than 1,900 entries, made of nearly 16,000 statements taken from more than 800 published sources: guidelines, diagnostic-criteria papers and review articles indexed in PubMed.",
+            "An entry is one of four kinds: diagnostic criteria or a guideline, a pathway for telling similar conditions apart, a validated questionnaire or clinical score, or a reference for what a test shows and when it is useful.",
+            "Every statement is stored with the exact passage of the source that supports it. Before a statement is used, code confirms that the passage appears word for word in the source and that every number in the statement is in that passage. Two AI models from different companies then read it against the source independently. A statement either one rejects is rewritten once from the source and checked again; if it is still rejected, it is left out.",
+            "While reviewing your case a specialist can also look up any of the more than 9,000 disease profiles by name, gene or catalogue number, and search PubMed and other public medical references. These searches carry short medical terms only, never your account of your symptoms.",
+            "The general internist has no library and no lookups, by design. It is the panel’s independent view, formed without the material the other four work from.",
+          ]}
+        />
+        <p>
+          The libraries shape how the specialists reason about your case. They are not quoted in your report: the statements about
+          published sources that you do see are looked up and checked separately, as described above. How the libraries were built,
+          and their limits, are on the <TextLink href="/methodology#specialist-libraries">methodology page</TextLink>.
+        </p>
+      </>
     ),
   },
   {

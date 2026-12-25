@@ -26,6 +26,9 @@ import { getDiseaseCount } from '../knowledge';
 import { SPECIALTY_REFERENCES, renderSpecialtyReference } from './specialty-reference';
 import type { SpecialistV17Hypothesis } from './dedup-normalizer';
 import { MODELS } from '@/lib/models';
+import type { InstrumentAssessment, SpecialistToolCall } from '../types';
+import { literatureEnabled, specialistTools, type KnowledgeState } from './specialist-tools';
+import { isSpecialtyKbConfigured, knowledgeForCase, renderKnowledge } from '../knowledge/specialty';
 
 export interface SpecialistV17Output {
   agentName: string;
@@ -37,6 +40,68 @@ export interface SpecialistV17Output {
   durationMs: number;
   model: string;
   failureReason?: string;
+  /** Lookups made during the call, in order (empty for the general internist). */
+  toolCalls?: SpecialistToolCall[];
+  /** Model turns the call took (1 = answered without looking anything up). */
+  turns?: number;
+  /** Set when the multi-step call failed and the single-call path answered instead. */
+  toolLoopFallback?: string;
+  /** Specialty knowledge-base items placed in the prompt or returned by a search, numbered K1, K2, … in this order. */
+  knowledgeItems?: Array<{ id: string; title: string; type: string; source: string; via: 'prompt' | 'search'; used: boolean }>;
+  /** Questionnaires and clinical scores the specialist mapped the patient's input onto. */
+  instrumentAssessments?: InstrumentAssessment[];
+  /** Exact input and output tokens of a multi-step call, for the cost estimate. */
+  tokensIn?: number;
+  tokensOut?: number;
+  cachedTokensIn?: number;
+}
+
+/**
+ * Limits on a specialist's lookups, with the reason for each.
+ * A specialist answered in about 40 seconds before lookups existed, five run
+ * side by side, and the whole analysis has 800 seconds.
+ */
+export const SPECIALIST_LOOKUP_LIMITS = {
+  // 12 lookups: a full disease profile is 1,000-2,500 tokens, so 12 add at most
+  // about 30,000 tokens of context. Raising it costs input tokens on every later turn.
+  maxToolCalls: 12,
+  // 3 rounds (each may hold several parallel lookups): every round is one more
+  // model turn of roughly 15-40 seconds.
+  maxLookupTurns: 3,
+  // After 100 seconds the specialist is told to answer with what it has.
+  softDeadlineMs: 100_000,
+  // After 240 seconds the multi-step call is abandoned and the single-call path answers.
+  hardDeadlineMs: 240_000,
+};
+
+/** Set SPECIALIST_LOOKUPS=off to run every specialist on the single-call path (for comparison runs). */
+const lookupsEnabled = () => process.env.SPECIALIST_LOOKUPS !== 'off';
+
+// Added to the domain specialists' prompt when lookups are on. The general internist never sees it.
+function lookupAddendum(): string {
+  const kb = isSpecialtyKbConfigured();
+  const literature = literatureEnabled();
+  return `
+
+===== LOOKUPS YOU CAN MAKE BEFORE ANSWERING =====
+You can call lookup tools before giving your answer. They exist because the profiles shown to you are only the ten best matches for your specialty out of thousands.
+- kb_lookup_disease: read the full profile of one named disease (criteria, every feature with its frequency, key findings, look-alikes).
+- kb_search_diseases: search every profile for conditions matching a set of clinical features. Try the subset of features your specialty weighs most, and any confirmed finding that your leading candidates do not explain.${kb ? `
+- specialty_kb_search: search your specialty's sourced knowledge base (criteria, differential pathways, questionnaires and scores, test references) for anything not already shown under "YOUR SPECIALTY KNOWLEDGE BASE".` : ''}${literature ? `
+- literature_lookup: search PubMed (guidelines, GeneReviews chapters and reviews first), MedlinePlus Genetics, ClinVar or LitVar2 for a condition, gene or variant that the profiles and the knowledge base do not cover. Queries are medical terms only (at most 12 words); a query carrying the patient's wording, age or dates is refused.` : ''}
+How to use them:
+- For every condition you intend to propose that is NOT among the profiles shown, look it up first, so that your evidence mapping and diagnosticCriteriaAssessment use its recorded criteria instead of recall. If no profile exists, say so in clinicalReasoning and proceed on clinical knowledge.
+- Run at least one feature search aimed at what only your specialty would look for. A search that returns nothing useful is a legitimate outcome.
+- Issue several lookups in the same turn when you can. You have a limited number of lookups and rounds; when told that no further lookups are available, answer.
+- Lookup results are reference material, not a ranking. A missing profile or an empty search says nothing about likelihood, and a high match score is feature overlap, not probability.
+- What you read informs your reasoning. In your written fields, map evidence to this patient's findings and name the criteria you applied; do not recount what studies or databases report (frequencies, outcomes, how severe a variant is, test accuracy figures).
+- Finish by calling generate_specialist_hypotheses exactly once.${kb ? `
+
+===== YOUR SPECIALTY KNOWLEDGE BASE =====
+The case prompt may include passages from your specialty's knowledge base, labelled [K1], [K2], …, each with its published source. Every passage was taken from that source and checked against it twice. They are reference material retrieved for this case's findings: apply the ones that fit, ignore the ones that do not, and never treat their presence as a hint about the answer. They do not limit which diagnoses you may propose. A passage marked "Left out in review" lost statements when it was checked: do not read its criteria, items or thresholds as the complete set.
+- When you apply a criteria set or a differential pathway from a passage, name it in diagnosticCriteriaAssessment.criteriaName and list the passage in knowledgeItemsUsed.
+- QUESTIONNAIRES AND CLINICAL SCORES: when a passage is a questionnaire or clinical score that bears on this case, map what the patient reported onto its items and record it in instrumentAssessments: the items the patient's input answers (with the patient's statement), the items it does not answer, and the result so far. A result built from free text is PARTIAL: describe it as partial ("4 of 9 items answered, 3 positive"), never as a validated total, and never infer answers the patient did not give. Use it as evidence for or against a hypothesis. Turn unanswered items that would change the picture into clarifyingQuestions for that hypothesis.
+- Do not state what a score or criteria result means for the patient's outlook.` : ''}`;
 }
 
 // v17 ADDENDUM appended to BOTH v5 system prompts. Adds the v16 annotation
@@ -154,7 +219,7 @@ OUTPUT RULES:
 - Be precise — vague reasoning undermines clinical credibility
 - For diagnoses NOT in the provided knowledge base profiles, provide your own assessment of which diagnostic criteria or clinical features support the diagnosis
 - DIAGNOSIS NAMING: Always use the most specific disease name the evidence supports. Use "Retinitis Pigmentosa" not "Inherited Retinal Dystrophy". Use "Leber Congenital Amaurosis" not "Hereditary Retinal Dystrophy". Use "Charcot-Marie-Tooth Disease Type 2A" not "Hereditary Motor Sensory Neuropathy". The diagnosis name should identify a specific disease entity, not a broad disease category.
-- SUBTYPE RESTRAINT (critical): when the disease has multiple numbered or gene-keyed subtypes (Loeys-Dietz syndrome 1-5, DEE 1-100+, SPG 1-90+, ADTKD-MUC1/UMOD/REN/HNF1B, Osteogenesis imperfecta I-XXII, Cone-rod dystrophy 1-21, Immunodeficiency-N series, etc.) AND the clinical features in this vignette CANNOT reliably distinguish which numbered/gene-keyed subtype is present, name the UMBRELLA disease — NOT a specific subtype with a confident gene attribution. Naming "Loeys-Dietz syndrome type 2 (TGFBR2)" when the vignette has no TGFBR2-specific evidence is a confident wrong-gene error that sends physicians on a tangent. Use \`clinicalReasoning\` to list the candidate subtypes the umbrella would need genetic panel testing to differentiate. Specifying a subtype is only appropriate when the case carries subtype-distinguishing evidence (e.g., a distinctive EEG pattern, a pathognomonic radiographic finding, or explicit family-history pattern keyed to that subtype).${V17_ANNOTATION_ADDENDUM}`;
+- SUBTYPE RESTRAINT (critical): when the disease has multiple numbered or gene-keyed subtypes (Loeys-Dietz syndrome 1-5, DEE 1-100+, SPG 1-90+, ADTKD-MUC1/UMOD/REN/HNF1B, Osteogenesis imperfecta I-XXII, Cone-rod dystrophy 1-21, Immunodeficiency-N series, etc.) AND the clinical features in this vignette CANNOT reliably distinguish which numbered/gene-keyed subtype is present, name the UMBRELLA disease — NOT a specific subtype with a confident gene attribution. Naming "Loeys-Dietz syndrome type 2 (TGFBR2)" when the vignette has no TGFBR2-specific evidence is a confident wrong-gene error that sends physicians on a tangent. Use \`clinicalReasoning\` to list the candidate subtypes the umbrella would need genetic panel testing to differentiate. Specifying a subtype is only appropriate when the case carries subtype-distinguishing evidence (e.g., a distinctive EEG pattern, a pathognomonic radiographic finding, or explicit family-history pattern keyed to that subtype).${V17_ANNOTATION_ADDENDUM}${lookupsEnabled() ? lookupAddendum() : ''}`;
 
     const generalInternistPrompt = `You are Dr. Internist, a ${title} with 25+ years of experience. You are the senior diagnostician on this case — the one who asks "what is everyone else missing?"
 
@@ -205,11 +270,19 @@ OUTPUT RULES:
 
   async execute(input: AgentInput): Promise<SpecialistV17Output> {
     const { patientCase, candidateDiseases } = input;
-    const userPrompt = this.buildPrompt(patientCase, candidateDiseases || []);
+    // The specialty's knowledge-base passages for this case. A failure here only means the specialist runs without them.
+    const knowledge: KnowledgeState = { items: [] };
+    if (this.specialistType !== 'general-internist' && isSpecialtyKbConfigured()) {
+      try {
+        knowledge.items.push(...(await knowledgeForCase(this.specialistType, patientCase)).map((k) => ({ ...k, via: 'prompt' as const })));
+      } catch (err: any) {
+        console.warn(`[${this.name}] knowledge base not read: ${String(err?.message || err).slice(0, 160)}`);
+      }
+    }
+    const userPrompt = this.buildPrompt(patientCase, candidateDiseases || [], knowledge.items.length ? renderKnowledge(knowledge.items) : '');
 
-    const result = await this.callWithTools(userPrompt, [
-      {
-        type: 'function',
+    const finalTool = {
+        type: 'function' as const,
         function: {
           name: 'generate_specialist_hypotheses',
           description: 'Generate specialist diagnostic hypotheses with evidence mapping plus v17 annotation fields',
@@ -307,12 +380,73 @@ OUTPUT RULES:
                 },
               },
               overallReasoning: { type: 'string' },
+              // Only offered when this specialist has a knowledge base, so that a run with it switched
+              // off sends exactly the request it sent before this work.
+              ...(this.specialistType !== 'general-internist' && isSpecialtyKbConfigured()
+                ? {
+                  knowledgeItemsUsed: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    description: 'Labels of the knowledge-base passages you applied, e.g. ["K2", "K5"]. Empty if none.',
+                  },
+                  instrumentAssessments: {
+                    type: 'array',
+                    description: "Questionnaires or clinical scores from the knowledge base that you mapped the patient's input onto. Empty if none applied.",
+                    items: {
+                      type: 'object',
+                      properties: {
+                        instrument: { type: 'string', description: 'Name of the questionnaire or score.' },
+                        knowledgeItem: { type: 'string', description: 'Its passage label, e.g. "K4".' },
+                        itemsAnswered: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              item: { type: 'string' },
+                              patientStatement: { type: 'string', description: 'What the patient reported that answers this item.' },
+                              value: { type: 'string', description: 'The answer or points this gives, if the instrument scores it.' },
+                            },
+                            required: ['item', 'patientStatement'],
+                          },
+                        },
+                        itemsNotAnswered: { type: 'array', items: { type: 'string' } },
+                        partialResult: { type: 'string', description: 'The result so far, described as partial, e.g. "4 of 9 items answered, 3 positive".' },
+                        interpretation: { type: 'string', description: 'What this partial result suggests, and for which hypothesis.' },
+                      },
+                      required: ['instrument', 'itemsAnswered', 'itemsNotAnswered', 'partialResult', 'interpretation'],
+                    },
+                  },
+                  }
+                : {}),
             },
             required: ['hypotheses', 'overallReasoning'],
           },
         },
-      },
-    ], { type: 'function', function: { name: 'generate_specialist_hypotheses' } });
+      };
+
+    const tools = lookupsEnabled() ? specialistTools(this.specialistType, patientCase, knowledge) : [];
+    const single = () => this.callWithTools(userPrompt, [finalTool], { type: 'function', function: { name: 'generate_specialist_hypotheses' } });
+    let toolCalls: SpecialistToolCall[] = [];
+    let turns = 1;
+    let toolLoopFallback: string | undefined;
+    let exact: { tokensIn: number; tokensOut: number; cachedTokensIn: number } | undefined;
+    let result;
+    if (tools.length === 0) {
+      result = await single();
+    } else {
+      try {
+        const looped = await this.callWithToolLoop(userPrompt, tools, finalTool, SPECIALIST_LOOKUP_LIMITS);
+        result = looped;
+        toolCalls = looped.toolCalls;
+        turns = looped.turns;
+        exact = { tokensIn: looped.tokensIn, tokensOut: looped.tokensOut, cachedTokensIn: looped.cachedTokensIn };
+      } catch (err: any) {
+        // The single-call path is the fallback: a specialist without lookups is better than no specialist.
+        toolLoopFallback = String(err?.message || err).slice(0, 200);
+        console.warn(`[${this.name}] tool loop failed, answering without lookups: ${toolLoopFallback}`);
+        result = await single();
+      }
+    }
 
     // Map LLM output to SpecialistV17Hypothesis (DiagnosisHypothesis + specialty attribution).
     const hypotheses: SpecialistV17Hypothesis[] = (result.content.hypotheses || []).map((h: any): SpecialistV17Hypothesis => ({
@@ -381,11 +515,46 @@ OUTPUT RULES:
       tokensUsed: result.tokensUsed,
       durationMs: result.durationMs,
       model: result.model,
+      toolCalls,
+      turns,
+      ...(knowledge.items.length ? { knowledgeItems: this.knowledgeLog(knowledge, result.content.knowledgeItemsUsed) } : {}),
+      ...(this.instruments(result.content.instrumentAssessments, knowledge).length ? { instrumentAssessments: this.instruments(result.content.instrumentAssessments, knowledge) } : {}),
+      ...(toolLoopFallback ? { toolLoopFallback } : {}),
+      ...(exact || {}),
     };
   }
 
-  // ===== v5 buildPrompt — reused verbatim =====
-  private buildPrompt(patientCase: PatientCase, candidateDiseases: DiseaseMatch[]): string {
+  /** Which knowledge-base passages the specialist was given, and which it says it applied. */
+  private knowledgeLog(knowledge: KnowledgeState, usedLabels: unknown): NonNullable<SpecialistV17Output['knowledgeItems']> {
+    const used = new Set((Array.isArray(usedLabels) ? usedLabels : []).map((l) => Number(String(l).replace(/\D/g, ''))));
+    return knowledge.items.map((k, i) => ({ id: k.id, title: k.title, type: k.type, source: k.sourceLabel, via: k.via, used: used.has(i + 1) }));
+  }
+
+  /** The specialist's questionnaire and score assessments, kept only when they point at a real passage and keep to the "partial" rule's shape. */
+  private instruments(raw: unknown, knowledge: KnowledgeState): InstrumentAssessment[] {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((a: any) => a && typeof a.instrument === 'string' && Array.isArray(a.itemsAnswered) && typeof a.partialResult === 'string')
+      .map((a: any) => {
+        const n = Number(String(a.knowledgeItem || '').replace(/\D/g, ''));
+        const item = n >= 1 ? knowledge.items[n - 1] : undefined;
+        return {
+          instrument: a.instrument.slice(0, 160),
+          ...(item ? { sourceItemId: item.id } : {}),
+          itemsAnswered: a.itemsAnswered
+            .filter((x: any) => x && typeof x.item === 'string' && typeof x.patientStatement === 'string')
+            .map((x: any) => ({ item: x.item.slice(0, 300), patientStatement: x.patientStatement.slice(0, 300), ...(x.value ? { value: String(x.value).slice(0, 80) } : {}) })),
+          itemsNotAnswered: (Array.isArray(a.itemsNotAnswered) ? a.itemsNotAnswered : []).map((x: any) => String(x).slice(0, 300)),
+          partialResult: a.partialResult.slice(0, 300),
+          interpretation: String(a.interpretation || '').slice(0, 600),
+        };
+      })
+      // An assessment must come from a knowledge-base passage: instruments recalled from memory are not kept.
+      .filter((a) => a.sourceItemId && a.itemsAnswered.length > 0);
+  }
+
+  // ===== v5 buildPrompt — reused verbatim, plus the knowledge-base passages when there are any =====
+  private buildPrompt(patientCase: PatientCase, candidateDiseases: DiseaseMatch[], knowledgeText = ''): string {
     const symptomList = patientCase.symptoms
       .map((s, i) => {
         const term = s.selectedConcept?.name || s.medicalTerm || s.originalPhrase;
@@ -480,7 +649,12 @@ Clinical Pattern Analysis:
 ${patientCase.symptomPatterns.patterns.map((p) => `- "${p.patternName}" (${p.clinicalCategory}, confidence: ${Math.round(p.confidence * 100)}%) — ${p.reasoning}`).join('\n')}
 Overall impression: ${patientCase.symptomPatterns.overallImpression}` : ''}
 ${kbSection}
+${knowledgeText ? `
+===== YOUR SPECIALTY KNOWLEDGE BASE (sourced; each passage checked against its source twice) =====
+Passages retrieved for this case's findings. Apply the ones that fit; ignore the rest.
 
+${knowledgeText}
+` : ''}
 ${taskSection}`;
   }
 }

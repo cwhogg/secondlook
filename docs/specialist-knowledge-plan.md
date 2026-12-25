@@ -1,8 +1,144 @@
 # Plan: specialist knowledge bases and lookup for the specialist agents
 
-Written 13 December 2026 for a new session to pick up. Nothing in this plan has been built. Read `CLAUDE.md` first; this file assumes it.
+Written 13 December 2026 for a new session to pick up. **It was built on 14 December 2026: read section 0 first.** Read `CLAUDE.md` too; this file assumes it.
 
 This is a **proof of concept**. All the owner's decisions are made (section 4): build knowledge bases for every specialty, let specialists look things up, confirm every source twice, and check with one 50-case run before and one after that the change has not made the pipeline materially worse.
+
+## 0. Status on 14 December 2026: built, not measured, not merged
+
+Phases 0 to 3 are built on the branch `loss-loop/specialist-knowledge` (pipeline version 31.0.0). Phase 4, the before-and-after run, has not been started: the owner asked for no evaluation runs until they say so. Nothing is pushed and nothing is live. The rest of this document is the plan as written on 13 December; where it differs from what follows, this section is the current truth.
+
+### What changed since the plan was written
+
+1. **OpenAI shut down o3 on 11 December 2026.** The specialists and the critic ran on o3. From that day every specialist call failed on the live site, and the pipeline still produced a report from two to four fallback candidates. A separate fix is on the branch `fix/o3-retired` (version 30.4.0): specialists and critic move to gpt-6.3-astra, and a run in which every specialist fails now fails. It waits for the owner's word to push. This branch is built on top of it.
+2. **The December run can no longer serve as the "before".** It was measured on o3. Section 6 said the before was free; it is not any more. A fresh before on the same 50 cases is needed, on gpt-6.3-astra with lookups and knowledge bases switched off.
+3. **Lookups cost more than the plan assumed.** The plan assumed 10% to 30% more per run. Two made-up cases were each run both ways: $2.38 and $2.27 with lookups and knowledge bases off, $4.01 and $4.15 with them on, which is 68% and 83% more. A specialist with lookups used 57,000 to 93,000 tokens over three or four turns against about 14,000 in one call, because each turn re-sends the conversation. The figures with lookups on are upper bounds: about half of that input was served from the provider's cache, and the estimate prices cached input as ordinary input because the cached rate is not in the price table. It has not been measured on a full set of cases.
+4. **Runs take longer.** The two cases took 262 and 203 seconds with lookups off, 307 and 242 with them on (17% and 19% longer). Individual specialists took 37 to 59 seconds off and 64 to 112 on. The limit for a run is 800 seconds.
+
+### What is built
+
+| Plan item | State | Where |
+|---|---|---|
+| Tool loop | Built. Multi-turn call that ends in the same structured answer; the single-call path answers if it fails | `BaseAgent.callWithToolLoop` |
+| `kb_lookup_disease`, `kb_search_diseases` | Built | `lib/agents/specialist-tools.ts` |
+| Knowledge bases for 14 specialties | Built. Counts, cost and what was rejected are in `docs/specialist-knowledge/build-record.md` and the summary page per specialty | `lib/knowledge/specialty/`, `scripts/specialty-kb/`, `docs/specialist-knowledge/` |
+| Four confirmation gates | Built as code plus two model reviewers from different vendors; only statements both call supported are published | `scripts/specialty-kb/build.ts`, `lib/knowledge/specialty/checks.ts` |
+| `specialty_kb_search`, passages in the prompt | Built | `lib/knowledge/specialty/index.ts` |
+| Questionnaire and score mapping (5.4) | Built. Results are recorded as partial and shown only on the admin run page | `lib/agents/specialist-v17.ts` |
+| `literature_lookup` with the guards in 5.5 | Built. PubMed, MedlinePlus, ClinVar, LitVar2; every query is checked in code before sending | `lib/agents/lookup-guard.ts` |
+| Logging and admin view | Built. Each run records every specialist's proposals, lookups, turns, tokens, passages given and applied | `components/admin/specialist-lookups.tsx` |
+| Phenotype-matching services | Evaluated, not wired in (see below) | |
+| Comparison script for section 6 | Built and tested on the two saved runs | `scripts/compare-std50.mjs` |
+| General internist | Unchanged: no lookups, no knowledge base, no disease profiles | |
+
+Checked so far: the app builds, the unit tests pass, and the whole pipeline was run on two made-up cases (not benchmark cases, not visitors' cases), each both with and without the new parts. In both, the first-ranked condition was the same with and without them. That shows the parts work together. It says nothing about accuracy.
+
+### Repair pass (24 December 2026)
+
+The owner questioned decision 5 below. Checking the build's own records showed two consequences that had not been reported: 742 of the 1,774 published items had lost at least one statement to a reviewer's objection with nothing marking the gap, and 152 items had been left out entirely because a reviewer rejected the title, although they held 1,133 statements both reviewers had approved. Most objections said "distorted": the passage was right and the statement had lost a qualifier, a scope or a hedge.
+
+What was done, on the owner's word ("repair the kb"):
+
+- A `repair` step (`scripts/specialty-kb/build.ts`). Each statement that either reviewer rejected is rewritten once by Claude from the source text, with the objection in front of it; the rewrite goes through the code check on both copies of the text and then both reviewers again. It is published only if both now call it supported. Rejected titles are rewritten and re-checked the same way.
+- Every published item whose source gave statements that are not published now says so to the specialist ("Left out in review: …"), and the specialist prompt says not to read such an item as the full set.
+
+Result: 1,568 statements were in dispute; 1,532 were rewritten (14 were dropped as unsupportable, 22 rewrites failed the code check); 1,465 were confirmed by both reviewers and 67 were rejected again. All 152 titles were rewritten and 147 confirmed. Published: 1,924 items holding 15,881 statements (before: 1,773 and 13,328). 487 published items carry the "left out" line, 202 of them for a missing criterion, threshold, questionnaire item or scoring rule; that count includes statements removed by the code check, which the earlier figures did not. The repair cost about $72.57, bringing the build to about $221.97.
+
+Claude read 16 of the confirmed rewrites against their passages: 15 fixed what the objection named, and 1 replaced a criterion with its footnote caveat, losing the criterion. No clinician has reviewed any of it. The figures elsewhere in this section were written on 14 December and describe the build before this pass.
+
+### Decisions Claude made while building (for the owner to review)
+
+| # | Decision | Why | Alternative |
+|---|---|---|---|
+| 1 | Specialists and critic on **gpt-6.3-astra** | OpenAI's top reasoning model, priced about as o3 was; 36 to 43 seconds on a specialist prompt (o3's median was 42) | gpt-6.2-sol, the replacement OpenAI names for o3: a quarter of the price, 66 seconds on the same prompt |
+| 2 | A run in which **all five specialists fail now fails** | Otherwise a visitor gets a report no specialist contributed to | Keep producing a report |
+| 3 | Version numbers: **30.4.0** for the model change, **31.0.0** for this work | Keeps o3-era runs, astra runs and lookup runs apart in saved data | |
+| 4 | First reviewer is Claude (the model that also extracts), second is **gpt-6.2-sol**, blind to the first | "Confirmed by Claude, double-checked"; a different vendor for the second pass | Two non-Claude reviewers |
+| 5 | **A disagreement between reviewers removes the statement.** It is not adjudicated. *Changed 2026-12-24 on the owner's word: a rejected statement or title is rewritten once and re-checked by both; see "Repair pass" below* | The plan said disagreements are "resolved by reading the source"; removing is the cautious reading and needs no third model | A third reviewer decides |
+| 6 | The number check accepts a number outside the quoted passage only as a **label the source itself uses** (a year, "panel 2") | The strict form removed 26 of 327 statements in a test, almost all for labels | Strict form |
+| 7 | Sources are **chosen by a model from PubMed's ranked candidates** | Ranking alone picked off-topic papers and missed documents titled by full name when the lead used an acronym | Ranking alone |
+| 8 | When the best source can only be read as an abstract, a **full-text companion** on the same subject is also read | Most primary guidelines are paywalled; their abstracts hold few criteria | Abstract only |
+| 9 | **50 leads per specialty** (20 criteria, 12 pathways, 10 questionnaires or scores, 8 tests) | Sized to the plan's cost guess | More or fewer |
+| 10 | Lookup limits: **12 lookups, 3 rounds, answer after 100 seconds, abandon after 240** | Reasons are written beside the numbers in `SPECIALIST_LOOKUP_LIMITS` | |
+| 11 | Knowledge-base text in the prompt: **up to 12 items or about 6,000 tokens**; retrieval floor 0.68 | The prompt is re-sent on every lookup turn, so its size is paid about three times | A larger or smaller budget |
+| 12 | `literature_lookup` leaves out drug labels and trial listings | They do not bear on a differential | |
+| 13 | The query guard also refuses **personal pronouns** | A cheap extra signal that a query is the patient's sentence | |
+| 14 | **Phenotype-matching services were not wired in** | See below | Add one as a tool |
+| 15 | No site page was changed, and the full version checklist was not run | The plan puts both after the merge decision | |
+| 16 | Working commits were made on local branches; **nothing was pushed** | Standing rule: push only when asked | |
+
+### Phenotype-matching services: evaluated, not wired in
+
+Both services named in the plan exist and answer. They were tried, at no model cost, on the 17 cases the December run missed, using the features listed in the published case descriptions.
+
+| Service | Right answer in its top 10 | At rank 1 | Time per call |
+|---|---|---|---|
+| PubCaseFinder (DBCLS) | 10 of 17 | 7 of 17 | 10 to 60 seconds, about 11 MB returned |
+| Monarch semantic similarity | 5 of 17 (name match within its top 50) | 3 of 17 | about 3 seconds |
+
+Why this is not wired in yet:
+- **Leakage.** PubCaseFinder is built from published case reports, and the benchmark cases are published case reports. A gain on this benchmark could be the service finding the very paper.
+- **Input.** The test used the exact phenotype terms from the case files. A visitor's own account would have to be mapped to those terms first.
+- **Terms.** Neither service states terms for use by another application. PubCaseFinder says to check source licences for commercial use.
+- **Speed.** PubCaseFinder is slow enough to use most of a specialist's lookup time.
+
+It is the largest lever seen for the cases this benchmark misses, and the one most in need of the owner's decision.
+
+### Limits of what was built
+
+- **No clinician has reviewed any item.** Both reviewers are models. The code check is the only part that is not.
+- **Paywalled guidelines are read from their abstracts.** About half the sources were read in full text; the summary pages give the count per specialty.
+- **Questionnaires are thin.** Validation papers often do not reproduce the questionnaire's items, so many "questionnaire" items describe an instrument without the items a patient's input could be mapped to.
+- **Retrieval is approximate.** Some passages placed in the prompt are only loosely related to the case.
+- **The benchmark is a poor test of this work.** Its misses are mostly rare, gene-named developmental syndromes: 11 of the 17 December misses have no disease profile at all. Guidelines and questionnaires are unlikely to move those. The two disease-lookup tools are the part most likely to matter there.
+- **The first reviewer is lenient.** In neurology it accepted 1,285 of 1,292 statements; the second reviewer accepted 1,153. The second pass does most of the work.
+
+### Running the evaluation when the owner says so
+
+Both runs come from this branch, so both record what each specialist proposed.
+
+```bash
+# Before: lookups and knowledge bases off. Sends exactly the pre-change request; labelled 30.4.0.
+SPECIALIST_LOOKUPS=off SPECIALTY_KB=off pnpm dev
+RESULTS_FILE=results.v30.4-std50.jsonl node scripts/run-benchmark.mjs --std-50
+
+# After: everything on; labelled 31.0.0. Restart the dev server without the switches.
+pnpm dev
+RESULTS_FILE=results.v31.0-std50.jsonl node scripts/run-benchmark.mjs --std-50
+
+# The rule. The two o3-era runs define which hits are stable.
+node scripts/compare-std50.mjs --before results.v30.4-std50.jsonl --after results.v31.0-std50.jsonl \
+  --history results.v30-std50.jsonl --history <December run with its six reruns merged into one file>
+```
+
+Estimated cost, from two made-up cases run both ways and so only rough: before about $115 to $120 (50 runs at about $2.30 to $2.40), after up to about $200 to $210 (50 runs at up to $4.00 to $4.15). Each takes about four hours one case at a time.
+
+If the result is "no material harm" and the owner merges, these are still to do (plan, Phase 4): the full version checklist; the site pages that describe the specialists (`/how-it-works`, `/methodology`, `/compare`, `/llms.txt`, FAQ, homepage); a check that the privacy policy's wording on lookups covers searches made by specialists; a licence review of the sources before anything is said publicly about them; and the decision on CareTeam, which shares this code and still names o3 for its specialists and critic.
+
+Two changes to the rule in section 6 follow from the model change:
+- **Stable hits** are now cases right in the June run, the December run and the fresh before. The script applies the stable-hit limits only when earlier runs are given, because without them ordinary run-to-run change trips the limits: June to December alone flipped 7 Top-1 hits.
+- **A third arm is worth considering**: lookups on, knowledge bases off (`SPECIALTY_KB=off`), up to about another $180. Without it, a result cannot be attributed to the tools or to the knowledge bases.
+
+### Evaluation run, 24 December 2026
+
+The owner asked for the after-run only, compared with earlier runs of the same 50 cases. No before-run (lookups and knowledge bases off) was made, so the result cannot separate the move from o3 to gpt-6.3-astra from the lookups and knowledge bases.
+
+Result file: `scripts/benchmark-data/results.v31.0-std50.jsonl` (50 cases, no errors, commit e0bdff1b). Recorded cost $204.65, median $4.05 a case; median 343 s, longest 481 s.
+
+| Run | Benchmark's own grading, Top-1 / 3 / 5 / 10 | Mondo, exact or parent group | Mondo, exact only |
+|---|---|---|---|
+| 24 Dec v31.0.0 | 22 / 29 / 30 / 31 | 18 / 25 / 27 / 28 | 8 / 12 / 14 / 14 |
+| 5–6 Dec v30.2.0 (six reruns merged) | 18 / 28 / 30 / 33 | 15 / 26 / 27 / 28 | 7 / 9 / 10 / 11 |
+| 24 Jun v30.0.0 | 19 / 30 / 31 / 33 | 15 / 24 / 26 / 27 | 9 / 11 / 12 / 13 |
+| 24 Jun v29 | 13 / 24 / 28 / 32 | 15 / 25 / 26 / 29 | 8 / 12 / 12 / 13 |
+| 15 Jun v25 | 19 / 25 / 29 / 30 | 19 / 23 / 27 / 29 | 8 / 11 / 11 / 12 |
+
+- **Not distinguishable from the earlier runs.** Against December, Top-1 gained 10 cases and lost 6 (sign test p = 0.45) and Top-10 gained 1 and lost 3 (p = 0.63). Between any two of the four o3 runs, 8 to 17 cases change Top-1 status.
+- **The rule in section 6 is met**: Top-1 up 4 (a fall of 6 is allowed), Top-10 down 2 (3 allowed), 2 of 29 stable Top-10 hits lost (2 allowed). One of those two is a right answer the grading did not credit.
+- **The benchmark's own grading is inconsistent between runs.** It credited a wrong-gene answer in December and withheld credit from the right-gene answer in this run on the same case. Three right answers went uncredited in this run. Both runs were therefore re-scored with the Mondo grader (`lib/grading/mondo-match.ts`); that is the second and third column.
+- **Misses**: 19 uncredited. 3 are the right condition under another name, 2 name the right group, 1 names a wrong subtype of the right group, 13 were not found. No run of the five has found those 13.
+- **Timeouts**: on 4 of the first 22 cases the general internist's call timed out and was retried until the run passed or neared 900 s. Fixed in e0bdff1b (one 300-second attempt, no retry after a timeout for a reasoning model); the four cases were rerun. No specialist was dropped in the 50 kept runs. The fix is not on `main`.
+- **Lookups**: 2,264 over 200 specialist calls, median 12 per call (the limit). 198 of 1,350 disease-profile lookups found nothing; that led to the catalogue names work described in `CLAUDE.md` under Knowledge Base.
 
 ## 1. What the owner asked for
 

@@ -282,7 +282,8 @@ export class DiagnosticPipeline {
       });
 
       for (const sr of specialistResults) {
-        this.budgetTracker.addUsage(sr.model, sr.tokensUsed);
+        if (sr.tokensIn != null && sr.tokensOut != null) this.budgetTracker.addUsageExact(sr.model, sr.tokensIn, sr.tokensOut);
+        else this.budgetTracker.addUsage(sr.model, sr.tokensUsed);
         stages.push({
           stageName: 'specialist-consultation',
           durationMs: sr.durationMs,
@@ -1046,7 +1047,9 @@ export class DiagnosticPipeline {
         pipelineMetadata: {
           commonReview: commonReview ?? undefined,
           // 30.4.0: specialists and critic moved from o3 (shut down 2026-12-11) to gpt-6.3-astra. No other change.
-          pipelineVersion: '30.4.0',
+          // 31.0.0: specialists can look things up over several turns and read their specialty knowledge base.
+          // With both switched off (comparison runs) the pipeline behaves as 30.4.0 and is labelled so.
+          pipelineVersion: process.env.SPECIALIST_LOOKUPS === 'off' && process.env.SPECIALTY_KB === 'off' ? '30.4.0' : '31.0.0',
           stages,
           totalDurationMs: Date.now() - pipelineStart,
           totalTokensUsed: budgetSummary.totalTokens,
@@ -1080,6 +1083,15 @@ export class DiagnosticPipeline {
                 durationMs: sr.durationMs,
                 tokensUsed: sr.tokensUsed,
                 model: sr.model,
+                hypothesisNames: sr.hypotheses.map((h) => h.diagnosis),
+                toolCalls: sr.toolCalls,
+                turns: sr.turns,
+                knowledgeItems: sr.knowledgeItems,
+                instrumentAssessments: sr.instrumentAssessments,
+                tokensIn: sr.tokensIn,
+                tokensOut: sr.tokensOut,
+                cachedTokensIn: sr.cachedTokensIn,
+                ...(sr.toolLoopFallback ? { toolLoopFallback: sr.toolLoopFallback } : {}),
               })),
               ...failedSpecialists.map((f) => ({
                 specialty: f.specialty,

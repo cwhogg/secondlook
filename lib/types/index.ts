@@ -129,6 +129,39 @@ export interface PatientCase {
 
 // ===== ANALYSIS RESULT TYPES =====
 
+/** One lookup a specialist made during its call (logged with the run; never shown to visitors). */
+export interface SpecialistToolCall {
+  tool: string;
+  /** What was asked, as short text. */
+  query: string;
+  /** How many results came back. */
+  results: number;
+  durationMs: number;
+  /** Which model turn made the call (1 = first). */
+  turn: number;
+  error?: string;
+  /** Set when the query was refused before being sent (see lib/agents/lookup-guard.ts). */
+  rejected?: string;
+}
+
+/**
+ * A validated questionnaire or clinical score that a specialist mapped the
+ * patient's own input onto. A score built from free text is partial by
+ * definition: it is evidence for the specialist, never a validated total, and
+ * is not shown to visitors.
+ */
+export interface InstrumentAssessment {
+  instrument: string;
+  /** The knowledge-base item id it came from. */
+  sourceItemId?: string;
+  itemsAnswered: Array<{ item: string; patientStatement: string; value?: string }>;
+  itemsNotAnswered: string[];
+  /** e.g. "4 of 9 items answered; partial score 7". */
+  partialResult: string;
+  /** What the partial result suggests, and for which hypothesis. */
+  interpretation: string;
+}
+
 export interface EvidenceItem {
   finding: string;
   patientSymptom: string; // maps back to a specific MappedSymptom
@@ -398,6 +431,23 @@ export interface PipelineMetadata {
       tokensUsed: number;
       model: string;
       failureReason?: string;
+      // Since 31.0.0 (specialist knowledge work). All optional: older runs have none.
+      /** Every diagnosis this specialist proposed, in its own order. */
+      hypothesisNames?: string[];
+      /** Lookups the specialist made during its call, in order. */
+      toolCalls?: SpecialistToolCall[];
+      /** Model turns the call took (1 = no lookups). */
+      turns?: number;
+      /** Set when the multi-step call failed and the specialist answered on the single-call path instead. */
+      toolLoopFallback?: string;
+      /** Exact tokens of a multi-step call; cachedTokensIn is the part of tokensIn served from the provider's cache. */
+      tokensIn?: number;
+      tokensOut?: number;
+      cachedTokensIn?: number;
+      /** Specialty knowledge-base items placed in the prompt or returned by a search. */
+      knowledgeItems?: Array<{ id: string; title: string; type: string; source: string; via: 'prompt' | 'search'; used: boolean }>;
+      /** Questionnaires and clinical scores the specialist mapped the patient's input onto. */
+      instrumentAssessments?: InstrumentAssessment[];
     }>;
   };
 

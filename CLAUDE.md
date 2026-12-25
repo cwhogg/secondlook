@@ -59,6 +59,8 @@ lib/
     base-agent.ts             # OpenAI calling logic (BaseAgent)
     triage-agent.ts           # Body systems + specialist ranking
     specialist-v17.ts         # The live specialists (5 per run)
+    specialist-tools.ts       # Lookups a specialist may make (disease profiles, specialty knowledge base, literature)
+    lookup-guard.ts           # Code check on every outside search a specialist writes (+ lookup-guard.test.ts)
     specialty-reference/      # Per-specialty reference content + KB rerank
     diagnosis-canonicalizer.ts dedup-normalizer.ts broaden-differential.ts
     claude-evaluator.ts       # Uses prompt + helpers from evidence-evaluator.ts
@@ -68,6 +70,7 @@ lib/
     integrative-specialists.ts integrative-synth.ts
   knowledge/
     diseases/                 # One JSON profile per disease
+    specialty/                # Specialty knowledge bases: schema, statement checks, run-time retrieval
     index.ts retrieval.ts validation.ts embeddings.ts
   pipeline/
     orchestrator.ts           # Stage coordinator
@@ -94,7 +97,7 @@ Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `
 
 ## Diagnostic Pipeline (V2)
 
-`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 30.4.0; 30.4.0 is 30.3.1 with the specialists and critic on gpt-6.3-astra after o3's shutdown). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
+`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 31.0.0 on the branch `loss-loop/specialist-knowledge`: specialists can look things up and read a specialty knowledge base; 30.4.0 on `main`, which is 30.3.1 with the specialists and critic on gpt-6.3-astra after o3's shutdown). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
 
 | # | Stage | Model role (`lib/models.ts`) | Purpose | On failure |
 |---|-------|------------------------------|---------|------------|
@@ -102,7 +105,7 @@ Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `
 | 0 | Lab-derived symptoms | code | Abnormal lab values become symptoms | — |
 | 1 | Triage + KB retrieval | triage | Body systems, ranking of 15 specialist types, top-75 KB candidates (Upstash Vector when configured) | run fails |
 | 2 | Panel selection | code | Always 5: geneticist + general-internist + top 3 from triage | — |
-| 3 | Specialists ×5 (parallel) | specialist | Hypotheses with evidence, tests, clarifying-question candidates. Internist sees no KB profiles | failed specialist dropped; run fails if all five fail |
+| 3 | Specialists ×5 (parallel) | specialist | Hypotheses with evidence, tests, clarifying-question candidates. Four of the five may look things up over several turns and are given passages from their specialty knowledge base. Internist sees no KB profiles, has no lookups and no knowledge base | lookups fail → that specialist answers in one call; failed specialist dropped; run fails if all five fail |
 | 4 | Canonicalize → dedup → broaden → KB attach | code + broadener | Standard names, merged duplicates, 2–4 extra rare candidates, criteria attached | broadener skipped |
 | 5 | Evidence evaluation | claudeEvaluator | Criteria-grounded scores where a KB profile exists, reasoning-evaluated otherwise | run fails |
 | 6 | Synthesis | claudeSynth | First full ranking, consensus, gaps, ruled-out common conditions | run fails |
@@ -215,6 +218,27 @@ Known limits: the lookup reads abstracts (whole, up to 6,000 characters) and can
 
 `lib/agents/specialist-v17.ts`, one class parameterised by specialty. 15 specialty references exist in `lib/agents/specialty-reference/` (neurologist, rheumatologist, cardiologist, immunologist, endocrinologist, gastroenterologist, geneticist, hematologist, psychiatrist, oncologist, pulmonologist, nephrologist, ophthalmologist, dermatologist, general-internist). Each run uses exactly five: geneticist and general-internist always, plus the three highest-ranked by triage. The general-internist receives no KB profiles (un-anchored counterweight).
 
+### Specialist lookups and specialty knowledge bases (proof of concept, branch `loss-loop/specialist-knowledge`)
+
+Built 2026-12-14 from `docs/specialist-knowledge-plan.md`. **Not merged and not measured**: the owner asked for no evaluation runs until they say so. The merge rule for this work only is "not materially worse" (plan, section 6; `scripts/compare-std50.mjs` applies it).
+
+- **Tool loop.** `BaseAgent.callWithToolLoop` (OpenAI `/v1/responses`, `store: false`): the specialist may call lookups over several turns and must end with the same structured answer as before. Limits and their reasons are in `SPECIALIST_LOOKUP_LIMITS` (12 lookups, 3 rounds, told to answer after 100 seconds, abandoned after 240). If the loop fails, the single-call path answers and the run records `toolLoopFallback`.
+- **Tools** (`lib/agents/specialist-tools.ts`): `kb_lookup_disease` and `kb_search_diseases` (the disease profiles), `specialty_kb_search` (the specialty's knowledge base), `literature_lookup` (PubMed, MedlinePlus, ClinVar, LitVar2 through `lib/assistant/sources.ts`).
+- **The general internist is unchanged**: no lookups, no knowledge base, no disease profiles (owner's decision).
+- **Outside searches are checked in code before they are sent** (`lib/agents/lookup-guard.ts`): at most 12 words, no sentences, no personal pronouns, no ages or dates, no run of four words copied from what the visitor wrote. A refused search is logged with the run (`rejected`) and never sent.
+- **Specialty knowledge bases** (`lib/knowledge/specialty/`, build in `scripts/specialty-kb/`, record in `docs/specialist-knowledge/`): items of four kinds (criteria, differential pathway, questionnaire or score, test reference), each a set of statements taken from one fetched source, each statement carrying the passage that supports it. Disease information is not duplicated: it is the existing profiles, reached with the two disease tools.
+  - A statement is published only if (1) code finds its passage word for word in the fetched text and its numbers in that passage, (2) Claude, reading the source, calls it supported, and (3) a model from another vendor, reading a second fetch of the source without seeing (2), also calls it supported. A disagreement is not resolved in either reviewer's favour: a statement or title either reviewer rejects is rewritten once from the source, using the objection, and both read it again (the `repair` step); one still rejected is left out and logged. A published item that lacks statements its source gave says so to the specialist ("Left out in review"), so it is not read as the full set. Guideline-tier sources are also checked for a newer version by both passes; a replaced source's items are held.
+  - Published items live in the private vector index (`skb-<specialty>` namespaces, the item as metadata). **Source text and quotes are never committed**: working files are under `data/specialty-kb/`, which git ignores. The build writes only to `skb-` namespaces and never clears one: the default namespace is the live disease index.
+  - Before a specialist's call, the items that best match the case's medical terms go in its prompt under their source labels (`knowledgeForCase`).
+- **Questionnaires and scores.** A specialist may map the patient's input onto a questionnaire or score from its knowledge base (`instrumentAssessments`). The result is recorded as partial, kept only if it points at a knowledge-base item, shown on the admin run page, and never shown to visitors.
+- **What a run records** (`pipelineMetadata.specialistPool.perSpecialistResults`): every diagnosis each specialist proposed, each lookup with its result count, turns, exact tokens, knowledge-base items given and applied, questionnaire assessments. The admin run page shows them (`components/admin/specialist-lookups.tsx`).
+- **Switches for comparison runs:** `SPECIALIST_LOOKUPS=off` (single-call specialists), `SPECIALTY_KB=off` (no knowledge base), `SPECIALIST_LITERATURE=off` (no outside searches).
+
+Rules that must hold:
+- The report-scope rules are unchanged. Looked-up knowledge may inform the ranking, but the specialists', merger's and report writer's own text still carries no literature claims; the specialist prompt says so, and the merger and report prompts still drop them.
+- Nothing in a knowledge base is written from model memory, and the build refuses to publish an item that is not confirmed twice (`isPublishable`).
+- No clinician has reviewed any item. The site must not claim otherwise, and says nothing about the knowledge bases until the owner decides to.
+
 ## Knowledge Base
 
 Disease profiles in `lib/knowledge/diseases/*.json` follow the `DiseaseProfile` schema:
@@ -255,6 +279,9 @@ node --test --experimental-strip-types lib/admin/visit-source.test.ts     # wher
 node --test --experimental-strip-types lib/admin/ai-agents.test.ts        # which AI readers are counted, and the roll-up
 node --test --experimental-strip-types lib/indexnow.test.ts               # a page is reported to Bing once per change
 node --test --experimental-strip-types lib/blog-gen/guide-check.test.ts   # navigation guides carry no unsourced medical facts
+node --test --experimental-strip-types lib/knowledge/specialty/checks.test.ts # a knowledge-base statement must be anchored in its source
+node --test --experimental-strip-types lib/agents/lookup-guard.test.ts    # what a specialist's outside search may carry
+node scripts/specialty-kb/run.cjs status --specialty all                  # knowledge-base build: counts and cost so far
 ```
 
 ## Environment Variables

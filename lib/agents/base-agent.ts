@@ -1,6 +1,7 @@
 import { AgentConfig } from './types';
 import { fetchWithResilience } from '../llm-retry';
 import { openaiStyle } from '../models';
+import type { SpecialistToolCall } from '../types';
 
 export type LogCallback = (agent: string, phase: string, message: string) => void;
 
@@ -9,6 +10,41 @@ export interface LLMCallResult {
   tokensUsed: number;
   durationMs: number;
   model: string;
+}
+
+/** A lookup a model may call during `callWithToolLoop`. */
+export interface AgentTool {
+  name: string;
+  description: string;
+  /** JSON schema of the arguments. */
+  parameters: Record<string, any>;
+  /**
+   * Runs the lookup. `text` goes back to the model. `query` (short) and
+   * `results` (a count) go in the run's log. `rejected` says why a query was
+   * refused before being sent anywhere.
+   */
+  run: (args: any) => Promise<{ text: string; results: number; query: string; rejected?: string }>;
+}
+
+export interface ToolLoopOptions {
+  /** Lookups allowed across the whole call. */
+  maxToolCalls: number;
+  /** Rounds of lookups allowed (one round may hold several parallel lookups). */
+  maxLookupTurns: number;
+  /** After this long, no more lookups: the model is told to answer. */
+  softDeadlineMs: number;
+  /** After this long, the call fails. */
+  hardDeadlineMs: number;
+}
+
+export interface ToolLoopResult extends LLMCallResult {
+  toolCalls: SpecialistToolCall[];
+  turns: number;
+  /** Exact token counts summed over the turns (each turn re-sends the conversation so far). */
+  tokensIn: number;
+  tokensOut: number;
+  /** The part of tokensIn the provider served from its prompt cache. */
+  cachedTokensIn: number;
 }
 
 export abstract class BaseAgent {
@@ -197,6 +233,205 @@ export abstract class BaseAgent {
       durationMs,
       model: data.model || this.config.model,
     };
+  }
+
+  /**
+   * Call OpenAI with lookup tools the model may use over several turns, ending
+   * in one structured answer (the `finalTool`, the same function
+   * `callWithTools` forces). Runs on /v1/responses, the only endpoint where the
+   * gpt-6.x reasoning models accept function tools with a reasoning effort
+   * (verified 2026-12-13). Nothing is stored at OpenAI (`store: false`); the
+   * model's reasoning is carried between turns as encrypted items.
+   *
+   * The model decides whether to look anything up. Lookups stop when
+   * `maxToolCalls` or `softDeadlineMs` is reached, or after `maxLookupTurns`
+   * rounds: the model is then told to answer with what it has. Past
+   * `hardDeadlineMs` the call fails, and the caller drops the agent as it
+   * would for any other failure.
+   */
+  protected async callWithToolLoop(
+    userPrompt: string,
+    lookupTools: AgentTool[],
+    finalTool: { type: 'function'; function: { name: string; description?: string; parameters: Record<string, any> } },
+    opts: ToolLoopOptions,
+  ): Promise<ToolLoopResult> {
+    const startTime = Date.now();
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) throw new Error('OPENAI_API_KEY not configured');
+
+    const reasoning = this.isReasoningModel();
+    const instructionRole = reasoning ? 'developer' : 'system';
+    const finalName = finalTool.function.name;
+    const asResponsesTool = (fn: { name: string; description?: string; parameters: Record<string, any> }) => ({
+      type: 'function',
+      name: fn.name,
+      description: fn.description,
+      parameters: fn.parameters,
+      strict: false,
+    });
+    const lookupDefs = lookupTools.map(asResponsesTool);
+    const finalDef = asResponsesTool(finalTool.function);
+
+    const input: any[] = [
+      { role: instructionRole, content: this.config.systemPrompt },
+      { role: 'user', content: userPrompt },
+    ];
+    const toolCalls: SpecialistToolCall[] = [];
+    let tokensIn = 0;
+    let tokensOut = 0;
+    let cachedTokensIn = 0;
+    let model = this.config.model;
+    let lookupsOpen = lookupTools.length > 0;
+    let lookupTurns = 0;
+    let requireCall = false;
+
+    this.log('REQUEST', `callWithToolLoop — model: ${this.config.model}, tools: ${lookupTools.map((t) => t.name).join(', ') || 'none'}`);
+    this.log('SYSTEM_PROMPT', this.config.systemPrompt);
+    this.log('USER_PROMPT', userPrompt);
+
+    // One turn per lookup round, one for the answer, one spare for a text reply that has to be re-asked.
+    const maxTurns = opts.maxLookupTurns + 2;
+    for (let turn = 1; turn <= maxTurns; turn++) {
+      const elapsed = Date.now() - startTime;
+      if (elapsed > opts.hardDeadlineMs) {
+        throw new Error(`${this.config.name}: tool loop timed out after ${Math.round(elapsed / 1000)}s`);
+      }
+      if (lookupsOpen && (toolCalls.length >= opts.maxToolCalls || elapsed > opts.softDeadlineMs || lookupTurns >= opts.maxLookupTurns)) {
+        lookupsOpen = false;
+        input.push({ role: instructionRole, content: `No further lookups are available. Give your final answer now by calling ${finalName}.` });
+      }
+
+      const body: Record<string, any> = {
+        model: this.config.model,
+        input,
+        tools: lookupsOpen ? [...lookupDefs, finalDef] : [finalDef],
+        // 'auto', not a forced function: forcing one makes these models skip
+        // reasoning (see toResponsesRequest). 'required' only after a text reply.
+        tool_choice: requireCall ? 'required' : 'auto',
+        max_output_tokens: this.config.maxTokens,
+        store: false,
+      };
+      if (reasoning) {
+        body.include = ['reasoning.encrypted_content'];
+        if (this.config.reasoningEffort) body.reasoning = { effort: this.config.reasoningEffort };
+      } else {
+        body.temperature = this.config.temperature;
+      }
+
+      const turnStart = Date.now();
+      const response = await this.fetchWithRetry('https://api.openai.com/v1/responses', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        const errorText = await response.text();
+        this.log('ERROR', `${response.status}: ${errorText}`);
+        throw new Error(`OpenAI API error ${response.status}: ${errorText.substring(0, 500)}`);
+      }
+      const raw = await response.json();
+      const output: any[] = raw.output || [];
+      model = raw.model || model;
+      tokensIn += raw.usage?.input_tokens || 0;
+      tokensOut += raw.usage?.output_tokens || 0;
+      cachedTokensIn += raw.usage?.input_tokens_details?.cached_tokens || 0;
+
+      const calls = output.filter((o) => o.type === 'function_call');
+      const finalCall = calls.find((c) => c.name === finalName);
+      const lookups = calls.filter((c) => c.name !== finalName);
+
+      let content: any;
+      let parseError: string | undefined;
+      if (finalCall) {
+        try {
+          content = JSON.parse(finalCall.arguments);
+        } catch (err) {
+          parseError = String(err);
+        }
+      }
+      const incomplete = raw.status === 'incomplete' ? raw.incomplete_details?.reason || 'incomplete' : undefined;
+      const noCall = calls.length === 0;
+
+      this.log('RESPONSE', `turn ${turn}: ${Date.now() - turnStart}ms, ${raw.usage?.total_tokens || '?'} tokens, ${finalCall ? 'final answer' : `${lookups.length} lookup(s)`}`);
+      try {
+        const { pushLlmCall } = require('../pipeline/llm-call-log');
+        pushLlmCall({
+          agentName: `${this.config.name} (turn ${turn})`,
+          provider: 'openai',
+          model,
+          reasoningEffort: this.config.reasoningEffort,
+          maxTokens: this.config.maxTokens,
+          systemPrompt: turn === 1 ? this.config.systemPrompt : '(as turn 1)',
+          userPrompt: turn === 1 ? userPrompt : `(as turn 1, plus ${toolCalls.length} lookup result(s))`,
+          toolNames: body.tools.map((t: any) => t.name),
+          toolChoice: body.tool_choice,
+          rawResponseText: lookups.length ? lookups.map((c) => `${c.name}(${c.arguments})`).join('\n') : undefined,
+          structuredOutput: content,
+          reasoningTokens: raw.usage?.output_tokens_details?.reasoning_tokens,
+          finishReason: incomplete || (finalCall ? 'tool_calls' : lookups.length ? 'lookups' : 'stop'),
+          tokensIn: raw.usage?.input_tokens,
+          tokensOut: raw.usage?.output_tokens,
+          durationMs: Date.now() - turnStart,
+          error: parseError || (incomplete && !finalCall ? `incomplete: ${incomplete}` : undefined),
+        });
+      } catch { /* logger optional; never break the pipeline */ }
+
+      if (finalCall) {
+        if (parseError) throw new Error(`Failed to parse tool call arguments from ${this.config.name}: ${parseError}`);
+        return {
+          content,
+          tokensUsed: tokensIn + tokensOut,
+          durationMs: Date.now() - startTime,
+          model,
+          toolCalls,
+          turns: turn,
+          tokensIn,
+          tokensOut,
+          cachedTokensIn,
+        };
+      }
+      if (incomplete) throw new Error(`${this.config.name}: response incomplete (${incomplete}) before a final answer`);
+
+      // Keep what the model produced this turn (its reasoning and its calls) in the conversation.
+      input.push(...output);
+
+      if (noCall) {
+        // A text reply instead of a call: ask once more, and this time a call is required.
+        if (requireCall) throw new Error(`No tool call in response from ${this.config.name}`);
+        requireCall = true;
+        lookupsOpen = false;
+        input.push({ role: instructionRole, content: `Give your answer by calling ${finalName}.` });
+        continue;
+      }
+
+      lookupTurns++;
+      const room = Math.max(0, opts.maxToolCalls - toolCalls.length);
+      const results: Array<{ call: any; text: string; log: SpecialistToolCall | null }> = await Promise.all(
+        lookups.map(async (call, i) => {
+          if (i >= room) return { call, text: 'Not run: the lookup limit for this case has been reached.', log: null };
+          const tool = lookupTools.find((t) => t.name === call.name);
+          const t0 = Date.now();
+          if (!tool) return { call, text: `Unknown tool ${call.name}.`, log: { tool: call.name, query: '', results: 0, durationMs: 0, turn, error: 'unknown tool' } };
+          try {
+            const r = await tool.run(JSON.parse(call.arguments || '{}'));
+            return {
+              call,
+              text: r.text,
+              log: { tool: tool.name, query: r.query, results: r.results, durationMs: Date.now() - t0, turn, ...(r.rejected ? { rejected: r.rejected } : {}) },
+            };
+          } catch (err: any) {
+            const msg = String(err?.message || err).slice(0, 160);
+            return { call, text: `Lookup failed: ${msg}`, log: { tool: tool.name, query: String(call.arguments || '').slice(0, 200), results: 0, durationMs: Date.now() - t0, turn, error: msg } };
+          }
+        }),
+      );
+      for (const r of results) {
+        if (r.log) toolCalls.push(r.log);
+        input.push({ type: 'function_call_output', call_id: r.call.call_id, output: r.text });
+      }
+      this.log('TOOLS', results.map((r) => (r.log ? `${r.log.tool}(${r.log.query}) → ${r.log.results}${r.log.error ? ` ERROR ${r.log.error}` : ''}${r.log.rejected ? ` REJECTED ${r.log.rejected}` : ''}` : 'skipped')).join(' | '));
+    }
+    throw new Error(`${this.config.name}: tool loop ended without a final answer`);
   }
 
   /**

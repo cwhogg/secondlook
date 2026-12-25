@@ -302,6 +302,10 @@ async function score(pair: string[] | null) {
   const shared = all.filter((c) => a.has(c.id) && b.has(c.id));
   const r = (x: number | null) => (x === null ? '-' : String(x));
   console.log(`\n${pair[0]} against ${pair[1]}, ${shared.length} cases in both. Rank of the condition itself / of the condition or its group.`);
+  for (const [key, m] of [[pair[0], a], [pair[1], b]] as const) {
+    const on = (f: 'exact' | 'group') => [1, 3, 5, 10].map((k) => at(shared.map((c) => m.get(c.id)![f]), k)).join(' / ');
+    console.log(`  ${key} on these cases | condition itself ${on('exact')} | itself or its group ${on('group')}`);
+  }
   for (const f of ['exact', 'group'] as const) for (const k of [1, 10]) {
     let gained = 0, lost = 0;
     for (const c of shared) { const x = a.get(c.id)![f], y = b.get(c.id)![f]; const hx = x !== null && x <= k, hy = y !== null && y <= k; if (hx && !hy) gained++; if (!hx && hy) lost++; }

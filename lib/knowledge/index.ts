@@ -1,4 +1,5 @@
 import { DiseaseProfile } from '../types/knowledge-base';
+import { findDiseaseByGeneLabel, findDiseaseByLooseName, listsAsSubtype } from './catalogue';
 import fs from 'fs';
 import path from 'path';
 
@@ -70,6 +71,15 @@ export function getDiseaseById(id: string): DiseaseProfile | undefined {
  * lists Cystic Fibrosis as a differential, which then surfaces inside an
  * optic-atrophy case via family expansion. Short-name lookups must come
  * through exact match or aliases instead.
+ *
+ * Two further routes, both in ./catalogue (added with the catalogue names, numbers and genes):
+ *  - Before the substring fallback, the name without its brackets and filler words. The pipeline
+ *    rewrites answers to that form ("Chromosome 1p36 Deletion", "Kabuki (KMT2D-related)"), and
+ *    an exact comparison then missed the profile.
+ *  - A gene-named answer ("TUBB2B-related tubulinopathy") finds the profile that gene has to itself.
+ *    It replaces a name match only when the name matched a group that lists it as a subtype, so a
+ *    gene can narrow "hereditary spastic paraplegia" to its own type but cannot move an answer to
+ *    an unrelated condition of the same gene.
  */
 export function findDiseaseByName(name: string): DiseaseProfile | null {
   const target = name.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -83,12 +93,17 @@ export function findDiseaseByName(name: string): DiseaseProfile | null {
       if (alias.toLowerCase().replace(/[^a-z0-9]/g, '') === target) return d;
     }
   }
-  for (const d of db) {
-    const dNorm = d.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (dNorm.length < 12) continue;
-    if (dNorm.includes(target) || target.includes(dNorm)) return d;
+  let byName: DiseaseProfile | null = findDiseaseByLooseName(db, name);
+  if (!byName) {
+    for (const d of db) {
+      const dNorm = d.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (dNorm.length < 12) continue;
+      if (dNorm.includes(target) || target.includes(dNorm)) { byName = d; break; }
+    }
   }
-  return null;
+  const byGene = findDiseaseByGeneLabel(db, name);
+  if (byGene && (!byName || listsAsSubtype(byName, byGene))) return byGene;
+  return byName;
 }
 
 export function getDiseasesBySystem(system: string): DiseaseProfile[] {

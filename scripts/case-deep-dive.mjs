@@ -921,6 +921,48 @@ function renderSpecialists(slCase) {
         }).join('')}
       `;
     }
+
+    // Dropped-during-finalize subsection: dedup groups whose canonical name
+    // doesn't appear in the final differentialDiagnoses. Surfaces the
+    // architectural decisions (e.g., v21 critic MERGE that collapsed an
+    // umbrella into a gene-level entry).
+    const dedupStats = slCase.pipelineResult?.pipelineMetadata?.dedupStats;
+    const diffs2 = slCase.pipelineResult?.differentialDiagnoses || [];
+    if (dedupStats && Array.isArray(dedupStats.groups)) {
+      const dropNorm = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      // Only check against top-10 (NOT family-expansion entries at #11-15) — a
+      // dropped name can be re-introduced by family expansion and we still want
+      // to surface that it was dropped from the ranked top-10.
+      const survivors = new Set(diffs2.slice(0, 10).filter((d) => d.sourceAgent !== 'family-expansion').map((d) => dropNorm(d.diagnosis)));
+      const dropped = dedupStats.groups.filter((g) => {
+        const nc = dropNorm(g.canonical);
+        if (survivors.has(nc)) return false;
+        for (const s of survivors) {
+          if (s.length >= 8 && (s.includes(nc) || nc.includes(s))) return false;
+        }
+        return true;
+      });
+      if (dropped.length > 0) {
+        v17PerHypothesisBreakdown += `
+          <h3 style="margin-top: 18px;">Dropped during synth / critique / finalize (${dropped.length} of ${dedupStats.groups.length} deduped groups)</h3>
+          <div class="stage-meta">These hypotheses survived dedup but did NOT make the final top-10. They were demoted, merged into a different canonical name by o3 critic, or otherwise dropped during Claude finalize. Attribution data is retained from dedup.</div>
+          <table>
+            <thead><tr><th>Canonical name</th><th>Contributing specialists</th><th>Variants</th><th>Ev items</th><th>Match path</th></tr></thead>
+            <tbody>
+              ${dropped.map((g) => `
+                <tr>
+                  <td><strong>${esc(g.canonical)}</strong>${g.variants && g.variants.length > 1 ? `<br/><small style="color: var(--muted);">${g.variants.map((v) => esc(v)).join(' · ')}</small>` : ''}</td>
+                  <td>${(g.contributingSpecialists || []).map((s) => `<span class="badge">${esc(s)}</span>`).join(' ')}</td>
+                  <td class="score">${g.variants?.length || 1}</td>
+                  <td class="score">${g.evidenceItemsContributed ?? '—'}</td>
+                  <td><span class="badge">${esc(g.canonicalChosenBy || g.matchPath || '—')}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+    }
   }
 
   const header = isV17Consultation
@@ -1072,14 +1114,21 @@ function renderO3Critique(slCase) {
   if (!stage && !crit) return '';
 
   const actionBadge = (a) => {
-    if (a === 'promote') return '<span class="badge badge-ok">PROMOTE</span>';
-    if (a === 'demote') return '<span class="badge badge-err">DEMOTE</span>';
-    if (a === 'reorder') return '<span class="badge badge-info">REORDER</span>';
-    if (a === 'merge') return '<span class="badge">MERGE</span>';
-    if (a === 'flag-gap') return '<span class="badge">FLAG-GAP</span>';
-    if (a === 'add') return '<span class="badge badge-ok">ADD (new)</span>';
+    if (a === 'promote') return '<span class="badge badge-ok">▲ PROMOTE</span>';
+    if (a === 'demote') return '<span class="badge badge-err">▼ DEMOTE</span>';
+    if (a === 'reorder') return '<span class="badge badge-info">↕ REORDER</span>';
+    if (a === 'merge') return '<span class="badge" style="background:#fef3c7;color:#92400e;border-color:#fcd34d;">⇆ MERGE / collapse</span>';
+    if (a === 'flag-gap') return '<span class="badge">⚑ FLAG-GAP</span>';
+    if (a === 'add') return '<span class="badge badge-ok">+ ADD (new)</span>';
     return `<span class="badge">${esc(a || '?')}</span>`;
   };
+  // MERGE rows render distinctly to make "this entry got collapsed" visually obvious.
+  const rowStyle = (action) => action === 'merge'
+    ? ' style="background:#fffbeb;"'
+    : '';
+  const targetCell = (s) => s.action === 'merge'
+    ? `<strong style="text-decoration: line-through; color:#9a3412;">${esc(s.targetDiagnosis)}</strong><br/><small style="color:#6b7280;">collapsed (see reasoning for canonical)</small>`
+    : `<strong>${esc(s.targetDiagnosis)}</strong>`;
   const suggestionsBlock = (crit?.suggestions?.length)
     ? `
       <h3 style="margin-top: 16px;">Per-suggestion detail (${crit.suggestions.length})</h3>
@@ -1089,9 +1138,9 @@ function renderO3Critique(slCase) {
         </thead>
         <tbody>
           ${crit.suggestions.map((s, i) => `
-            <tr>
+            <tr${rowStyle(s.action)}>
               <td class="rank">${i + 1}</td>
-              <td><strong>${esc(s.targetDiagnosis)}</strong></td>
+              <td>${targetCell(s)}</td>
               <td>${actionBadge(s.action)}</td>
               <td class="score">${s.targetNewRank ?? '—'}</td>
               <td class="score">${typeof s.confidence === 'number' ? s.confidence : '—'}</td>
@@ -1137,6 +1186,77 @@ function renderClaudeFinalize(slCase) {
   const diffs = slCase.pipelineResult?.differentialDiagnoses || [];
   const ranked = diffs.filter((d) => d.changesFromFirstPass).slice(0, 15);
 
+  // === Diagnosis refinement callout ===
+  // Detect when synth's top-1 was replaced (typically via a critic MERGE +
+  // PROMOTE chain). Surface the umbrella → gene-specific transitions clearly.
+  const synthStage = stages.find((s) => s.stageName === 'claude-synthesis');
+  const synthTop1Raw = synthStage?.outputSummary
+    ? synthStage.outputSummary.replace(/^Top:\s*/, '').replace(/\s*\(probability:[^)]*\)\s*$/, '').trim()
+    : null;
+  const finalTop1 = diffs[0]?.diagnosis;
+  const critique = slCase.pipelineResult?.pipelineMetadata?.critique;
+  const removedFromTop10 = fc?.removedFromTop10 || [];
+  const refNorm = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  let refinementCallout = '';
+  // Show callout when synth top-1 differs from finalize top-1, OR there are
+  // explicit removals from top-10 (which usually reflect merge collapses).
+  if ((synthTop1Raw && finalTop1 && refNorm(synthTop1Raw) !== refNorm(finalTop1)) || removedFromTop10.length > 0) {
+    // Find the relevant critic merge suggestion targeting synth top-1.
+    const mergeSugg = synthTop1Raw && (critique?.suggestions || []).find((s) =>
+      s.action === 'merge' && refNorm(s.targetDiagnosis).includes(refNorm(synthTop1Raw).slice(0, 12))
+    );
+    const promoteSugg = finalTop1 && (critique?.suggestions || []).find((s) =>
+      (s.action === 'promote' || s.action === 'add') && refNorm(s.targetDiagnosis) === refNorm(finalTop1)
+    );
+
+    const refinements = [];
+    if (synthTop1Raw && finalTop1 && refNorm(synthTop1Raw) !== refNorm(finalTop1)) {
+      refinements.push({
+        before: synthTop1Raw,
+        after: finalTop1,
+        kind: 'top-1 refinement',
+        why: mergeSugg ? `Critic MERGE: ${(mergeSugg.reasoning || '').slice(0, 280)}` : promoteSugg ? `Critic PROMOTE: ${(promoteSugg.reasoning || '').slice(0, 280)}` : 'Finalizer override (no explicit critic suggestion)',
+      });
+    }
+    // Additional removed-from-top10 entries that aren't the synth top-1
+    for (const removed of removedFromTop10) {
+      if (refNorm(removed) === refNorm(synthTop1Raw)) continue; // already shown
+      const sugg = (critique?.suggestions || []).find((s) =>
+        s.action === 'merge' && refNorm(s.targetDiagnosis) === refNorm(removed)
+      );
+      if (sugg) {
+        refinements.push({
+          before: removed,
+          after: '(merged / dropped from top-10)',
+          kind: 'merged',
+          why: `Critic MERGE: ${(sugg.reasoning || '').slice(0, 280)}`,
+        });
+      }
+    }
+
+    if (refinements.length > 0) {
+      refinementCallout = `
+        <div style="background: #fff7ed; border: 2px solid #ea580c; border-left: 6px solid #ea580c; padding: 14px 18px; margin: 16px 0; border-radius: 2px;">
+          <h3 style="margin: 0 0 8px; color: #9a3412; font-size: 16px;">⤿ Diagnosis Refinements (${refinements.length})</h3>
+          <div style="font-size: 13px; color: #6a5a48; margin-bottom: 10px;">
+            Critic intervention changed how the case is named between synth and finalize. Umbrella → gene-specific transitions are the v21 Rec C MERGE rule in action.
+          </div>
+          ${refinements.map((r) => `
+            <div style="background: white; border: 1px solid #fed7aa; padding: 10px 12px; margin-bottom: 8px; font-size: 13px;">
+              <div style="font-family: 'JetBrains Mono', Menlo, monospace; font-size: 12px; margin-bottom: 6px;">
+                <span style="color: #6b7280;">from synth:</span> <strong style="color: #b91c1c;">${esc(r.before)}</strong><br/>
+                <span style="color: #ea580c;">→</span> <span style="color: #6b7280;">finalize:</span> <strong style="color: #065f46;">${esc(r.after)}</strong>
+                <span style="background: #fef3c7; color: #92400e; padding: 1px 6px; font-size: 10px; margin-left: 6px; border: 1px solid #fcd34d; border-radius: 2px;">${esc(r.kind)}</span>
+              </div>
+              <div style="font-size: 12px; color: #4b5563; line-height: 1.4;">${esc(r.why)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+  }
+
   const changesRows = ranked.length ? ranked.map((d, i) => {
     const ch = d.changesFromFirstPass || {};
     const delta = ch.rankBefore !== undefined && ch.rankAfter !== undefined
@@ -1171,6 +1291,7 @@ function renderClaudeFinalize(slCase) {
         ${fc.addedToTop10?.length ? `<span class="badge badge-ok">added to top10: ${fc.addedToTop10.length}</span>` : ''}
       ` : ''}
     </div>
+    ${refinementCallout}
     <p>Claude opus-4-7 reasoning:medium reviews its own full first-pass ranking
     (Section 9) + o3's critique suggestions (Section 10) and <strong>selects the final
     top-10</strong> the patient sees. Entries from positions 11+ in synth can be

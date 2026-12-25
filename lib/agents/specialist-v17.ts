@@ -85,7 +85,7 @@ function lookupAddendum(): string {
 
 ===== LOOKUPS YOU CAN MAKE BEFORE ANSWERING =====
 You can call lookup tools before giving your answer. They exist because the profiles shown to you are only the ten best matches for your specialty out of thousands.
-- kb_lookup_disease: read the full profile of one named disease (criteria, every feature with its frequency, key findings, look-alikes).
+- kb_lookup_disease: read the full profile of one disease (its names, OMIM numbers, genes and listed subtypes; criteria, every feature with its frequency, key findings, look-alikes). Find it by any of its names, by OMIM number, or by a gene symbol on its own.
 - kb_search_diseases: search every profile for conditions matching a set of clinical features. Try the subset of features your specialty weighs most, and any confirmed finding that your leading candidates do not explain.${kb ? `
 - specialty_kb_search: search your specialty's sourced knowledge base (criteria, differential pathways, questionnaires and scores, test references) for anything not already shown under "YOUR SPECIALTY KNOWLEDGE BASE".` : ''}${literature ? `
 - literature_lookup: search PubMed (guidelines, GeneReviews chapters and reviews first), MedlinePlus Genetics, ClinVar or LitVar2 for a condition, gene or variant that the profiles and the knowledge base do not cover. Queries are medical terms only (at most 12 words); a query carrying the patient's wording, age or dates is refused.` : ''}

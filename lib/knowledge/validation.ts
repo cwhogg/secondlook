@@ -30,6 +30,15 @@ export const diseaseProfileSchema = z.object({
   icd10Codes: z.array(z.string()),
   omimId: z.string().optional(),
   orphanetId: z.string().optional(),
+  mondoId: z.string().optional(),
+  omimIds: z.array(z.string()).optional(),
+  genes: z.array(z.string()).optional(),
+  subtypes: z.array(z.object({
+    name: z.string().min(1),
+    omimId: z.string().optional(),
+    genes: z.array(z.string()).optional(),
+    profileId: z.string().optional(),
+  })).optional(),
 
   prevalence: z.object({
     estimate: z.string().min(1),

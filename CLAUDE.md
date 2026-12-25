@@ -97,7 +97,7 @@ Intake localStorage keys do not match the step URLs: `step1Data`, `step2Data`, `
 
 ## Diagnostic Pipeline (V2)
 
-`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 31.0.0 on the branch `loss-loop/specialist-knowledge`: specialists can look things up and read a specialty knowledge base; 30.4.0 on `main`, which is 30.3.1 with the specialists and critic on gpt-6.3-astra after o3's shutdown). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
+`/api/analyze-patient-v2` runs `lib/pipeline/orchestrator.ts` (pipelineVersion 31.0.0, on `main` and the live site since 2026-12-24: specialists can look things up and read a specialty knowledge base. A run with `SPECIALIST_LOOKUPS=off` and `SPECIALTY_KB=off` is labelled 30.4.0, which is 30.3.1 with the specialists and critic on gpt-6.3-astra after o3's shutdown). Stages run in this order; the five specialists run concurrently, and the common-explanations review runs alongside stages 10–11.
 
 | # | Stage | Model role (`lib/models.ts`) | Purpose | On failure |
 |---|-------|------------------------------|---------|------------|
@@ -218,9 +218,11 @@ Known limits: the lookup reads abstracts (whole, up to 6,000 characters) and can
 
 `lib/agents/specialist-v17.ts`, one class parameterised by specialty. 15 specialty references exist in `lib/agents/specialty-reference/` (neurologist, rheumatologist, cardiologist, immunologist, endocrinologist, gastroenterologist, geneticist, hematologist, psychiatrist, oncologist, pulmonologist, nephrologist, ophthalmologist, dermatologist, general-internist). Each run uses exactly five: geneticist and general-internist always, plus the three highest-ranked by triage. The general-internist receives no KB profiles (un-anchored counterweight).
 
-### Specialist lookups and specialty knowledge bases (proof of concept, branch `loss-loop/specialist-knowledge`)
+### Specialist lookups and specialty knowledge bases (v31.0.0, on `main` since 2026-12-24)
 
-Built 2026-12-14 from `docs/specialist-knowledge-plan.md`. **Not merged and not measured**: the owner asked for no evaluation runs until they say so. The merge rule for this work only is "not materially worse" (plan, section 6; `scripts/compare-std50.mjs` applies it).
+Built 2026-12-14 from `docs/specialist-knowledge-plan.md`. Merged on the owner's decision on 2026-12-24 after one 50-case run: not worse than the four earlier runs of the same cases, and under the judged grading (see Testing Framework) the right condition or its group was ranked first in 25 cases against 16 to 22 before. The run could not separate the lookups and knowledge bases from the move to gpt-6.3-astra. Numbers and limits are in the plan under "Evaluation run, 24 December 2026". A run costs about $4 (the pipeline's own estimate), up from about $2.30, and takes a median of about 340 seconds. The merge rule used for this work only was "not materially worse" (plan, section 6; `scripts/compare-std50.mjs` applies it).
+
+Still open after the merge: the site pages say nothing about the knowledge bases (owner's decision pending); the licence review of the sources comes before anything is said publicly about them; CareTeam, which shares this code, has not taken the change.
 
 - **Tool loop.** `BaseAgent.callWithToolLoop` (OpenAI `/v1/responses`, `store: false`): the specialist may call lookups over several turns and must end with the same structured answer as before. Limits and their reasons are in `SPECIALIST_LOOKUP_LIMITS` (12 lookups, 3 rounds, told to answer after 100 seconds, abandoned after 240). If the loop fails, the single-call path answers and the run records `toolLoopFallback`.
 - **Tools** (`lib/agents/specialist-tools.ts`): `kb_lookup_disease` and `kb_search_diseases` (the disease profiles), `specialty_kb_search` (the specialty's knowledge base), `literature_lookup` (PubMed, MedlinePlus, ClinVar, LitVar2 through `lib/assistant/sources.ts`).
@@ -261,6 +263,20 @@ The `/testing` page provides an automated test harness:
 
 All three steps chain automatically via "Run New Test". Difficulty levels (1-5) are multi-dimensional, not purely prevalence-driven. Grading uses a 7-tier rubric with partial credit for correct disease category/organ system even when the exact diagnosis is missed.
 
+### Comparing benchmark runs: judged grading (the default since 2026-12-24)
+
+`scripts/run-benchmark.mjs` records a rank for each case (`correctRank`) from two word-overlap matchers in code; no model decides it. That rank credited a wrong-gene answer in one run and withheld credit from the right-gene answer in another run of the same case, so **do not compare runs on `correctRank` alone**.
+
+Compare runs with the judged grader, `scripts/judged-grading/` (owner's decision 2026-12-24 to keep it as the evaluation system):
+
+- Two models from different vendors, neither used to produce a ranking (`MODELS.grader`, Claude Opus 4.7, and `MODELS.kbSecondReviewer`, gpt-6.2-sol), read each answer against the true condition. They see the truth, and are given its catalogue names, gene and parent groups from the Mondo file.
+- Five verdicts per answer: the condition itself, a broader group that contains it, a different subtype of the same group, a feature of the disease only, or a different condition. Only the first two earn credit, and they are reported separately.
+- A verdict belongs to a (true condition, answer name) pair and is saved in `scripts/benchmark-data/judged-verdicts.json` (not in git). Every run is scored from the same saved verdicts, so one name cannot be credited in one run and not in another.
+- Where the judges disagree, the lower credit is used and the answer is listed. About 2% of answers.
+- A new run file is added to `RUNS` at the top of `judge.ts`. Judging every answer of six runs of the 50 std-50 cases cost under $3.
+
+The Mondo grader (`lib/grading/mondo-match.ts`, `scripts/grade-eval-v4.ts`) stays as the truth-blind figure comparable with published work. Its name matching misses about one answer in ten, which scores zero. No clinician has reviewed any verdict of either grader.
+
 ## Development
 
 ```bash
@@ -282,6 +298,8 @@ node --test --experimental-strip-types lib/blog-gen/guide-check.test.ts   # navi
 node --test --experimental-strip-types lib/knowledge/specialty/checks.test.ts # a knowledge-base statement must be anchored in its source
 node --test --experimental-strip-types lib/agents/lookup-guard.test.ts    # what a specialist's outside search may carry
 node scripts/specialty-kb/run.cjs status --specialty all                  # knowledge-base build: counts and cost so far
+node scripts/judged-grading/run.cjs judge                                 # judge every benchmark answer not judged yet (paid; needs the dev server)
+node scripts/judged-grading/run.cjs score --pair today,dec                # tables for every run, and two runs case by case
 ```
 
 ## Environment Variables

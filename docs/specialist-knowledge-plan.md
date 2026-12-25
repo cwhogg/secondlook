@@ -6,6 +6,8 @@ This is a **proof of concept**. All the owner's decisions are made (section 4): 
 
 ## 0. Status on 14 December 2026: built, not measured, not merged
 
+**Update, 24 December 2026: measured once and merged to `main` on the owner's decision.** The result is under "Evaluation run, 24 December 2026" below. The rest of this section is kept as it was written on 14 December.
+
 Phases 0 to 3 are built on the branch `loss-loop/specialist-knowledge` (pipeline version 31.0.0). Phase 4, the before-and-after run, has not been started: the owner asked for no evaluation runs until they say so. Nothing is pushed and nothing is live. The rest of this document is the plan as written on 13 December; where it differs from what follows, this section is the current truth.
 
 ### What changed since the plan was written
@@ -136,6 +138,7 @@ Result file: `scripts/benchmark-data/results.v31.0-std50.jsonl` (50 cases, no er
 - **Not distinguishable from the earlier runs.** Against December, Top-1 gained 10 cases and lost 6 (sign test p = 0.45) and Top-10 gained 1 and lost 3 (p = 0.63). Between any two of the four o3 runs, 8 to 17 cases change Top-1 status.
 - **The rule in section 6 is met**: Top-1 up 4 (a fall of 6 is allowed), Top-10 down 2 (3 allowed), 2 of 29 stable Top-10 hits lost (2 allowed). One of those two is a right answer the grading did not credit.
 - **The benchmark's own grading is inconsistent between runs.** It credited a wrong-gene answer in December and withheld credit from the right-gene answer in this run on the same case. Three right answers went uncredited in this run. Both runs were therefore re-scored with the Mondo grader (`lib/grading/mondo-match.ts`); that is the second and third column.
+- **Judged grading** (`scripts/judged-grading/`, added the same day: two models that take no part in the ranking read every answer against the truth, and all runs are scored from the same saved verdicts). Right condition or its group, Top-1 / 3 / 5 / 10: v31.0.0 25 / 29 / 31 / 31; December 16 / 24 / 27 / 28; June v30.0.0 19 / 27 / 30 / 31; June v29 17 / 26 / 29 / 32; June v25 22 / 26 / 29 / 31. The condition itself: v31.0.0 13 / 19 / 20 / 21; the earlier runs 8 to 10 at Top-1 and 14 to 18 at Top-10. v31.0.0 leads every earlier run at first rank; only the comparison with December is unlikely to be chance on its own (10 cases gained, 1 lost, p = 0.01). No difference in the top ten.
 - **Misses**: 19 uncredited. 3 are the right condition under another name, 2 name the right group, 1 names a wrong subtype of the right group, 13 were not found. No run of the five has found those 13.
 - **Timeouts**: on 4 of the first 22 cases the general internist's call timed out and was retried until the run passed or neared 900 s. Fixed in e0bdff1b (one 300-second attempt, no retry after a timeout for a reasoning model); the four cases were rerun. No specialist was dropped in the 50 kept runs. The fix is not on `main`.
 - **Lookups**: 2,264 over 200 specialist calls, median 12 per call (the limit). 198 of 1,350 disease-profile lookups found nothing; that led to the catalogue names work described in `CLAUDE.md` under Knowledge Base.

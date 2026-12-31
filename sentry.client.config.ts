@@ -25,6 +25,10 @@ if (dsn) {
       "ResizeObserver loop limit exceeded",
       "ResizeObserver loop completed with undelivered notifications",
       "Non-Error promise rejection captured",
+      // Facebook's Android in-app browser injects a performance logger
+      // (navigation_performance_logger_android) that calls a native Java
+      // bridge on beforeunload; it throws once the bridge is torn down.
+      "Java object is gone",
     ],
   })
 }

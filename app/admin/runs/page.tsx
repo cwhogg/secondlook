@@ -19,6 +19,8 @@ interface RunRow {
   id: string
   createdAt: string
   ip: string | null
+  /** A benchmark or developer run, not a visitor's. Hidden unless asked for. */
+  test?: boolean
   place?: string
   source?: string
   summary: RunSummary
@@ -34,6 +36,10 @@ export default function AdminRunsPage() {
   const [needsAuth, setNeedsAuth] = useState(false)
   const [runs, setRuns] = useState<RunRow[]>([])
   const [total, setTotal] = useState(0)
+  // Test runs (benchmarks, runs from a developer's machine or the owner's
+  // own addresses) are hidden unless this is on.
+  const [showTests, setShowTests] = useState(false)
+  const [testCount, setTestCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -48,11 +54,11 @@ export default function AdminRunsPage() {
     tryLoad(cached)
   }, [])
 
-  async function tryLoad(pw: string) {
+  async function tryLoad(pw: string, includeTests = showTests) {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`/api/admin/prod-runs?limit=100`, {
+      const res = await fetch(`/api/admin/prod-runs?limit=100${includeTests ? "&tests=1" : ""}`, {
         headers: pw ? { "x-admin-password": pw } : {},
       })
       if (res.status === 401 || res.status === 403) {
@@ -72,6 +78,7 @@ export default function AdminRunsPage() {
       const data = await res.json()
       setRuns(data.runs || [])
       setTotal(data.total || 0)
+      setTestCount(data.tests || 0)
       setNeedsAuth(false)
       if (pw) sessionStorage.setItem(PASSWORD_STORAGE_KEY, pw)
       setAuthChecked(true)
@@ -99,6 +106,7 @@ export default function AdminRunsPage() {
       const data = await res.json()
       setRuns(data.runs || [])
       setTotal(data.total || 0)
+      setTestCount(data.tests || 0)
       setPassword(pw)
       setNeedsAuth(false)
       sessionStorage.setItem(PASSWORD_STORAGE_KEY, pw)
@@ -171,7 +179,23 @@ export default function AdminRunsPage() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Production Runs</h1>
             <p className="text-sm text-gray-600 mt-1">
-              {total} total · showing newest {runs.length}
+              {total} {showTests ? "runs including tests" : "visitor runs"} · showing newest {runs.length}
+              {testCount > 0 && (
+                <>
+                  {" · "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !showTests
+                      setShowTests(next)
+                      tryLoad(password, next)
+                    }}
+                    className="text-[#8b2500] underline underline-offset-2"
+                  >
+                    {showTests ? `Hide ${testCount} test runs` : `${testCount} test runs hidden · show`}
+                  </button>
+                </>
+              )}
             </p>
           </div>
           <button
@@ -222,6 +246,7 @@ export default function AdminRunsPage() {
                     </td>
                     <td className="px-3 py-2 text-gray-700 text-xs">
                       <span className="font-mono">{r.ip || "—"}</span>
+                      {r.test && <span className="ml-2 px-1.5 py-0.5 bg-gray-200 text-gray-700 text-[10px] font-semibold uppercase tracking-wide">test</span>}
                       {r.place && <span className="block text-gray-500">{r.place}</span>}
                     </td>
                     <td className="px-3 py-2 text-gray-700 text-xs max-w-[14rem] truncate" title={r.source || "Not recorded"}>

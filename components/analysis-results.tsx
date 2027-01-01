@@ -526,7 +526,7 @@ export function AnalysisResults({
             <MedicalButton
               variant="outline"
               className="flex items-center justify-center space-x-2 text-sm sm:text-base"
-              onClick={() => router.push("/step-1")}
+              onClick={() => router.push("/start")}
             >
               <span>Start new analysis</span>
             </MedicalButton>

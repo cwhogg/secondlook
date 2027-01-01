@@ -15,7 +15,7 @@ export function guideProblems(bodyMarkdown: string): string[] {
   if (!/^\s*\*\*Short answer:\*\*/.test(bodyMarkdown)) problems.push('does not open with "**Short answer:**"')
   const questionHeadings = (bodyMarkdown.match(/^##\s+.+\?\s*$/gm) || []).length
   if (questionHeadings < 4) problems.push(`has ${questionHeadings} question headings; needs at least four`)
-  if (!/\/step-1/.test(bodyMarkdown)) problems.push("has no link to start an analysis")
+  if (!/\/(start|step-1)\b/.test(bodyMarkdown)) problems.push("has no link to start an analysis")
 
   if (/\d\s?%|\bpercent\b/i.test(text)) problems.push("contains a percentage")
   if (/\b\d+\s?(mg|mcg|µg|ml|iu|units)\b/i.test(text)) problems.push("contains a dose")

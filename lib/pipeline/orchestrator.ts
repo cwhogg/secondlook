@@ -237,6 +237,12 @@ export class DiagnosticPipeline {
                 specialty,
                 durationMs: Date.now() - agentStart,
                 hypothesisCount: result.hypotheses.length,
+                // For the waiting screen only: this specialist's own leading
+                // possibilities, shown as soon as it finishes.
+                top: [...result.hypotheses]
+                  .sort((a, b) => (b.confidenceScore || 0) - (a.confidenceScore || 0))
+                  .slice(0, 3)
+                  .map((h) => ({ diagnosis: h.diagnosis, confidenceScore: h.confidenceScore })),
               },
             });
             return result;
@@ -651,9 +657,14 @@ export class DiagnosticPipeline {
         stage: 'synthesis',
         stageNumber: 5,
         totalStages: 7,
-        detail: 'o3 critiquing the ranking',
+        detail: 'A separate model is double-checking the ranking',
         percentage: 78,
-        data: null,
+        // For the waiting screen only: the ranking as it stands before the
+        // double-check, so the visitor can see what is being challenged.
+        data: {
+          phase: 'critique',
+          ranked: synthesisResult.hypotheses.slice(0, 5).map((h) => ({ diagnosis: h.diagnosis, confidenceScore: h.confidenceScore })),
+        },
       });
 
       const synthesisData = (synthesisResult as any).synthesisData || {};

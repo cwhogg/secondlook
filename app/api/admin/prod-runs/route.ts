@@ -12,8 +12,10 @@ export async function GET(request: Request) {
   const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit') || '50', 10)));
   const offset = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10));
   try {
-    const { runs, total } = await listProdRuns(limit, offset);
-    return NextResponse.json({ runs, total, limit, offset });
+    // Test runs are hidden unless asked for with ?tests=1.
+    const includeTests = url.searchParams.get('tests') === '1';
+    const { runs, total, tests } = await listProdRuns(limit, offset, { includeTests });
+    return NextResponse.json({ runs, total, tests, includeTests, limit, offset });
   } catch (err: any) {
     return NextResponse.json(
       { error: 'list failed', detail: (err?.message || '').slice(0, 200) },

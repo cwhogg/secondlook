@@ -43,6 +43,16 @@ export const MODELS = {
   // gpt-4.1 did; it replaced gpt-4.1, which OpenAI shuts down on 2027-01-14.
   documentVision: 'gpt-6-luna',
 
+  // ---- Interview intake (lib/interview/) ----
+  // Sits in front of the analysis and never changes it, so none of these is a
+  // benchmark stage. The first read turns the opening words into terms for the
+  // panel choice; the specialists write the questions; the selector keeps five.
+  // NOT measured for accuracy: the comparison of interview-gathered histories
+  // against full case descriptions has not been run (owner's decision, 2026-12-31).
+  interviewFirstRead: 'gpt-5.4-mini',
+  interviewSpecialist: 'gpt-6.3-astra',
+  interviewSelector: 'gpt-5.4-mini',
+
   // ---- Integrative report ----
   // Limited by writing speed (gpt-5.4/5.5 at 50/39 tok/s pushed runs past
   // Vercel's limit). gpt-5.4-mini replaced gpt-4.1 on 2026-12-24 because it

@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { AnalysisLoading } from "@/components/analysis-loading"
+import { AnalysisProgress } from "@/components/analysis-progress"
+import { loadInterview } from "@/lib/interview/client"
 import { TestUserGroundTruthBanner } from "@/components/test-user-ground-truth-banner"
 import { mapSingleSymptom } from "@/lib/symptom-parser"
 import { composeAge } from "@/lib/age"
@@ -251,6 +252,19 @@ export default function AnalysisPage() {
   const router = useRouter()
   const [progress, setProgress] = useState(0)
   const [pipelineEvents, setPipelineEvents] = useState<PipelineProgress[]>([])
+  // Medical references each specialist has checked, counted from the run's
+  // log as it streams. Only the counts are kept: the search terms are raw.
+  const [lookups, setLookups] = useState<Record<string, number>>({})
+  // The specialists who asked the interview questions, when this analysis
+  // follows an interview, so the screen can say if the panel differs.
+  const [interviewPanel, setInterviewPanel] = useState<string[] | undefined>(undefined)
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("sl_from_interview") === "1") setInterviewPanel(loadInterview()?.panel.map((p) => p.type))
+    } catch {
+      /* ignore */
+    }
+  }, [])
   const [preTriageSymptoms, setPreTriageSymptoms] = useState<Array<{
     originalPhrase: string
     medicalTerm: string
@@ -698,6 +712,11 @@ export default function AnalysisPage() {
 
               setPipelineEvents((prev) => [...prev, progressEvent])
               setProgress(event.percentage)
+            } else if (event.type === "log") {
+              // "tool(query) → n" lines: one per medical reference a specialist checked.
+              const who = /^specialist-v\d+-(.+)$/.exec(event.agent || "")?.[1]
+              const n = event.phase === "TOOLS" && typeof event.message === "string" ? (event.message.match(/\) → /g) || []).length : 0
+              if (who && n > 0) setLookups((prev) => ({ ...prev, [who]: (prev[who] || 0) + n }))
             } else if (event.type === "result") {
               if (!event.success || !event.analysis) {
                 throw new Error("Invalid analysis result from pipeline")
@@ -903,10 +922,10 @@ export default function AnalysisPage() {
   return (
     <>
       <TestUserGroundTruthBanner />
-      <AnalysisLoading
-        progress={progress}
-        pipelineEvents={pipelineEvents}
-        preTriageSymptoms={preTriageSymptoms}
+      <AnalysisProgress
+        events={pipelineEvents}
+        lookups={lookups}
+        interviewPanel={interviewPanel}
         aside={
           me === null ? null : me.signedIn ? (
             <p className="bg-white border border-[#d4c5b0] px-4 py-3 text-sm text-gray-800">
@@ -916,11 +935,6 @@ export default function AnalysisPage() {
           ) : null
         }
       />
-      {/* Reassurance: the run now survives disconnects, so leaving is safe. */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-[#faf6f0] border-t border-[#d4c5b0] px-4 py-2.5 text-center text-xs sm:text-sm text-[#6d1d00]">
-        You can safely leave this page — your analysis keeps running and will be here when you come
-        back.
-      </div>
     </>
   )
 }

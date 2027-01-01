@@ -157,8 +157,7 @@ const SECTIONS: Section[] = [
             internal medicine has its own reference library: more than 1,900
             entries in all, taken from more than 800 published medical sources.
             Every statement is checked against the source it came from, by code
-            and by two AI models from different companies, before a specialist
-            can use it. While reviewing your case a specialist can also look up
+            and by two AI models from different companies, before an AI specialist can use it. While reviewing your case an AI specialist can also look up
             any of our rare-disease profiles and search the medical literature.
             They are still AI models, not doctors, and no clinician has reviewed
             the libraries.{" "}
@@ -169,7 +168,7 @@ const SECTIONS: Section[] = [
           </>
         ),
         aPlain:
-          "A real specialist works from the diagnostic criteria, guidelines, scoring tools and tests of their field, and looks things up. The AI specialists are set up the same way. Each specialty except general internal medicine has its own reference library: more than 1,900 entries in all, taken from more than 800 published medical sources. Every statement is checked against the source it came from, by code and by two AI models from different companies, before a specialist can use it. While reviewing a case a specialist can also look up any of the rare-disease profiles and search the medical literature. They are still AI models, not doctors, and no clinician has reviewed the libraries.",
+          "A real specialist works from the diagnostic criteria, guidelines, scoring tools and tests of their field, and looks things up. The AI specialists are set up the same way. Each specialty except general internal medicine has its own reference library: more than 1,900 entries in all, taken from more than 800 published medical sources. Every statement is checked against the source it came from, by code and by two AI models from different companies, before an AI specialist can use it. While reviewing a case an AI specialist can also look up any of the rare-disease profiles and search the medical literature. They are still AI models, not doctors, and no clinician has reviewed the libraries.",
       },
       {
         q: "What if the diagnosis SecondLook suggests isn't right?",
@@ -483,11 +482,11 @@ export default function FAQPage() {
               <span className="text-[#8b2500]">Look</span>
             </Link>
             <Link
-              href="/step-1"
+              href="/start"
               className="inline-flex items-center gap-2 font-sans text-[0.7rem] sm:text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-white bg-[#8b2500] px-4 sm:px-5 py-2 sm:py-2.5 hover:bg-[#6d1d00] transition-colors"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Get Your Analysis</span>
+              <span className="hidden sm:inline">Start my case</span>
               <span className="sm:hidden">Start</span>
             </Link>
           </div>
@@ -606,11 +605,11 @@ export default function FAQPage() {
               and the specific tests that could confirm each one.
             </p>
             <Link
-              href="/step-1"
+              href="/start"
               className="inline-flex items-center gap-2 font-sans text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-white bg-[#8b2500] px-10 py-4 hover:bg-[#6d1d00] transition-colors"
             >
               <Sparkles className="h-4 w-4" />
-              <span>Get Your Analysis &mdash; Free</span>
+              <span>Start my case &mdash; free</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>

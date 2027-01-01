@@ -185,10 +185,10 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
             Resources
           </Link>
           <Link
-            href="/step-1"
+            href="/start"
             className="bg-[#8b2500] hover:bg-[#6d1d00] text-white px-5 py-2.5 rounded-none text-sm font-semibold hover:shadow-md transition-all"
           >
-            Start Analysis
+            Start my case
           </Link>
         </div>
       </nav>
@@ -272,17 +272,18 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
 
         <footer className="mt-16 pt-8 border-t border-gray-200">
           <div className="bg-[#faf6f0] rounded-none p-6 border border-[#d4c5b0]">
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">
-              Ready to get started?
+            <h3 className="font-serif text-xl text-gray-900 mb-2">
+              Still no diagnosis?
             </h3>
             <p className="text-gray-700 mb-4">
-              Use SecondLook to analyze your symptoms against thousands of rare and complex conditions.
+              Describe what has been happening in a sentence or two. Five AI specialists review your case, ask what
+              they need to know, and rank the rare and complex conditions that fit. SecondLook does not diagnose.
             </p>
             <Link
-              href="/step-1"
+              href="/start"
               className="inline-flex items-center bg-[#8b2500] hover:bg-[#6d1d00] text-white px-6 py-3 rounded-none font-semibold hover:shadow-md transition-all duration-200"
             >
-              Start My Health Analysis
+              Start my case
             </Link>
           </div>
         </footer>

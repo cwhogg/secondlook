@@ -485,8 +485,9 @@
   @apply font-semibold text-gray-900;
 }
 
-/* CTA links that are the only child of a paragraph (standalone link lines) */
-.mdx-content p > a:only-child {
+/* A link that is a paragraph's whole content (lib/markdown.ts marks these).
+   A link inside a sentence stays an ordinary link. */
+.mdx-content p.cta-line > a {
   @apply inline-flex items-center no-underline bg-[#8b2500] hover:bg-[#6d1d00] text-white px-6 py-3 rounded-none font-semibold transition-all duration-200;
 }
 

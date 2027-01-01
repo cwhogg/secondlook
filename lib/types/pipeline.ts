@@ -101,7 +101,8 @@ export type PipelineProgress =
       totalStages: 7;
       percentage: number;
       detail: string;
-      data: { specialty: string; durationMs: number; hypothesisCount: number };
+      // `top` is for the waiting screen: the specialist's own leading possibilities.
+      data: { specialty: string; durationMs: number; hypothesisCount: number; top?: { diagnosis: string; confidenceScore: number }[] };
     }
   | {
       // Emitted when a specialist times out or errors.
@@ -138,7 +139,8 @@ export type PipelineProgress =
       totalStages: 7;
       percentage: number;
       detail: string;
-      data: null;
+      // Set when the double-check begins: the ranking as it stands before it, for the waiting screen.
+      data: null | { phase: 'critique'; ranked: { diagnosis: string; confidenceScore: number }[] };
     }
   | {
       stage: 'synthesis-complete';

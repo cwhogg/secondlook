@@ -127,10 +127,31 @@ export function placeLabel(info: RequestInfo | undefined): string | null {
   return parts.length ? parts.join(', ') : null;
 }
 
+/** Addresses that mean "this computer": a run from one was made by a local copy of the site. */
+const LOOPBACK = new Set(['::1', '127.0.0.1', '::ffff:127.0.0.1', 'localhost']);
+
+/**
+ * Whether a saved run is a test and not a visitor's. True when it was marked
+ * so when saved (a benchmark batch, or a copy of the site that is not the
+ * live one), when it came from this computer's own address, or when it came
+ * from one of the owner's addresses (EXCLUDED_IPS, the same list the visit
+ * tracker uses). Test runs are left out of the admin list and of the figures
+ * sent to the owner's dashboard unless asked for.
+ */
+export function isTestRun(run: { ip?: string | null; test?: boolean }): boolean {
+  if (run.test) return true;
+  const ip = (run.ip || '').trim();
+  if (!ip) return false;
+  if (LOOPBACK.has(ip)) return true;
+  return (process.env.EXCLUDED_IPS || '').split(',').map((s) => s.trim()).filter(Boolean).includes(ip);
+}
+
 export interface ProdRunRecord {
   id: string;
   createdAt: string; // ISO
   ip: string | null;
+  /** Set when saved by a benchmark batch or by a copy of the site that is not the live one. See isTestRun. */
+  test?: boolean;
   userAgent: string | null;
   /** Location and browser details of the request that started the run. Absent on runs saved before 2026-12-06. */
   client?: RequestInfo;
@@ -177,6 +198,8 @@ export interface ProdRunSummary {
   id: string;
   createdAt: string;
   ip: string | null;
+  /** True for a test run (isTestRun). Older summaries lack it and are judged by their address when listed. */
+  test?: boolean;
   /** "City, region, country" of the request, when known. */
   place?: string;
   /** Where the visitor came from, as one line (sourceLabel). Absent when not recorded. */
@@ -214,6 +237,7 @@ function toSummary(record: ProdRunRecord): ProdRunSummary {
     id: record.id,
     createdAt: record.createdAt,
     ip: record.ip,
+    ...(isTestRun(record) ? { test: true } : {}),
     ...(placeLabel(record.client) ? { place: placeLabel(record.client)! } : {}),
     ...(sourceLabel(record.client?.source) ? { source: sourceLabel(record.client?.source)! } : {}),
     ...(record.accountId ? { accountId: record.accountId } : {}),
@@ -349,26 +373,37 @@ export async function saveRefinement(
   }
 }
 
+/** The newest this many runs are considered when listing. */
+const LIST_WINDOW = 3000;
+
 /**
  * List the most recent runs. Returns the summary view only — clients
  * fetch the full record via getProdRun() on demand.
+ *
+ * Test runs (isTestRun) are left out unless `includeTests` is set. `total`
+ * counts the runs of the kind listed; `tests` counts the test runs found,
+ * whether or not they are listed.
  */
 export async function listProdRuns(
   limit: number = 50,
   offset: number = 0,
-): Promise<{ runs: ProdRunSummary[]; total: number }> {
+  opts: { includeTests?: boolean } = {},
+): Promise<{ runs: ProdRunSummary[]; total: number; tests: number }> {
   const redis = getRedis();
-  if (!redis) return { runs: [], total: 0 };
-  const total = await redis.zcard(KEY_INDEX);
-  const start = Math.max(0, offset);
-  const stop = start + Math.max(1, limit) - 1;
-  const ids = (await redis.zrange<string[]>(KEY_INDEX, start, stop, { rev: true })) || [];
-  if (ids.length === 0) return { runs: [], total };
+  if (!redis) return { runs: [], total: 0, tests: 0 };
+  // Every id in the window is read, not one page: test runs can outnumber
+  // real ones many times over, so a page taken before filtering could be
+  // almost empty. Summaries are a few hundred bytes each.
+  const ids = (await redis.zrange<string[]>(KEY_INDEX, 0, LIST_WINDOW - 1, { rev: true })) || [];
+  if (ids.length === 0) return { runs: [], total: 0, tests: 0 };
 
   // Read the lightweight summary keys only — NOT the full pr:<id> records.
   // A single mget of 100 full records (~100KB+ each) blows past Upstash's
   // 10MB per-request cap; summaries are a few hundred bytes each.
-  const rawSummaries = await redis.mget<(string | null)[]>(...ids.map(summaryKey));
+  const rawSummaries: (string | null)[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    rawSummaries.push(...(await redis.mget<(string | null)[]>(...ids.slice(i, i + 200).map(summaryKey))));
+  }
 
   // Build the result positionally so newest-first order from the index is
   // preserved even after lazy backfill of any missing summaries.
@@ -418,7 +453,11 @@ export async function listProdRuns(
     // Best-effort prune. Don't await — the next listing also self-heals.
     redis.zrem(KEY_INDEX, ...expired).catch(() => {});
   }
-  return { runs: out.filter((x): x is ProdRunSummary => x !== null), total };
+  const found = out.filter((x): x is ProdRunSummary => x !== null).map((r) => (isTestRun(r) ? { ...r, test: true } : r));
+  const tests = found.filter((r) => r.test).length;
+  const listed = opts.includeTests ? found : found.filter((r) => !r.test);
+  const start = Math.max(0, offset);
+  return { runs: listed.slice(start, start + Math.max(1, limit)), total: listed.length, tests };
 }
 
 /**

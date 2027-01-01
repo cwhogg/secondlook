@@ -1,6 +1,8 @@
 import type React from "react"
 import Link from "next/link"
 import { AccountLink } from "@/components/account/account-link"
+import { HeroStoryBox } from "@/components/marketing/hero-story-box"
+import { HeroVideo } from "@/components/marketing/hero-video"
 import {
   ArrowRight,
   Sparkles,
@@ -10,7 +12,7 @@ import {
   ListOrdered,
   TestTubes,
   ClipboardCheck,
-  UserPlus,
+  PenLine,
   CircleHelp,
   MessagesSquare,
   RefreshCw,
@@ -76,7 +78,7 @@ const jsonLd = {
           name: "How does SecondLook work?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "SecondLook uses a multi-agent AI pipeline in which five specialist AI agents, chosen for your case from 15 possible specialties, analyze your symptoms from different medical perspectives, working from reference libraries of published criteria and guidelines for their own fields. You describe your symptoms through a guided questionnaire, and our AI compares them against a curated knowledge base of rare diseases using evidence-based diagnostic criteria.",
+            text: "SecondLook uses a multi-agent AI pipeline in which five specialist AI agents, chosen for your case from 15 possible specialties, analyze your symptoms from different medical perspectives, working from reference libraries of published criteria and guidelines for their own fields. You write a sentence or two, the AI specialists ask you questions about your symptoms, and the case is then compared against a curated knowledge base of rare diseases using evidence-based diagnostic criteria.",
           },
         },
         {
@@ -131,9 +133,9 @@ function SectionHead({ kicker, title, lede }: { kicker: string; title: string; l
       <div className="inline-flex items-center gap-1.5 mb-4 px-3 py-1 bg-white border border-[#d4c5b0]">
         <span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">{kicker}</span>
       </div>
-      <h2 className="font-serif text-[1.6rem] sm:text-[2.2rem] font-normal text-[#1a1a1a] leading-tight">{title}</h2>
+      <h2 className="font-serif text-[1.6rem] sm:text-[2.2rem] font-normal text-[#1a1a1a] leading-tight [text-wrap:balance]">{title}</h2>
       {lede && (
-        <p className="mt-4 font-serif-body text-base sm:text-lg text-[#5a5a5a] max-w-2xl mx-auto leading-relaxed">{lede}</p>
+        <p className="mt-4 font-serif-body text-base sm:text-lg text-[#5a5a5a] max-w-2xl mx-auto leading-relaxed [text-wrap:balance]">{lede}</p>
       )}
     </div>
   )
@@ -150,37 +152,6 @@ function ExamplePanel({ title, children, shadow = true }: { title: string; child
       </div>
       {children}
     </div>
-  )
-}
-
-const EXAMPLE_LIST = [
-  { name: "Myasthenia gravis", score: 85, why: "Eyelid droop and double vision that worsen through the day; chewing and arm weakness that recover with rest.", test: "Test to ask about: acetylcholine receptor antibody blood test" },
-  { name: "Lambert-Eaton myasthenic syndrome", score: 35, why: "Less likely: no dry mouth, and strength does not improve with brief effort." },
-  { name: "Congenital myasthenic syndrome", score: 20, why: "Less likely: began in adulthood, no family history." },
-]
-
-function ExampleReport() {
-  return (
-    <ExamplePanel title="Your ranked list">
-      {EXAMPLE_LIST.map((d, i) => (
-        <div key={d.name} className="grid grid-cols-[28px_1fr_auto] gap-3 px-4 py-3 border-b border-[#d4c5b0]">
-          <div className={`w-7 h-7 grid place-items-center font-semibold ${i === 0 ? "bg-[#8b2500] text-white" : "bg-[#faf1ea] text-[#8b2500]"}`}>{i + 1}</div>
-          <div className="min-w-0">
-            <div className="font-serif text-base font-medium leading-tight">{d.name}</div>
-            <div className="mt-1 text-[#5a5a5a]">{d.why}</div>
-            {d.test && <div className="mt-2 inline-block bg-[#faf1ea] text-[#8b2500] font-medium text-xs px-2 py-1">{d.test}</div>}
-          </div>
-          <div className="text-right">
-            <div className={`font-serif text-xl leading-none ${i === 0 ? "text-[#8b2500]" : "text-[#5a5a5a]"}`}>{d.score}%</div>
-            <div className="mt-1 w-14 h-1 bg-[#eee6da] ml-auto"><div className={`h-1 ${i === 0 ? "bg-[#8b2500]" : "bg-[#c9a96e]"}`} style={{ width: `${d.score}%` }} /></div>
-          </div>
-        </div>
-      ))}
-      <div className="flex justify-between gap-3 px-4 py-2.5 text-[#5a5a5a]">
-        <span>+ 7 more conditions</span>
-        <span className="text-[#8b2500] font-medium underline underline-offset-4">Ask about this</span>
-      </div>
-    </ExamplePanel>
   )
 }
 
@@ -250,7 +221,7 @@ function Statement({ label, muted, children, chips }: { label: string; muted?: b
 
 function ExampleAsk() {
   return (
-    <ExamplePanel title="Ask your experts" shadow={false}>
+    <ExamplePanel title="Ask your AI specialists" shadow={false}>
       <div className="p-4">
         <div className="bg-[#faf1ea] px-3 py-2.5 mb-3">
           <strong>You added a result:</strong> acetylcholine receptor antibody test, positive.
@@ -278,14 +249,14 @@ function ExampleAsk() {
 // What a visitor does and gets, in order, as one small strip (3 × 3 on
 // phones). Steps 1–7 are the first report; 8–9 continue with the account.
 const NINE_STEPS: { icon: typeof Upload; label: string; ongoing?: boolean }[] = [
-  { icon: Upload, label: "You tell your story" },
-  { icon: ClipboardCheck, label: "You check what was read" },
-  { icon: UsersRound, label: "Five specialists chosen from 15 specialties" },
-  { icon: UserPlus, label: "A free account keeps your result" },
+  { icon: PenLine, label: "You write a sentence or two" },
+  { icon: UsersRound, label: "Five AI specialists chosen from 15 specialties" },
+  { icon: CircleHelp, label: "They ask you what they need to know" },
+  { icon: Upload, label: "You add documents if you have them" },
+  { icon: ClipboardCheck, label: "You check what was understood" },
   { icon: ListOrdered, label: "Ranked list, with the reasons" },
-  { icon: CircleHelp, label: "Your answers refine it" },
   { icon: TestTubes, label: "Tests and a report for your doctor" },
-  { icon: MessagesSquare, label: "Ask your experts anything", ongoing: true },
+  { icon: MessagesSquare, label: "Ask your AI specialists anything", ongoing: true },
   { icon: RefreshCw, label: "New results update your analysis", ongoing: true },
 ]
 
@@ -433,16 +404,17 @@ export default function HomePage() {
             </Link>
             <AccountLink className="font-sans text-[0.82rem] font-medium text-[#5a5a5a] uppercase tracking-[0.03em] hover:text-[#1a1a1a] transition-colors" />
             <Link
-              href="/step-1"
+              href="/start"
               className="font-sans text-[0.82rem] font-medium text-[#8b2500] uppercase tracking-[0.03em] pb-[2px] border-b border-[#8b2500] hover:text-[#6d1d00] hover:border-[#6d1d00] transition-colors"
             >
-              Start Analysis
+              Start my case
             </Link>
           </div>
         </div>
       </nav>
 
-      {/* Hero: the pitch on the left, an example of what comes back on the right. */}
+      {/* Hero: the first question and a box to answer it on the left, an
+          example of what comes back on the right. */}
       <section id="main-content" className="py-8 sm:py-16 md:py-[4.5rem]">
         <div className="max-w-[1140px] mx-auto px-4 sm:px-8 grid grid-cols-1 md:grid-cols-[1.05fr_0.95fr] gap-9 md:gap-14 items-center">
           <div className="max-w-[600px] min-w-0">
@@ -453,38 +425,37 @@ export default function HomePage() {
             </div>
 
             <h1 className="font-serif text-[2rem] sm:text-[2.6rem] md:text-[3.1rem] font-normal leading-[1.12] text-[#1a1a1a] mb-4 sm:mb-6 tracking-[-0.01em]">
-              Still no answer to your medical mystery? Take a <em className="text-[#8b2500]">second look.</em>
+              Still no diagnosis? Five AI specialists will give your case a <em className="text-[#8b2500]">second look.</em>
             </h1>
 
             <p className="font-serif-body text-base sm:text-lg leading-[1.6] sm:leading-[1.75] text-[#5a5a5a] mb-6 sm:mb-8 max-w-[520px]">
-              Tell SecondLook what has been happening. In about ten minutes it returns a ranked list of rare and complex conditions that fit your story, the test that would confirm or rule out each one, and a panel of AI specialists you can keep asking as your case moves on.
+              Write it the way you would tell a friend. Our AI specialists will review your story, ask the right next questions, then rank the rare and complex conditions that fit your story. They will also tell you the best next test and answer your questions about every detail.
             </p>
 
-            <Link href="/step-1" data-primary-cta className={cta}>
-              <Sparkles className="h-4 w-4" />
-              <span>Get Your Analysis &mdash; Free</span>
-              <ArrowRight className="h-4 w-4" />
+            <HeroStoryBox />
+
+            <ul className="mt-4 sm:mt-5 flex flex-wrap gap-x-5 gap-y-1 font-sans text-[0.78rem] text-[#5a5a5a]">
+              {["Free during early access", "About 10 minutes", "See your result before you create an account"].map((t) => (
+                <li key={t} className="flex items-center gap-1.5">
+                  <Check className="h-3.5 w-3.5 text-[#8b2500] flex-shrink-0" strokeWidth={2.5} />
+                  <span>{t}</span>
+                </li>
+              ))}
+            </ul>
+            <Link
+              href="/faq"
+              className="mt-2 inline-block font-sans text-[0.72rem] text-[#8b2500] tracking-[0.02em] underline underline-offset-2 hover:text-[#6d1d00] transition-colors"
+            >
+              Have questions? Read the FAQ &rarr;
             </Link>
 
-            <div className="mt-3 sm:mt-5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-              <span className="font-sans text-[0.72rem] text-[#777] tracking-[0.02em]">
-                About 10 minutes. Free during early access.
-              </span>
-              <Link
-                href="/faq"
-                className="font-sans text-[0.72rem] text-[#8b2500] tracking-[0.02em] underline underline-offset-2 hover:text-[#6d1d00] transition-colors"
-              >
-                Have questions? Read the FAQ &rarr;
-              </Link>
-            </div>
-
             <p className="mt-5 pt-4 border-t border-[#d4c5b0] font-serif-body italic text-sm text-[#5a5a5a] max-w-[500px]">
-              SecondLook does not diagnose. It gives you and your doctor something specific to test.
+              SecondLook does not diagnose. It gives you and your doctor something specific to discuss and test.
             </p>
           </div>
 
           <div className="min-w-0 md:pr-3">
-            <ExampleReport />
+            <HeroVideo />
           </div>
         </div>
       </section>
@@ -498,7 +469,7 @@ export default function HomePage() {
               { n: "6 in 10", t: "get the diagnosis, or the single test that would confirm it." },
               { n: "8 in 10", t: "would reach an answer within the top 5 recommended tests." },
             ].map((s, i) => (
-              <div key={s.n} className={`min-w-0 ${i > 0 ? "md:border-l md:border-[#d4c5b0] md:pl-7" : ""} md:pr-7`}>
+              <div key={s.n} className={`min-w-0 mx-auto max-w-[21rem] text-center md:mx-0 md:max-w-none md:text-left ${i > 0 ? "md:border-l md:border-[#d4c5b0] md:pl-7" : ""} md:pr-7`}>
                 <div className="font-serif text-[2rem] sm:text-[2.5rem] leading-none text-[#8b2500] mb-1.5">{s.n}</div>
                 <div className="font-serif-body text-sm sm:text-[15px] text-[#5a5a5a] leading-snug">{s.t}</div>
               </div>
@@ -519,7 +490,7 @@ export default function HomePage() {
           <SectionHead
             kicker="What you get"
             title="From your story to a plan you can act on"
-            lede="A ranked list, the tests that would settle it, and specialists who stay on your case."
+            lede="A ranked list, the tests that would settle it, and AI specialists who stay on your case."
           />
 
           {[
@@ -527,7 +498,7 @@ export default function HomePage() {
               num: "I",
               tag: "In about 10 minutes",
               title: "A ranked list, with the reasons",
-              body: "Five AI specialists, chosen for your case from 15 possible specialties and working from reference libraries of their fields’ published criteria and guidelines, review your story against more than 9,000 rare-disease profiles and published diagnostic criteria. You see up to ten conditions in order, each with a score, what fits and what is still unknown. A few yes-or-no questions then sharpen the ranking.",
+              body: "You write a sentence or two. Five AI specialists, chosen for your case from 15 possible specialties, ask what they need to know, and you can add documents if you have them. Working from reference libraries of their fields’ published criteria and guidelines, they then review your case against more than 9,000 rare-disease profiles and published diagnostic criteria. You see up to ten conditions in order, each with a score, what fits and what is still unknown.",
               panel: <ExampleDetail />,
             },
             {
@@ -539,9 +510,12 @@ export default function HomePage() {
             },
           ].map((r) => (
             <div key={r.num} className="grid grid-cols-1 md:grid-cols-[56px_1fr_1fr] gap-4 md:gap-10 items-center py-8 sm:py-10 border-t border-[#d4c5b0]">
-              <div className="font-serif text-2xl sm:text-[2.1rem] text-[#c9a96e] md:self-start leading-none">{r.num}</div>
+              <div className="hidden md:block font-serif text-[2.1rem] text-[#c9a96e] md:self-start leading-none">{r.num}</div>
               <div className="min-w-0">
-                <div className="font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#6d4c30] mb-2">{r.tag}</div>
+                <div className="flex items-baseline gap-3 mb-2">
+                  <span className="md:hidden font-serif text-2xl text-[#c9a96e] leading-none" aria-hidden="true">{r.num}</span>
+                  <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#6d4c30]">{r.tag}</span>
+                </div>
                 <h3 className="font-serif text-xl sm:text-[1.45rem] font-medium text-[#1a1a1a] leading-tight mb-2.5">{r.title}</h3>
                 <p className="font-serif-body text-[15px] sm:text-base text-[#5a5a5a] leading-[1.7]">{r.body}</p>
               </div>
@@ -557,14 +531,14 @@ export default function HomePage() {
                 <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#8b2500]">With your free account</span>
               </div>
               <h3 className="font-serif text-[1.6rem] sm:text-[2rem] font-normal text-[#1a1a1a] leading-tight mb-3">
-                Ask your experts anything
+                Ask your AI specialists anything
               </h3>
               <p className="font-serif-body text-[15px] sm:text-base text-[#5a5a5a] leading-[1.7] mb-5">
-                The report is the start. The SecondLook assistant has everything the specialists found on your case, so you can keep asking: why this condition is first, what a test involves, what a new result means.
+                The report is the start. The SecondLook assistant has everything your AI specialists found on your case, so you can keep asking: why this condition is first, what a test involves, what a new result means.
               </p>
               <ul className="space-y-4">
                 {[
-                  { h: "Answers that know your case", p: "It works from your history, your ranked list and what each specialist on your panel found. You never explain yourself twice." },
+                  { h: "Answers that know your case", p: "It works from your history, your ranked list and what each AI specialist on your panel found. You never explain yourself twice." },
                   { h: "A source on every answer", p: "Facts about a condition, test or treatment are looked up for your question in PubMed, ClinVar, ClinicalTrials.gov and FDA drug labels, and linked. When nothing settles a question, it says so." },
                   { h: "New results folded in", p: "Add a test result or a change in symptoms. SecondLook updates the analysis, shows what moved, and answers from the new picture." },
                 ].map((x) => (
@@ -591,12 +565,12 @@ export default function HomePage() {
           <SectionHead
             kicker="How SecondLook compares"
             title="Already asked ChatGPT or Claude?"
-            lede="A chatbot gives one answer from one model. SecondLook is a diagnostic pipeline built for rare disease."
+            lede="A general AI assistant answers from one model, in one pass. SecondLook has five AI specialists review your case separately, checks each possibility against published diagnostic criteria, and has a separate AI challenge the result."
           />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 sm:mb-8">
             {[
-              { h: "Five specialists, chosen from 15 specialties", p: "A geneticist and a general internist review every case. The other three are the specialties, out of 15 possible, that best match your symptoms. Each reviews your case separately." },
-              { h: "Specialists that know their own field", p: "A real specialist works from the criteria, guidelines and tests of their field, and looks things up. So do these: all but the general internist have a reference library built from published medical sources, with every statement checked against its source, and can search disease profiles and the literature as they review your case." },
+              { h: "Five AI specialists, chosen from 15 specialties", p: "A geneticist and a general internist review every case. The other three are the specialties, out of 15 possible, that best match your symptoms. Each reviews your case separately." },
+              { h: "AI specialists that know their own field", p: "A real specialist works from the criteria, guidelines and tests of their field, and looks things up. So do these: all but the general internist have a reference library built from published medical sources, with every statement checked against its source, and can search disease profiles and the literature as they review your case." },
               { h: "Scored against diagnostic criteria", p: "Each candidate is checked against published criteria for that condition, not ranked by how confident a model sounds." },
               { h: "Challenged before it reaches you", p: "A separate model critiques the ranking, and the list is revised before your report is written." },
             ].map((x) => (
@@ -613,7 +587,7 @@ export default function HomePage() {
       {/* Who this is for */}
       <section className="py-12 sm:py-16">
         <div className="max-w-[900px] mx-auto px-4 sm:px-8">
-          <SectionHead kicker="Who it&rsquo;s for" title="Built for the people still looking" />
+          <SectionHead kicker="Who it&rsquo;s for" title="Built for the people still looking for medical answers" />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
               { h: "Undiagnosed adults", p: "You’ve seen multiple specialists over months or years and still don’t have an answer that fits." },
@@ -680,11 +654,11 @@ export default function HomePage() {
             You&rsquo;ve carried this long enough.
           </h2>
           <p className="font-serif-body text-[1.05rem] text-[#5a5a5a] leading-relaxed mb-9">
-            Ten minutes for a ranked list of what might be going on, the tests that could confirm it, and specialists you can keep asking. Free while SecondLook is in early access.
+            Ten minutes for a ranked list of what might be going on, the tests that could confirm it, and AI specialists you can keep asking. Free while SecondLook is in early access.
           </p>
-          <Link href="/step-1" data-primary-cta className={cta}>
+          <Link href="/start" data-primary-cta className={cta}>
             <Sparkles className="h-4 w-4" />
-            <span>Get Your Analysis &mdash; Free</span>
+            <span>Start my case &mdash; free</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>

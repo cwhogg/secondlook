@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 // Rewritten 2026-12-05 for optional logins (accounts). Drafted for the owner's
 // legal review; set the date to the day this version goes live.
-const EFFECTIVE_DATE = "December 25, 2026"
+const EFFECTIVE_DATE = "January 1, 2027"
 
 export default function PrivacyPage() {
   return (
@@ -57,11 +57,17 @@ export default function PrivacyPage() {
             <p>When you use SecondLook we collect:</p>
             <ul className="list-disc pl-5 space-y-1 text-gray-700 mt-2">
               <li>
-                <strong>Information you provide:</strong> your symptom narrative and medical
-                history (the &ldquo;chief complaint&rdquo; free-text field), demographics (age,
-                biological sex), patient-supplied hypothesis (if any), structured lab values you
-                upload, your answers to clarifying questions in the refinement flow, and any
-                feedback you submit through the in-product survey.
+                <strong>Information you provide:</strong> what you write about your symptoms and
+                medical history, your answers to the questions our AI specialists ask in the
+                interview, demographics (age, biological sex), the text and lab values read from
+                documents you add, your answers to clarifying questions in the refinement flow,
+                and any feedback you submit.
+              </li>
+              <li>
+                <strong>The interview itself:</strong> the questions that were asked, which AI
+                specialists asked them, and what each was considering at the time. AI models
+                read what you write from the moment you press &ldquo;Start my case&rdquo; or add a
+                document, which is why that press is an agreement to it.
               </li>
               <li>
                 <strong>Account information, only if you create a login:</strong> your email
@@ -278,6 +284,11 @@ export default function PrivacyPage() {
 
           <Section title="6. How long we keep it">
             <ul className="list-disc pl-5 space-y-1 text-gray-700 mt-2">
+              <li>
+                <strong>Interviews</strong> (what you wrote and answered, what was asked, and what
+                was read from documents you added): <strong>90 days</strong>, whether or not you
+                went on to an analysis, then automatically deleted.
+              </li>
               <li>
                 <strong>Analysis records not saved to an account</strong> (patient case + analysis
                 output + IP): <strong>90 days</strong>, then automatically deleted from Upstash

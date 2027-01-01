@@ -201,7 +201,7 @@ export default function RefinePage() {
               : "We couldn't find your analysis. Start a new one to use the refine feature."}
           </p>
           <button
-            onClick={() => router.push(analysis ? "/results/analysis" : "/step-1")}
+            onClick={() => router.push(analysis ? "/results/analysis" : "/start")}
             className="px-4 py-2 bg-[#8b2500] text-white text-sm font-medium hover:bg-[#6d1d00]"
           >
             {analysis ? "Back to analysis" : "Start new analysis"}

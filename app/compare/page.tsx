@@ -46,7 +46,7 @@ const SECTIONS: PageSection[] = [
           [
             "What the reviewers work from",
             "The model’s general training and, in some products, a web search",
-            "A reference library for each specialty, built from published criteria, guidelines and test references, with every statement checked against its source; the specialists can also look up disease profiles and the medical literature as they review",
+            "A reference library for each specialty, built from published criteria, guidelines and test references, with every statement checked against its source; the AI specialists can also look up disease profiles and the medical literature as they review",
           ],
           [
             "What the ranking rests on",
@@ -104,7 +104,7 @@ const SECTIONS: PageSection[] = [
     id: "same-models",
     question: "Does SecondLook use ChatGPT or Claude?",
     answer:
-      "SecondLook is built on AI models from OpenAI and Anthropic, the companies that make ChatGPT and Claude, used through their developer services. The difference is not the underlying models but what is built around them: the intake, the specialist panel and its reference libraries, scoring against diagnostic criteria, and the checks on what is stated.",
+      "SecondLook is built on AI models from OpenAI and Anthropic, the companies that make ChatGPT and Claude, used through their developer services. The difference is not the underlying models but what is built around them: the intake, the panel of AI specialists and its reference libraries, scoring against diagnostic criteria, and the checks on what is stated.",
     body: (
       <p>
         Under those companies’ developer terms, what you enter into SecondLook is not used to train their models. The{" "}

@@ -36,7 +36,7 @@ STRUCTURE (do NOT include an H1 — the title is separate; do NOT include frontm
 1. Open with one paragraph that begins "**Short answer:**" — two or three sentences that answer the guide's question directly.
 2. Then five to seven ## H2 sections. Write each heading as a question the reader would ask, ending in a question mark. The first sentence of each section answers its heading. Never write "as mentioned above" or "see below".
 3. Use a numbered list where the reader should do things in order, and one markdown table where a side-by-side layout helps (for example: What to bring | Why it helps). A table cell holds a short phrase.
-4. Close with one line inviting the reader to run their history through SecondLook: link to ${SITE}/step-1 as "start a free symptom analysis". Then a one-line disclaimer: this guide is general information, not medical advice.
+4. Close with one line inviting the reader to run their history through SecondLook: link to ${SITE}/start as "start a free symptom analysis". Then a one-line disclaimer: this guide is general information, not medical advice.
 Target 900–1,300 words.
 
 OUTPUT: return ONLY a single JSON object, no markdown fences, exactly this shape:

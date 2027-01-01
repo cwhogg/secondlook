@@ -1,5 +1,6 @@
 "use client"
 
+import { UsefulQuestion } from "@/components/useful-question"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -239,7 +240,7 @@ export default function AnalysisResultsPage() {
               <div>
                 <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold">Analysis Results</h1>
                 <p className="text-sm sm:text-base text-[#c9a96e] mt-1">
-                  Expert-level differential diagnosis focusing on complex conditions
+                  From your five AI specialists: the rare and complex conditions that fit your case, in order
                 </p>
               </div>
             </div>
@@ -515,6 +516,9 @@ export default function AnalysisResultsPage() {
             )
           })}
         </div>
+
+        {/* One question, in the page: never a pop-up. */}
+        <UsefulQuestion requestId={clinicalRequestId} />
 
         {/* Integrative-medicine perspective (opt-in, complementary — never gates clinical) */}
         {clinicalRequestId && (

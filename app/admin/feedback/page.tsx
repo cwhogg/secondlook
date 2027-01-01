@@ -267,7 +267,8 @@ function FeedbackCard({ item }: { item: FeedbackSummary }) {
           </>
         ) : item.mode === "real" ? (
           <>
-            {typeof p.usefulnessRating === "number" && (
+            {p.useful && <Row label="Was this useful?">{p.useful === "yes" ? "Yes" : p.useful === "somewhat" ? "Somewhat" : "No"}</Row>}
+            {!p.useful && typeof p.usefulnessRating === "number" && (
               <Row label="Useful in journey">{ratingDisplay(p.usefulnessRating)}</Row>
             )}
             {(p.learnedSomething || p.whatLearned) && (

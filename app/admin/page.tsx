@@ -10,6 +10,13 @@ const tools = [
       "Every visitor's step-by-step progression through the intake flow — IP, last step, patient info, symptoms, dropoff. Complete sessions link straight to the analysis run.",
   },
   {
+    href: "/admin/interviews",
+    label: "Intake",
+    title: "Interviews",
+    description:
+      "Every interview, finished or abandoned, kept 90 days: what was written, what each AI specialist asked and was considering, the answers, and the history handed to the analysis.",
+  },
+  {
     href: "/admin/accounts",
     label: "Logins",
     title: "Accounts & Return Visits",
@@ -31,7 +38,7 @@ const tools = [
     label: "Signal",
     title: "Feedback",
     description:
-      "Responses from the post-report survey modal. Aggregate ratings, free-text comments, link back to the analysis run.",
+      "The “Was this useful?” answers from the results screen, messages from the Feedback button, and the survey shown to test patients.",
   },
   {
     href: "/admin/testing",

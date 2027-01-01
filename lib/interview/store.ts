@@ -6,6 +6,11 @@
  *               interviews are kept too, so they can be read in admin.
  *   iv:index    sorted set of ids by creation time.
  *
+ *   iv:fr:<id>  the first read of the opening words, one hour. Made while the
+ *               visitor answers the age and sex question, and kept apart from
+ *               the record so saving it can never overwrite an answer that
+ *               is being saved at the same moment.
+ *
  * Outside production the keys are ivdev:<id> / ivdev:index and last one day,
  * so interviews made while developing never mix with visitors' and clear
  * themselves. (Local development uses the production store's credentials.)
@@ -16,6 +21,7 @@
  */
 import { randomUUID } from 'crypto';
 import { accountsRedis } from '../accounts/store';
+import type { FirstRead } from './agents';
 import type { InterviewRecord } from './types';
 
 const PROD = process.env.VERCEL_ENV === 'production';
@@ -86,4 +92,39 @@ export async function listInterviews(offset = 0, limit = 50): Promise<{ total: n
   });
   if (gone.length) redis.zrem(INDEX, ...gone).catch(() => {});
   return { total, records };
+}
+
+// ------------------------------------------------------------------ first read
+
+/** `text` is a fingerprint of the words that were read, so a read of older words is never used. */
+export interface StoredFirstRead {
+  text: string;
+  read: FirstRead;
+}
+
+const FIRST_READ_TTL_SECONDS = 60 * 60;
+const firstReadKey = (id: string) => `${PREFIX}fr:${id}`;
+const firstReads = new Map<string, StoredFirstRead>();
+
+export async function saveFirstRead(id: string, value: StoredFirstRead): Promise<void> {
+  const redis = accountsRedis();
+  if (!redis) {
+    firstReads.set(id, value);
+    return;
+  }
+  await redis.set(firstReadKey(id), JSON.stringify(value), { ex: FIRST_READ_TTL_SECONDS });
+}
+
+export async function getFirstRead(id: string): Promise<StoredFirstRead | null> {
+  if (!isInterviewId(id)) return null;
+  const redis = accountsRedis();
+  if (!redis) return firstReads.get(id) ?? null;
+  const raw = await redis.get(firstReadKey(id));
+  if (!raw) return null;
+  try {
+    const value = (typeof raw === 'string' ? JSON.parse(raw) : raw) as StoredFirstRead;
+    return value && typeof value.text === 'string' && value.read ? value : null;
+  } catch {
+    return null;
+  }
 }

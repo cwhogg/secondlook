@@ -21,6 +21,7 @@ import {
   apiAnswer,
   apiDocument,
   apiFinish,
+  apiFirstRead,
   apiPanel,
   apiRound,
   beginInterview,
@@ -32,7 +33,7 @@ import {
 } from "@/lib/interview/client"
 import { redFlagForAnswer } from "@/lib/interview/red-flags"
 import { distinctWants, ROUND_CEILING } from "@/lib/interview/rules"
-import type { RedFlagCategory } from "@/lib/interview/types"
+import type { PanelMember, RedFlagCategory } from "@/lib/interview/types"
 import { AddDocumentsSheet, DocumentList, DocumentUploader, DocumentsAsk, DOCUMENT_KINDS } from "@/components/interview/documents"
 import { btn, btnGhost, CardLabel, FooterButton, InterviewShell, PanelStrip, QuestionCard, RoundDots, RoundWait, specialistByline, UrgentCard, type GivenAnswer, type SpecialistState } from "@/components/interview/parts"
 
@@ -59,12 +60,15 @@ export default function StartPage() {
   const [busy, setBusy] = useState(false)
   const [urgent, setUrgent] = useState<RedFlagCategory | null>(null)
   const [waitStates, setWaitStates] = useState<Record<string, SpecialistState>>({})
+  // The five, shown from the moment they are chosen. They join the saved interview once the server has saved them.
+  const [chosen, setChosen] = useState<PanelMember[]>([])
   const [sheet, setSheet] = useState<null | "docs" | "saved">(null)
   const [age, setAge] = useState("")
   const [ageUnit, setAgeUnit] = useState<AgeUnit>("years")
   const ref = useRef<ClientInterview | null>(null)
   const inFlight = useRef<Set<number>>(new Set())
   const afterUrgent = useRef<(() => void) | null>(null)
+  const reading = useRef<{ id: string; done: Promise<void> } | null>(null)
 
   const update = useCallback((fn: (v: ClientInterview) => ClientInterview) => {
     const current = ref.current
@@ -110,14 +114,31 @@ export default function StartPage() {
     const v = ref.current
     if (!v || v.panel.length === 5) return void fetchRound(1)
     try {
-      const { panel, tailored } = await apiPanel(v.id, v.openingAnswers, v.door === "documents" ? v.opening : undefined)
-      // The tailored question is offered only if the visitor is still on the opening questions.
-      update((p) => ({ ...p, panel, tailored: p.phase === "opening" ? tailored : p.tailored }))
+      // A visitor quicker than the read of their opening words: let it finish (it started first) instead of reading twice.
+      if (reading.current?.id === v.id) await Promise.race([reading.current.done, new Promise((r) => setTimeout(r, 4000))])
+      const { panel, tailored } = await apiPanel(v.id, v.openingAnswers, v.door === "documents" ? v.opening : undefined, (early) => setChosen(early.panel))
+      // The tailored question is offered only if the visitor is still on the opening questions, and one already offered is kept.
+      update((p) => ({ ...p, panel, tailored: p.tailored ?? (p.phase === "opening" ? tailored : null) }))
       void fetchRound(1)
     } catch (err: any) {
       setError(err?.message || "Your AI specialists could not be chosen. Please try again.")
     }
   }, [fetchRound, update])
+
+  // Has the opening words read while the age and sex question is on screen, so
+  // the panel can be chosen the moment it is answered. Best effort.
+  const readAhead = useCallback(
+    (id: string, ownWords?: string) => {
+      if (reading.current?.id === id) return
+      const done = apiFirstRead(id, ownWords)
+        .then(({ tailored }) => {
+          if (tailored) update((p) => (p.id === id && p.phase === "opening" && !p.tailored ? { ...p, tailored } : p))
+        })
+        .catch(() => {})
+      reading.current = { id, done }
+    },
+    [update],
+  )
 
   // ---------------------------------------------------------------- start / resume
 
@@ -133,6 +154,8 @@ export default function StartPage() {
       setAge(saved.openingAnswers.age ?? "")
       setAgeUnit(saved.openingAnswers.ageUnit ?? "years")
       // Pick up work that was under way when the page was left.
+      // (A visitor who began on the home page arrives here with the age and sex question still to answer.)
+      if (saved.phase === "opening" && saved.panel.length < 5 && !(saved.openingAnswers.age && saved.openingAnswers.sex)) readAhead(saved.id, saved.door === "documents" ? saved.opening : undefined)
       if (saved.openingAnswers.age && saved.openingAnswers.sex && saved.panel.length < 5) void choosePanel()
       else if (saved.panel.length === 5 && (saved.phase === "wait" || saved.rounds.length === 0)) void fetchRound(saved.phase === "wait" ? saved.round : 1)
     } else {
@@ -143,7 +166,7 @@ export default function StartPage() {
       }
     }
     setLoaded(true)
-  }, [choosePanel, fetchRound, router])
+  }, [choosePanel, fetchRound, readAhead, router])
 
   const phase = iv?.phase
   const round = iv?.round
@@ -168,6 +191,7 @@ export default function StartPage() {
       }
       ref.current = interview
       setIv(interview)
+      if (door === "story") readAhead(interview.id)
       trackEvent("step-complete", { step: 0, data: { from: "start", door }, form: door === "story" ? { narrativeChars: story.trim().length } : undefined })
       if (flag) setUrgent(flag)
     } catch (err: any) {
@@ -409,7 +433,11 @@ export default function StartPage() {
           />
         </label>
         {errorBox}
-        <button type="button" data-primary-cta className={btn} disabled={!ready} onClick={() => update((p) => ({ ...p, opening: ownWords.trim(), phase: "opening", index: 0 }))}>
+        <button type="button" data-primary-cta className={btn} disabled={!ready} onClick={() => {
+            update((p) => ({ ...p, opening: ownWords.trim(), phase: "opening", index: 0 }))
+            readAhead(iv.id, ownWords.trim())
+          }}
+        >
           Continue <ArrowRight className="h-4 w-4" />
         </button>
       </InterviewShell>
@@ -420,6 +448,7 @@ export default function StartPage() {
     const list = openingList(iv)
     const key = list[Math.min(iv.index, list.length - 1)]
     const label = "First, a few questions"
+    const panelShown = iv.panel.length === 5 ? iv.panel : chosen
     const count = `${iv.index + 1} of ${list.length}`
     const limits = AGE_LIMITS[ageUnit]
     const ageOk = /^\d+$/.test(age) && Number(age) >= limits.min && Number(age) <= limits.max
@@ -427,7 +456,7 @@ export default function StartPage() {
       <InterviewShell progress="Getting started" onBack={iv.index > 0 ? back : undefined} footer={footer}>
         {iv.documents.length > 0 && <p className="self-end border border-[#d4c5b0] bg-white px-3 py-1.5 font-sans text-xs text-[#5a5a5a]">{iv.documents.length} document{iv.documents.length > 1 ? "s" : ""} added</p>}
         {iv.opening && <p className="max-w-[88%] self-end bg-[#8b2500] px-3.5 py-2.5 font-sans text-[15px] leading-relaxed text-white">{iv.opening}</p>}
-        <PanelStrip panel={iv.panel} reviewing={iv.panel.length === 5} />
+        <PanelStrip panel={panelShown} reviewing={panelShown.length === 5} />
         {key === "agesex" && (
           <section className="border border-[#d4c5b0] border-t-2 border-t-[#8b2500] bg-white px-4 py-4 sm:px-5">
             <CardLabel aside={count}>{label}</CardLabel>
@@ -507,7 +536,7 @@ export default function StartPage() {
     const states: Record<string, SpecialistState> = Object.fromEntries(iv.panel.map((p) => [p.type, waitStates[p.type] ?? { state: "working" as const }]))
     return (
       <InterviewShell progress={iv.round === 1 ? "Almost ready" : `Round ${iv.round - 1} complete`} footer={footer}>
-        {iv.panel.length === 5 ? <RoundWait panel={iv.panel} states={states} first={iv.round === 1} /> : <PanelStrip panel={iv.panel} reviewing={false} />}
+        {iv.panel.length === 5 ? <RoundWait panel={iv.panel} states={states} first={iv.round === 1} /> : <PanelStrip panel={chosen} reviewing={chosen.length === 5} />}
         {error && (
           <>
             {errorBox}

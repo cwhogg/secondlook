@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { redFlagForAnswer, redFlagsInText, RED_FLAG_ADVICE } from './red-flags.ts';
-import { anotherRound, closingRoundNeeded, distinctWants, pickQuestions, pickQuestionsV2, questionKey, questionsFor, roundsFor, sameQuestion } from './rules.ts';
+import { anotherRound, closingRoundNeeded, distinctWants, pickQuestions, pickQuestionsV2, questionKey, questionsFor, repairRanking, roundsFor, sameQuestion } from './rules.ts';
 import type { InterviewQuestion, SpecialistTurn } from './types.ts';
 import { answerLine, compileInterview, intakeKeys, HISTORY_MAX } from './compile.ts';
 
@@ -230,4 +230,15 @@ test('v2: a selector that lumps a round into one group does not empty the round'
   assert.equal(pickQuestionsV2(turns, [], ['x1'], [['c1', 'c2', 'x1', 'x2', 'h1', 'h2']], 5).length, 5);
   // Believable groups that still leave places empty: the places are filled on the word rule alone.
   assert.equal(pickQuestionsV2(turns, [], ['x1'], [['c1', 'c2', 'x1'], ['x2', 'h1', 'h2']], 5).length, 5);
+});
+
+test('the ranking shown early is repaired the way the triage step repairs it', () => {
+  const all = ['neurologist', 'rheumatologist', 'cardiologist', 'general-internist', 'geneticist'];
+  // Spelling differences are accepted, repeats and unknown names dropped, and missing names added in the standard order.
+  assert.deepEqual(repairRanking(['Cardiologist ', 'general internist', 'cardiologist', 'podiatrist', 'GENETICIST'], all), ['cardiologist', 'general-internist', 'geneticist', 'neurologist', 'rheumatologist']);
+  // A complete ranking is returned as given.
+  assert.deepEqual(repairRanking([...all].reverse(), all), [...all].reverse());
+  // No ranking at all gives the standard order.
+  assert.deepEqual(repairRanking(undefined, all), all);
+  assert.deepEqual(repairRanking('neurologist', all), all);
 });

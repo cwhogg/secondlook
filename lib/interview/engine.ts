@@ -10,16 +10,18 @@
  * kept, each specialist's state, and (behind a switch) its leading
  * possibilities. A specialist's full reply stays in the record.
  */
+import { createHash } from 'crypto';
 import { TriageAgent } from '../agents/triage-agent';
 import { selectV17Specialists } from '../agents/specialist-v17';
 import { rerankCandidatesForSpecialty } from '../agents/specialty-reference/kb-rerank';
 import { SPECIALIST_TYPES, type SpecialistType } from '../agents/types';
 import { composeAge } from '../age';
 import type { DiseaseMatch, PatientCase } from '../types';
-import { FirstReadAgent, InterviewSpecialistAgent, QuestionSelectorAgent, QuestionSelectorAgentV2 } from './agents';
+import { FirstReadAgent, type FirstRead, InterviewSpecialistAgent, QuestionSelectorAgent, QuestionSelectorAgentV2 } from './agents';
 import { compileInterview, type CompiledInterview } from './compile';
 import { aiSpecialistName, panelMember, specialistLabel } from './labels';
-import { anotherRound, closingRoundNeeded, distinctWants, pickQuestions, pickQuestionsV2, questionsFor, roundsFor, type QuestionMode } from './rules';
+import { anotherRound, closingRoundNeeded, distinctWants, pickQuestions, pickQuestionsV2, questionsFor, repairRanking, roundsFor, type QuestionMode } from './rules';
+import { getFirstRead, saveFirstRead } from './store';
 import type { InterviewAnswer, InterviewQuestion, InterviewRecord, InterviewRound, PanelMember, PublicRound, SpecialistTurn } from './types';
 
 /** Showing each specialist's leading possibilities between rounds. On unless switched off. */
@@ -123,19 +125,77 @@ function candidateLine(m: DiseaseMatch): string {
 
 // ------------------------------------------------------------------ first read and panel
 
+/** What the first read is given: the opening words, then the text of any documents. */
+function openingText(record: Pick<InterviewRecord, 'opening' | 'documents'>): string {
+  const docText = record.documents.map((d) => d.text?.trim()).filter(Boolean).join('\n\n');
+  return [record.opening.trim(), docText].filter(Boolean).join('\n\n');
+}
+
+const fingerprint = (text: string) => createHash('sha256').update(text).digest('hex');
+
+/**
+ * Reads the opening words ahead of time, while the visitor answers the age
+ * and sex question, and keeps the result for `choosePanel`. `ownWords` is
+ * what a visitor who came in with documents added on the way in; the panel
+ * request sends the same words. Returns null when there is nothing to read.
+ */
+export async function readOpeningAhead(record: InterviewRecord, ownWords?: string): Promise<FirstRead | null> {
+  const readable = openingText({ opening: ownWords?.trim() || record.opening, documents: record.documents });
+  if (!readable) return null;
+  // Asked again for the same words (a reload): the read already made is returned.
+  const kept = await getFirstRead(record.id).catch(() => null);
+  if (kept && kept.text === fingerprint(readable)) return kept.read;
+  const read = await new FirstReadAgent().execute(readable);
+  await saveFirstRead(record.id, { text: fingerprint(readable), read });
+  return read;
+}
+
+/**
+ * The existing triage, unchanged, that also hands over the specialist
+ * ranking the moment the model returns it. Inside the triage step the
+ * ranking is followed by the reference look-up, which the panel does not
+ * depend on, so the five names can be shown without waiting for it.
+ */
+class ReportingTriageAgent extends TriageAgent {
+  constructor(private readonly onRanking: (raw: unknown) => void) {
+    super();
+  }
+
+  protected async callWithTools(userPrompt: string, tools: any[], toolChoice: any) {
+    const result = await super.callWithTools(userPrompt, tools, toolChoice);
+    try {
+      this.onRanking(result.content?.specialistRelevanceRanking);
+    } catch {
+      /* showing the panel early is a convenience; the triage goes on */
+    }
+    return result;
+  }
+}
+
+export interface PanelChoice {
+  panel: PanelMember[];
+  tailored: { question: string; options: string[] } | null;
+}
+
 /**
  * Reads the opening words (and any documents), then chooses the panel with
  * the existing triage. Needs the age and sex. On any failure a default panel
  * is used and the reason is recorded, so the interview can still go on.
+ *
+ * `onChosen` is called once, as soon as the five are known and before the
+ * reference look-up has finished. The record is complete only when this
+ * function returns.
  */
-export async function choosePanel(record: InterviewRecord): Promise<{ panel: PanelMember[]; tailored: { question: string; options: string[] } | null }> {
+export async function choosePanel(record: InterviewRecord, onChosen?: (choice: PanelChoice) => void): Promise<PanelChoice> {
   const o = record.openingAnswers;
-  const docText = record.documents.map((d) => d.text?.trim()).filter(Boolean).join('\n\n');
-  const readable = [record.opening.trim(), docText].filter(Boolean).join('\n\n');
+  const readable = openingText(record);
   let tailored: { question: string; options: string[] } | null = null;
   let types: SpecialistType[] = FALLBACK_PANEL;
+  const shown: { types?: SpecialistType[] } = {};
   try {
-    const first = await new FirstReadAgent().execute(readable || 'Nothing written yet.');
+    // Usually already read while the age and sex were being answered.
+    const ahead = readable ? await getFirstRead(record.id).catch(() => null) : null;
+    const first = ahead && ahead.text === fingerprint(readable) ? ahead.read : await new FirstReadAgent().execute(readable || 'Nothing written yet.');
     tailored = first.tailored;
     const patientCase: PatientCase = {
       demographics: { age: composeAge(o.age ?? '', o.ageUnit ?? 'years'), sex: o.sex ?? 'other' },
@@ -158,8 +218,12 @@ export async function choosePanel(record: InterviewRecord): Promise<{ panel: Pan
       medicalHistory: { currentMedications: [], pastMedicalHistory: [], familyHistory: [], recentTests: [], medicalCare: '', testingHistory: [] },
     };
     if (patientCase.symptoms.length === 0) throw new Error('nothing to triage in the opening words');
-    const triage = await new TriageAgent().execute({ patientCase });
+    const triage = await new ReportingTriageAgent((raw) => {
+      shown.types = selectV17Specialists(repairRanking(raw, SPECIALIST_TYPES) as SpecialistType[]);
+      onChosen?.({ panel: shown.types.map(panelMember), tailored });
+    }).execute({ patientCase });
     types = selectV17Specialists(triage.relevantSpecialties);
+    if (shown.types && shown.types.join() !== types.join()) console.warn(`[interview ${record.id}] the panel shown early (${shown.types.join()}) differs from the triage result (${types.join()})`);
     record.firstRead = {
       symptoms: first.symptoms.map((s) => ({ originalPhrase: s.originalPhrase, medicalTerm: s.medicalTerm })),
       excluded: first.excluded,
@@ -175,6 +239,8 @@ export async function choosePanel(record: InterviewRecord): Promise<{ panel: Pan
   } catch (err: any) {
     record.panelError = String(err?.message || err).slice(0, 300);
     record.candidates = {};
+    // A panel the visitor has already been shown is kept, without reference conditions.
+    if (shown.types) types = shown.types;
   }
   record.panel = types.map(panelMember);
   return { panel: record.panel, tailored };

@@ -290,10 +290,10 @@ export default function StartPage() {
   if (!iv) {
     return (
       <InterviewShell progress="Free during early access">
-        <h1 className="font-serif text-[2rem] leading-[1.14] tracking-[-0.01em] text-[#1a1a1a] sm:text-[2.4rem]">
-          What has no one been able to <em className="text-[#8b2500]">explain?</em>
+        <h1 className="font-serif text-[1.75rem] leading-[1.12] tracking-[-0.01em] text-[#1a1a1a] [text-wrap:balance] sm:text-[2.2rem]">
+          Still no diagnosis? Five AI specialists will give your case a <em className="text-[#8b2500]">second look.</em>
         </h1>
-        <p className="font-serif-body text-base leading-relaxed text-[#5a5a5a]">A sentence or two is enough. Five AI specialists will review it and ask you what they need to know.</p>
+        <p className="font-serif-body text-base leading-relaxed text-[#5a5a5a]">A sentence or two is enough to start. They will review it and ask you what they need to know.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault()

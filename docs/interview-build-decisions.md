@@ -55,16 +55,16 @@ Written for the owner to review after the build. Each item is a choice I made wi
 28. **"Update my analysis" in the assistant** now goes through "What we understood" instead of the old Review screen.
 29. **The questions offered after the result are still there.** The plan said they would go away for interview visitors. Removing them means changing the results pages, so I left them; they are optional for the visitor and may repeat an interview question.
 30. **"About 10 minutes" is unchanged on the site.** The three real runs took about six minutes with answers given instantly; a person reading and answering about thirteen questions adds roughly three.
-31. **The film is in the home page's top panel**, where the static example list was. It plays silently and loops, and waits for a press on play when the device asks for reduced motion. It was made from the click-through demo, not from the build, so one button reads "This is right. Start the analysis" where the build says "Start my analysis".
+31. **The film is in the home page's top panel**, where the static example list was. It plays silently and loops, and waits for a press on play when the device asks for reduced motion. It was re-recorded on 1 January 2027 to match the build\'s screens and wording; it does not show the panel change.
 32. **Wording changed on:** the home page, How it works, Compare, Methodology, FAQ (buttons and two sentences), `llms.txt`, and the privacy policy. "AI specialists" is now used wherever the panel is meant; a plain "specialist" remains where a real doctor is meant.
 33. **The results card "Questions about this report?" is now "Ask your AI specialists".**
-34. **The floating Feedback button does not show on the interview and analysis screens**, because it sat on top of their footers. It still shows elsewhere, and "Was this useful?" is on the results.
+34. **The floating Feedback button does not show on the home page, the interview or the analysis screen.** It still shows elsewhere, and "Was this useful?" is on the results.
 35. **Visit-tracking step numbers were reused** (1 opening questions, 2 the AI specialists' questions, 3 documents, 4 what we understood, 5 consent). Days before 31 December keep their old meaning, though the labels in admin now show the new names.
 36. **A page for reading interviews** is at `/admin/interviews`.
 
 ## Needs your attention before it goes live
 
-- **The privacy policy's "Effective" date is unchanged** (December 25, 2026). I added the interview to sections 3 and 6 but did not move the date; set it to the day this ships.
+- **The privacy policy's "Effective" date** was set to January 1, 2027, the day this was merged.
 - **Not evaluated.** Nothing yet measures the analysis on histories gathered by interview. The accuracy figures on the site were measured on full written case descriptions.
 - **No bot check** on the interview routes, only the per-address limits.
 - **An interview can only be resumed on the device it was started on.**

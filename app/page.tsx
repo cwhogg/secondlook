@@ -413,22 +413,25 @@ export default function HomePage() {
         </div>
       </nav>
 
-      {/* Hero: the first question and a box to answer it on the left, an
-          example of what comes back on the right. */}
-      <section id="main-content" className="py-8 sm:py-16 md:py-[4.5rem]">
-        <div className="max-w-[1140px] mx-auto px-4 sm:px-8 grid grid-cols-1 md:grid-cols-[1.05fr_0.95fr] gap-9 md:gap-14 items-center">
+      {/* Hero: the headline and a box to answer it on the left, an example
+          of what comes back on the right. The box and its button must be on
+          screen without scrolling on a laptop and on a phone, so the type and
+          spacing above them are kept tight; check with a 1280 x 720 and a
+          390 x 664 window before changing them. Both columns start at the top. */}
+      <section id="main-content" className="py-5 sm:py-8 lg:py-10">
+        <div className="max-w-[1140px] mx-auto px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-9 lg:gap-14 items-start">
           <div className="max-w-[600px] min-w-0">
-            <div className="inline-flex items-center mb-4 sm:mb-5 px-3 py-1 bg-white border border-[#d4c5b0]">
+            <div className="inline-flex items-center mb-3 px-3 py-1 bg-white border border-[#d4c5b0]">
               <span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">
                 For symptoms no one has explained
               </span>
             </div>
 
-            <h1 className="font-serif text-[2rem] sm:text-[2.6rem] md:text-[3.1rem] font-normal leading-[1.12] text-[#1a1a1a] mb-4 sm:mb-6 tracking-[-0.01em]">
+            <h1 className="font-serif text-[1.75rem] sm:text-[2.2rem] lg:text-[2.5rem] font-normal leading-[1.1] text-[#1a1a1a] mb-3 sm:mb-4 tracking-[-0.01em] [text-wrap:balance]">
               Still no diagnosis? Five AI specialists will give your case a <em className="text-[#8b2500]">second look.</em>
             </h1>
 
-            <p className="font-serif-body text-base sm:text-lg leading-[1.6] sm:leading-[1.75] text-[#5a5a5a] mb-6 sm:mb-8 max-w-[520px]">
+            <p className="font-serif-body text-[15px] sm:text-base leading-[1.5] sm:leading-[1.6] text-[#5a5a5a] mb-4 sm:mb-5 max-w-[560px]">
               Write it the way you would tell a friend. Our AI specialists will review your story, ask the right next questions, then rank the rare and complex conditions that fit your story. They will also tell you the best next test and answer your questions about every detail.
             </p>
 
@@ -454,7 +457,7 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="min-w-0 md:pr-3">
+          <div className="min-w-0 lg:pr-3">
             <HeroVideo />
           </div>
         </div>

@@ -85,6 +85,13 @@ export default function AnalysisResultsPage() {
   const [expandedIndexes, setExpandedIndexes] = useState<Set<number>>(() => new Set([0]))
   const [clinicalRequestId, setClinicalRequestId] = useState<string>("")
   const [integrativeOptIn, setIntegrativeOptIn] = useState(false)
+  // The short ranked list at the top: five rows until "show all" is pressed.
+  const [listAll, setListAll] = useState(false)
+  // From that list: open a condition's card and bring it into view.
+  const openCondition = (idx: number) => {
+    setExpandedIndexes((prev) => new Set(prev).add(idx))
+    requestAnimationFrame(() => document.getElementById(`condition-${idx}`)?.scrollIntoView({ behavior: "smooth", block: "start" }))
+  }
   const toggleExpanded = (idx: number) => {
     setExpandedIndexes((prev) => {
       const next = new Set(prev)
@@ -225,14 +232,14 @@ export default function AnalysisResultsPage() {
     <div className="min-h-screen bg-[#f5f0eb] pb-28 sm:pb-32">
       <TestUserGroundTruthBanner />
       {/* Header Section */}
-      <div className="bg-[#8b2500] text-white py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
+      <div className="bg-[#8b2500] text-white py-5 sm:py-7 px-4 sm:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto">
           <div className="mb-4">
             <Link href="/" className="text-white/80 hover:text-white text-sm font-medium transition-colors">
               SecondLook
             </Link>
           </div>
-          <div className="flex items-center justify-between mb-6 sm:mb-8">
+          <div className="flex items-center justify-between mb-3">
             <div className="flex items-center space-x-3 sm:space-x-4">
               <div className="p-2 sm:p-3 bg-white/20 rounded-none sm:rounded-none backdrop-blur-sm">
                 <Brain className="h-6 w-6 sm:h-8 sm:w-8" />
@@ -246,31 +253,16 @@ export default function AnalysisResultsPage() {
             </div>
           </div>
 
-          {/* Metadata Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6 sm:mb-8">
-            <div className="bg-white/10 backdrop-blur-sm rounded-none sm:rounded-none p-3 sm:p-4 md:p-6">
-              <div className="flex items-center space-x-2 sm:space-x-3 mb-2">
-                <Activity className="h-4 w-4 sm:h-5 sm:w-5" />
-                <span className="text-xs sm:text-sm font-medium">Analysis Time</span>
-              </div>
-              <div className="text-lg sm:text-xl md:text-2xl font-bold">
-                {new Date(analysisData.timestamp).toLocaleString()}
-              </div>
-            </div>
-            <div className="bg-white/10 backdrop-blur-sm rounded-none sm:rounded-none p-3 sm:p-4 md:p-6">
-              <div className="flex items-center space-x-2 sm:space-x-3 mb-2">
-                <Brain className="h-4 w-4 sm:h-5 sm:w-5" />
-                <span className="text-xs sm:text-sm font-medium">Status</span>
-              </div>
-              <div className="text-lg sm:text-xl md:text-2xl font-bold capitalize">{analysisData.status}</div>
-            </div>
-          </div>
-
+          {/* Kept short so the ranked list starts near the top of the screen. */}
+          <p className="text-xs sm:text-sm text-white/75">Finished {new Date(analysisData.timestamp).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</p>
         </div>
       </div>
 
       {/* Main Content */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 md:py-12">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-6 sm:pb-8 md:pb-12">
+        {/* Order of this page (owner, 2027-01-01): the warning when there is
+            one, then the possible diagnoses, then everything that explains or
+            adds to them. Nothing goes above the diagnoses except that warning. */}
         {/* Low-confidence warning banner */}
         {lowConfidence && (
           <div className="mb-6 sm:mb-8 bg-amber-50 border-l-4 border-amber-500 p-4 sm:p-5">
@@ -298,47 +290,36 @@ export default function AnalysisResultsPage() {
           </div>
         )}
 
-        {/* Summary Statistics */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-6 mb-8 sm:mb-12">
-          <div className="bg-white rounded-none border border-gray-100 p-4 sm:p-6 md:p-8 text-center">
-            <div className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#8b2500] mb-2">
-              {analysisData.metadata.totalConditions}
+        {/* The possible diagnoses, by name and in order. Each row opens its full card below. */}
+        {analysisData.conditions.length > 0 && (
+          <section className="mb-4 sm:mb-5 border border-[#d4c5b0] border-t-2 border-t-[#8b2500] bg-white" aria-labelledby="ranked-list-title">
+            <div className="px-4 pt-4 sm:px-6 sm:pt-5">
+              <h2 id="ranked-list-title" className="font-serif text-xl sm:text-2xl text-gray-900 leading-snug">Your ranked list of possible diagnoses</h2>
+              <p className="mt-1 text-sm text-gray-600">Most likely first. Each is a possibility to discuss and test, not a diagnosis. Choose one to read why it is on your list.</p>
             </div>
-            <div className="text-xs sm:text-sm md:text-base text-gray-600">Conditions Analyzed</div>
-          </div>
-          <div className="bg-white rounded-none border border-gray-100 p-4 sm:p-6 md:p-8 text-center">
-            <div className="text-3xl sm:text-4xl md:text-5xl font-bold text-amber-600 mb-2">
-              {analysisData.metadata.rareDiseasesCount}
-            </div>
-            <div className="text-xs sm:text-sm md:text-base text-gray-600">Rare Diseases</div>
-          </div>
-          <div className="bg-white rounded-none border border-gray-100 p-4 sm:p-6 md:p-8 text-center">
-            <div className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#8b2500] mb-2">
-              {Math.round(analysisData.metadata.avgConfidence * 100)}%
-            </div>
-            <div className="text-xs sm:text-sm md:text-base text-gray-600">Avg Confidence</div>
-          </div>
-          <div className="bg-white rounded-none border border-gray-100 p-4 sm:p-6 md:p-8 text-center">
-            <div className="text-3xl sm:text-4xl md:text-5xl font-bold text-red-600 mb-2">
-              {analysisData.metadata.complexConditionsCount}
-            </div>
-            <div className="text-xs sm:text-sm md:text-base text-gray-600">Complex Cases</div>
-          </div>
-        </div>
+            <ol className="mt-3 border-t border-[#eee6da]">
+              {analysisData.conditions.slice(0, listAll ? undefined : 5).map((condition, index) => (
+                <li key={index} className="border-b border-[#eee6da] last:border-b-0">
+                  <button type="button" onClick={() => openCondition(index)} className="grid w-full grid-cols-[1.75rem_1fr_auto] items-baseline gap-2 px-4 py-2.5 text-left hover:bg-[#faf6f0] sm:px-6">
+                    <span className="font-sans text-sm font-semibold text-[#8b2500]">{index + 1}</span>
+                    <span className={`min-w-0 text-[15px] sm:text-base text-gray-900 ${index === 0 ? "font-semibold" : ""}`}>{condition.name}</span>
+                    <span className="font-sans text-sm tabular-nums text-gray-600">{Math.round(condition.confidence * 100)}%</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            {analysisData.conditions.length > 5 && (
+              <button type="button" onClick={() => setListAll((v) => !v)} className="w-full border-t border-[#eee6da] px-4 py-2 text-left font-sans text-sm text-[#8b2500] underline underline-offset-2 hover:text-[#6d1d00] sm:px-6">
+                {listAll ? "Show the first five" : `Show all ${analysisData.conditions.length}`}
+              </button>
+            )}
+          </section>
+        )}
 
         <AssistantStrip />
 
-        {/* Integrative perspective, where it is seen without scrolling past the list.
-            The full explanation is the card at the foot of the page. */}
-        {clinicalRequestId && (
-          <IntegrativeCTACard clinicalRequestId={clinicalRequestId} optedIn={integrativeOptIn} variant="strip" />
-        )}
-
         {/* Common explanations — renders nothing unless one passed the gate */}
         <CommonExplanationsCard block={commonBlock} />
-
-        {/* What published sources say — renders nothing unless the report has the section */}
-        <SourcedFindingsCard findings={sourced} />
 
         {/* Closely related conditions: says which cards below go together and what separates them. */}
         {groups.map((g) => (
@@ -380,7 +361,8 @@ export default function AnalysisResultsPage() {
             return (
             <div
               key={index}
-              className={`rounded-none border ${
+              id={`condition-${index}`}
+              className={`scroll-mt-4 rounded-none border ${
                 condition.expansionSource
                   ? "bg-gray-50 border-dashed border-gray-300"
                   : "bg-white border-gray-100"
@@ -519,6 +501,11 @@ export default function AnalysisResultsPage() {
 
         {/* One question, in the page: never a pop-up. */}
         <UsefulQuestion requestId={clinicalRequestId} />
+
+        {/* What published sources say — renders nothing unless the report has the section */}
+        <div className="mt-8 sm:mt-12">
+          <SourcedFindingsCard findings={sourced} />
+        </div>
 
         {/* Integrative-medicine perspective (opt-in, complementary — never gates clinical) */}
         {clinicalRequestId && (

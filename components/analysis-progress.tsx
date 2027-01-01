@@ -12,6 +12,12 @@
  * asked of the visitor during the wait; "you can leave this page", never
  * "close"; always "AI specialists". Time left is in whole minutes
  * (lib/results/stage-timing.ts).
+ *
+ * Owner, 2027-01-01: no percentages here. Each AI specialist's own figure
+ * depends on the case and is often low, which reads as a weak result; the
+ * report carries the numbers. Possibilities are shown by name and order only.
+ * The step in progress always shows that it is working and for how long, and
+ * a finished step folds down to one line so the current one stays in view.
  */
 import type React from "react"
 import { useEffect, useRef, useState } from "react"
@@ -62,14 +68,28 @@ function Possibilities({ items, strong }: { items: Scored[]; strong?: boolean })
   return (
     <ol className="mt-2 border border-[#d4c5b0] bg-white">
       {items.map((p, i) => (
-        <li key={`${p.name}-${i}`} className="relative grid grid-cols-[18px_1fr_auto] items-baseline gap-2 border-t border-[#eee6da] px-3 pb-2.5 pt-1.5 first:border-t-0">
+        <li key={`${p.name}-${i}`} className="grid grid-cols-[18px_1fr_auto] items-baseline gap-2 border-t border-[#eee6da] px-3 py-1.5 first:border-t-0">
           <span className="font-sans text-xs font-semibold text-[#8b2500]">{i + 1}</span>
-          <span className="font-serif-body text-[14px] font-semibold text-[#1a1a1a]">{p.name}</span>
-          <span className="font-sans text-xs tabular-nums text-[#5a5a5a]">{Math.round(p.score)}%</span>
-          <span className={`absolute bottom-1 left-[38px] h-[3px] ${strong && i === 0 ? "bg-[#8b2500]" : "bg-[#c9a96e]"}`} style={{ width: `calc((100% - 50px) * ${Math.max(2, Math.min(100, p.score)) / 100})` }} />
+          <span className={`col-span-2 font-serif-body text-[14px] text-[#1a1a1a] ${strong && i === 0 ? "font-semibold" : ""}`}>{p.name}</span>
         </li>
       ))}
     </ol>
+  )
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
+
+/** Under the step in progress: a moving bar, how long it has run, and how long it usually takes. */
+function Working({ seconds, usual }: { seconds: number; usual: string }) {
+  return (
+    <div className="mt-1.5" data-working>
+      <div className="h-[3px] overflow-hidden bg-[#e2d8ca]" aria-hidden="true">
+        <div className="h-full w-1/3 bg-[#8b2500] animate-[sl-working_1.5s_ease-in-out_infinite] motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-40" />
+      </div>
+      <p className="mt-1 font-sans text-xs text-[#5a5a5a]">
+        Working · <span className="tabular-nums">{clock(seconds)}</span> so far · usually takes {usual}
+      </p>
+    </div>
   )
 }
 
@@ -131,6 +151,15 @@ export function AnalysisProgress({
     if ((e.stage as string) === "specialist-failed") failed.add(specialtyOf(d?.specialty))
   }
   const totalLookups = Object.values(lookups).reduce((a, b) => a + b, 0)
+  // Every possibility the AI specialists raised, by name, once each: what the checking step works through.
+  const raised: string[] = []
+  for (const r of (data("specialists-complete")?.results ?? []) as { hypotheses?: { diagnosis?: string }[] }[]) {
+    for (const h of r.hypotheses ?? []) {
+      const name = (h.diagnosis || "").trim()
+      if (name && !raised.some((x) => x.toLowerCase() === name.toLowerCase())) raised.push(name)
+    }
+  }
+  const toCheck: number | undefined = data("evidence")?.hypothesesCount
   const checked: number | undefined = data("evidence-complete")?.evaluatedCount
   const before: Scored[] = ((events.find((e) => (e as any).data?.phase === "critique") as any)?.data?.ranked ?? []).map((h: any) => ({ name: h.diagnosis, score: h.confidenceScore || 0 }))
   const after: Scored[] = (data("synthesis-complete")?.topDiagnoses ?? []).slice(0, 5).map((h: any) => ({ name: h.displayName || h.diagnosis, score: h.probabilityScore ?? h.confidenceScore ?? 0 }))
@@ -142,7 +171,8 @@ export function AnalysisProgress({
 
   const label = resumed ? "Still running" : timeLeftLabel(milestone, seconds)
   const at = (m: Milestone) => reached(milestone, m)
-  const showSpecialistViews = milestone === "specialists" || milestone === "combining" || milestone === "checking" || milestone === "ranking"
+  // Each AI specialist's row is shown while they work; once all five finish the step folds to one line.
+  const showSpecialistViews = milestone === "specialists"
 
   return (
     <InterviewShell
@@ -205,9 +235,8 @@ export function AnalysisProgress({
                           </span>
                           {done && views.length > 0
                             ? views.slice(0, 2).map((v) => (
-                                <span key={v.name} className="relative col-span-2 pb-1.5 font-sans text-[13px] text-[#1a1a1a]">
-                                  {v.name} · {Math.round(v.score)}%
-                                  <span className="absolute bottom-0 left-0 h-[3px] bg-[#c9a96e]" style={{ width: `${Math.max(2, Math.min(100, v.score))}%` }} />
+                                <span key={v.name} className="col-span-2 font-sans text-[13px] leading-snug text-[#1a1a1a]">
+                                  {v.name}
                                 </span>
                               ))
                             : !done && <span className="col-span-2 font-sans text-[13px] text-[#5a5a5a]">{panelMember(t).brief}</span>}
@@ -216,13 +245,41 @@ export function AnalysisProgress({
                     })}
                   </ul>
                 )}
+                {milestone === "specialists" && panel.length > 0 && <Working seconds={seconds} usual="about two minutes" />}
               </Stage>
 
               <Stage
                 state={at("ranking") ? "done" : at("combining") ? "now" : "todo"}
                 title={`${at("ranking") ? "Checked" : at("combining") ? "Checking" : "Check"} each possible diagnosis against the criteria doctors use to confirm it`}
-                sub={at("ranking") ? (checked ? `${checked} possible diagnoses checked` : undefined) : milestone === "combining" ? "First, putting the five AI specialists’ lists together" : undefined}
-              />
+                sub={
+                  at("ranking")
+                    ? checked
+                      ? `${checked} possible diagnoses checked`
+                      : undefined
+                    : milestone === "combining"
+                      ? "First, putting the five AI specialists’ lists together"
+                      : milestone === "checking"
+                        ? `${toCheck ? `${toCheck} possible diagnoses` : "Every possible diagnosis"}, each held against its published criteria`
+                        : undefined
+                }
+              >
+                {(milestone === "combining" || milestone === "checking") && (
+                  <>
+                    <Working seconds={seconds} usual={milestone === "combining" ? "a few seconds" : "about a minute"} />
+                    {raised.length > 0 && (
+                      <div className="mt-2 border border-[#d4c5b0] bg-white px-3 py-2">
+                        <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#8b2500]">Raised by your AI specialists</p>
+                        <ul className="mt-1 space-y-0.5 font-sans text-[13px] leading-snug text-[#1a1a1a]">
+                          {raised.slice(0, 8).map((n) => (
+                            <li key={n}>{n}</li>
+                          ))}
+                        </ul>
+                        {raised.length > 8 && <p className="mt-1 font-sans text-xs text-[#5a5a5a]">and {raised.length - 8} more</p>}
+                      </div>
+                    )}
+                  </>
+                )}
+              </Stage>
 
               <Stage
                 state={at("wording") ? "done" : at("ranking") ? "now" : "todo"}
@@ -251,15 +308,22 @@ export function AnalysisProgress({
                         : undefined
                 }
               >
+                {!at("wording") && at("ranking") && <Working seconds={seconds} usual={milestone === "double-check" ? "about a minute" : milestone === "applying" ? "under half a minute" : "under half a minute"} />}
                 {at("wording") && after.length > 0 ? <Possibilities items={after} strong /> : (milestone === "double-check" || milestone === "applying") && before.length > 0 ? <Possibilities items={before} strong /> : null}
               </Stage>
 
-              <Stage state={milestone === "done" ? "done" : at("wording") ? "now" : "todo"} title={at("wording") ? "Writing your report" : "Write your report"} sub="What to test, who to see, and warning signs to watch for" />
+              <Stage state={milestone === "done" ? "done" : at("wording") ? "now" : "todo"} title={at("wording") ? "Writing your report" : "Write your report"} sub="What to test, who to see, and warning signs to watch for">
+                {at("wording") && milestone !== "done" && <Working seconds={seconds} usual="under a minute" />}
+              </Stage>
             </ol>
 
             {at("specialists") && finished.size > 0 && (
               <p className="font-sans text-[13px] italic text-[#5a5a5a]">
-                {at("double-check") ? "These can still change before your report. They are possibilities to test, not a diagnosis." : "This is what each AI specialist thinks so far. Nothing is final yet, and it is not a diagnosis."}
+                {at("double-check")
+                  ? "These can still change before your report. They are possibilities to test, not a diagnosis."
+                  : at("combining")
+                    ? "These are possibilities your AI specialists raised. Nothing is final yet, and it is not a diagnosis."
+                    : "This is what each AI specialist thinks so far. Nothing is final yet, and it is not a diagnosis."}
               </p>
             )}
             <p className="border-l-2 border-[#c9a96e] pl-3 font-sans text-[13px] leading-relaxed text-[#5a5a5a]">

@@ -508,3 +508,9 @@
   font-family: var(--font-instrument), system-ui, sans-serif;
   @apply text-xs font-semibold uppercase tracking-[0.18em] text-[#8b2500] mb-3;
 }
+
+/* The bar under the step in progress on the analysis waiting screen (components/analysis-progress.tsx). */
+@keyframes sl-working {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}

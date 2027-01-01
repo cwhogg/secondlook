@@ -257,7 +257,7 @@ export function RoundWait({ panel, states, first }: { panel: PanelMember[]; stat
             {first ? "Your AI specialists are finishing their first review" : "Your AI specialists are going through your answers"}
           </h1>
           <p className="font-sans text-[13px] text-[#5a5a5a]">
-            {done} of {panel.length} ready. This usually takes about ten seconds.
+            {done} of {panel.length} ready. This usually takes 10 to 15 seconds.
           </p>
         </div>
       </section>

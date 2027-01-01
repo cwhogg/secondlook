@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { redFlagForAnswer, redFlagsInText, RED_FLAG_ADVICE } from './red-flags.ts';
-import { anotherRound, distinctWants, pickQuestions, questionKey } from './rules.ts';
+import { anotherRound, closingRoundNeeded, distinctWants, pickQuestions, pickQuestionsV2, questionKey, questionsFor, roundsFor, sameQuestion } from './rules.ts';
+import type { InterviewQuestion, SpecialistTurn } from './types.ts';
 import { answerLine, compileInterview, intakeKeys, HISTORY_MAX } from './compile.ts';
 
 const q = (id: string, by: string, text: string, extra: Record<string, unknown> = {}) =>
@@ -162,4 +163,71 @@ test('the intake keys carry demographics, the history and lab values', () => {
   assert.deepEqual(keys.step2Data, { primaryConcern: compiled.history, mainSymptomStart: '1-3-months', severity: 3 });
   assert.deepEqual(keys.step3Data, { labResults: [{ testName: 'CRP', value: '28' }], photos: [], documents: [] });
   assert.deepEqual(keys.step5Data, { clarifications: '' });
+});
+
+// ------------------------------------------------------------------ v2 question rules
+
+const q2 = (id: string, by: string, text: string, extra: Partial<InterviewQuestion> = {}): InterviewQuestion => ({ id, round: 1, by, text, why: '', kind: 'yes_no', ...extra });
+const turn2 = (by: string, questions: InterviewQuestion[], enough = false): SpecialistTurn => ({ by, durationMs: 0, leading: [], questions, enough });
+
+test('v2: two wordings of one fact are recognised from their words', () => {
+  // The two pairs from the case that led to these rules.
+  assert.equal(sameQuestion('Does lying flat make you more short of breath than sitting up?', 'How does your breathing change when you go from sitting up to lying flat?'), true);
+  assert.equal(sameQuestion('When does the tingling happen compared with the shortness of breath?', 'Does the tingling happen only when you feel short of breath?'), true);
+  // Different facts that share ordinary words.
+  assert.equal(sameQuestion('Does walking uphill reliably make you more short of breath?', 'Does lying flat make you more short of breath than sitting up?'), false);
+  assert.equal(sameQuestion('Have you had carpal tunnel surgery on both wrists?', 'Have you had surgery on both knees?'), false);
+});
+
+test('v2: a fact is asked once, and rare rule-in questions get the first places', () => {
+  const turns = [
+    turn2('cardiologist', [q2('c1', 'cardiologist', 'How does your breathing change when you go from sitting up to lying flat?'), q2('c2', 'cardiologist', 'Do you feel pressure in the middle of your chest when you walk briskly?')]),
+    turn2('general-internist', [q2('g1', 'general-internist', 'Does lying flat make you more short of breath than sitting up?'), q2('g2', 'general-internist', 'Have you noticed new swelling in both ankles by evening?')]),
+    turn2('geneticist', [q2('x1', 'geneticist', 'Have you ever had carpal tunnel surgery on both wrists?', { aim: 'rule_in', rare: true, topic: 'carpal tunnel both wrists' })]),
+  ];
+  // The selector asked for both lying-flat questions and left the rare one out.
+  const picked = pickQuestionsV2(turns, [], ['c1', 'g1', 'c2', 'g2'], [], 3);
+  const ids = picked.map((q) => q.id);
+  assert.ok(ids.includes('x1'), 'the rare rule-in question is kept');
+  assert.ok(!(ids.includes('c1') && ids.includes('g1')), 'the lying-flat fact is asked once');
+  assert.equal(picked.length, 3);
+});
+
+test('v2: a fact already asked is not asked again, except once to settle it', () => {
+  const asked = [q2('r1_a_0', 'cardiologist', 'Does lying flat make you more short of breath than sitting up?', { topic: 'breathless lying flat' })];
+  const again = q2('n1', 'neurologist', 'Is your breathing harder when you lie flat?', { topic: 'breathless lying flat' });
+  const settle = q2('n2', 'neurologist', 'When you lie down flat in bed, do you have to sit up to catch your breath?', { topic: 'breathless lying flat', aim: 'confirm' });
+  assert.deepEqual(pickQuestionsV2([turn2('neurologist', [again])], asked, [], [], 5), []);
+  assert.deepEqual(pickQuestionsV2([turn2('neurologist', [settle])], asked, [], [], 5).map((q) => q.id), ['n2']);
+  // The selector's grouping with an asked question blocks a differently worded repeat too.
+  const reworded = q2('n3', 'neurologist', 'Do you need extra pillows at night?');
+  assert.deepEqual(pickQuestionsV2([turn2('neurologist', [reworded])], asked, ['n3'], [['asked:1', 'n3']], 5), []);
+});
+
+test('v2: three rounds at most, and the third asks only when the panel still needs it', () => {
+  assert.equal(roundsFor('v1'), 2);
+  assert.equal(roundsFor('v2'), 3);
+  assert.equal(questionsFor('v1', 2), 5);
+  assert.equal(questionsFor('v2', 1), 7);
+  assert.equal(questionsFor('v2', 3), 5);
+  const some = [turn2('a', [], true), turn2('b', [], true), turn2('c', [], false)];
+  assert.equal(anotherRound(1, some, 'v2'), true);
+  assert.equal(anotherRound(2, some, 'v2'), true);
+  assert.equal(anotherRound(3, some, 'v2'), false);
+  assert.equal(anotherRound(2, some, 'v1'), false);
+  assert.equal(closingRoundNeeded(some), false, 'most say they have enough');
+  assert.equal(closingRoundNeeded([turn2('a', [], true), turn2('b', [], false), turn2('c', [], false)]), true);
+  assert.equal(closingRoundNeeded([turn2('a', [q2('z', 'a', 'Which is right?', { aim: 'confirm' })], true), turn2('b', [], true)]), true, 'a contradiction to settle');
+});
+
+test('v2: a selector that lumps a round into one group does not empty the round', () => {
+  const turns = [
+    turn2('cardiologist', [q2('c1', 'cardiologist', 'Does walking uphill reliably bring on shortness of breath?'), q2('c2', 'cardiologist', 'Does lying flat on your back make your breathing worse?')]),
+    turn2('geneticist', [q2('x1', 'geneticist', 'Have you ever had surgery for carpal tunnel syndrome on both wrists?', { aim: 'rule_in', rare: true }), q2('x2', 'geneticist', 'Has anyone in your close family had numbness that slowly spread up from their feet?', { aim: 'rule_in', rare: true })]),
+    turn2('hematologist', [q2('h1', 'hematologist', 'Have you noticed bruises around your eyes without an injury?', { aim: 'rule_in', rare: true }), q2('h2', 'hematologist', 'Has your tongue become unusually smooth?')]),
+  ];
+  // Six different facts called one group: the group is disregarded.
+  assert.equal(pickQuestionsV2(turns, [], ['x1'], [['c1', 'c2', 'x1', 'x2', 'h1', 'h2']], 5).length, 5);
+  // Believable groups that still leave places empty: the places are filled on the word rule alone.
+  assert.equal(pickQuestionsV2(turns, [], ['x1'], [['c1', 'c2', 'x1'], ['x2', 'h1', 'h2']], 5).length, 5);
 });

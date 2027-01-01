@@ -17,16 +17,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { allow } from '@/lib/accounts/store';
-import { publicRound, runRound } from '@/lib/interview/engine';
+import { publicRound, runRound, modeOf } from '@/lib/interview/engine';
 import { answerSchema, mergeAnswers, mergeOpening, openingAnswersSchema } from '@/lib/interview/http';
-import { anotherRound, MAX_ROUNDS } from '@/lib/interview/rules';
+import { anotherRound, ROUND_CEILING } from '@/lib/interview/rules';
 import { getInterview, saveInterview } from '@/lib/interview/store';
 
 export const runtime = 'nodejs';
 export const maxDuration = 180;
 
 const schema = z.object({
-  round: z.number().int().min(1).max(MAX_ROUNDS),
+  round: z.number().int().min(1).max(ROUND_CEILING),
   openingAnswers: openingAnswersSchema.optional(),
   answers: z.array(answerSchema).max(40).optional(),
 });
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     return sse((send) => send({ type: 'round', round: publicRound(record, existing) }));
   }
   const previous = record.rounds.find((r) => r.round === n - 1);
-  if (n > 1 && (!previous || !anotherRound(previous.round, previous.turns))) {
+  if (n > 1 && (!previous || !anotherRound(previous.round, previous.turns, modeOf(record)))) {
     return NextResponse.json({ error: 'the interview is complete', done: true }, { status: 409 });
   }
   if (!(await allow('iv-round', record.id, 4, 3600))) return NextResponse.json({ error: 'too many requests' }, { status: 429 });

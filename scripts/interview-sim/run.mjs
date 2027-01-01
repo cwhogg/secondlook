@@ -3,7 +3,10 @@
 // each part took. The patient's answers come from a model that is given the
 // patient's full story and told to answer only what is asked.
 //
-//   node scripts/interview-sim/run.mjs [case ...] [--base http://localhost:3000] [--out file.json]
+//   node scripts/interview-sim/run.mjs [case ...] [--base http://localhost:3000] [--out file.json] [--mode v1|v2]
+//
+// --mode asks for one set of question rules by name (lib/interview/rules.ts);
+// the server honours it outside production only. Without it the server decides.
 //
 // Spends real money: two rounds are ten specialist calls, plus small ones.
 // Cases: maya, daniel, priya (scripts/interview-sim/cases.mjs). Made-up people.
@@ -14,6 +17,9 @@ const args = process.argv.slice(2);
 const flag = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : fallback; };
 const BASE = flag('--base', 'http://localhost:3000');
 const OUT = flag('--out', null);
+const MODE = flag('--mode', null);
+// --terse: the patient taps an answer and types nothing, as most visitors do.
+const TERSE = args.includes('--terse') ? (args.splice(args.indexOf('--terse'), 1), true) : false;
 const names = args.length ? args : Object.keys(CASES);
 
 const env = Object.fromEntries(readFileSync(new URL('../../.env.local', import.meta.url), 'utf8').split('\n').map((l) => l.match(/^([A-Z0-9_]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2].replace(/^["']|["']$/g, '')]));
@@ -64,7 +70,7 @@ async function patientAnswer(c, q) {
   try {
     const a = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
     const value = ['yes', 'no', 'unsure', 'choice', 'text'].includes(a.value) ? a.value : 'unsure';
-    return { qid: q.id, value: q.kind === 'yes_no' && !['yes', 'no', 'unsure'].includes(value) ? 'unsure' : value, choice: a.choice || undefined, text: a.text || undefined };
+    return { qid: q.id, value: q.kind === 'yes_no' && !['yes', 'no', 'unsure'].includes(value) ? 'unsure' : value, choice: a.choice || undefined, text: TERSE && q.kind !== 'open' ? undefined : a.text || undefined };
   } catch {
     return { qid: q.id, value: 'unsure' };
   }
@@ -76,7 +82,7 @@ for (const name of names) {
   if (!c) { console.log(`unknown case ${name}`); continue; }
   const r = { case: name, rounds: [] };
   console.log(`\n================ ${name}: ${c.who} ================`);
-  const start = await post('/api/interview/start', { opening: c.opening, door: c.documents ? 'documents' : 'story', agreementVersion: '2026-12-31-interview-start-v1' });
+  const start = await post('/api/interview/start', { opening: c.opening, door: c.documents ? 'documents' : 'story', agreementVersion: '2026-12-31-interview-start-v1', ...(MODE ? { mode: MODE } : {}) });
   const id = start.json.id;
   r.urgentAtStart = start.json.urgent;
   for (const d of c.documents || []) await post(`/api/interview/${id}/document`, d);
@@ -92,7 +98,7 @@ for (const name of names) {
   }
 
   let answers = [];
-  for (let n = 1; n <= 2; n++) {
+  for (let n = 1; n <= 3; n++) {
     const out = await round(id, { round: n, openingAnswers, answers });
     const done = out.events.filter((e) => e.type === 'specialist-done' || e.type === 'specialist-failed');
     console.log(`\n-- round ${n}: ${(out.ms / 1000).toFixed(1)}s total; specialists finished at ${done.map((e) => `${e.label} ${(e.at / 1000).toFixed(0)}s${e.type.endsWith('failed') ? ' FAILED' : ''}`).join(', ')}`);
@@ -112,6 +118,18 @@ for (const name of names) {
   const fin = await post(`/api/interview/${id}/finish`, {});
   r.historyChars = fin.json.keys.step2Data.primaryConcern.length; r.unknown = fin.json.unknown; r.id = id;
   console.log(`\n-- history (${r.historyChars} characters) --\n${fin.json.keys.step2Data.primaryConcern}\n-- onset ${fin.json.keys.step2Data.mainSymptomStart}, severity ${fin.json.keys.step2Data.severity}, lab values ${fin.json.keys.step3Data.labResults.length}`);
+  r.history = fin.json.keys.step2Data.primaryConcern;
+  // The full record (open on a local server): which rules ran, and every question proposed and asked, with what each was aimed at.
+  try {
+    const rec = (await (await fetch(`${BASE}/api/admin/interviews?id=${id}`)).json()).interview;
+    r.mode = rec.mode || 'v1';
+    r.asked = rec.rounds.flatMap((rd) => rd.asked.map((q) => { const a = rd.answers.find((x) => x.qid === q.id); return { round: rd.round, by: q.by, text: q.text, aim: q.aim, rare: q.rare, target: q.target, topic: q.topic, answer: a ? [a.value === 'choice' ? a.choice : a.value, a.text].filter(Boolean).join('. ') : null }; }));
+    r.proposed = rec.rounds.map((rd) => rd.turns.reduce((n, t) => n + t.questions.length, 0));
+    r.leading = rec.rounds.map((rd) => rd.turns.map((t) => ({ by: t.by, leading: t.leading, enough: t.enough })));
+    console.log(`\n-- rules: ${r.mode}; proposed per round ${r.proposed.join(', ')}; asked ${r.asked.length}`);
+  } catch (err) {
+    console.log(`(could not read the record: ${err.message})`);
+  }
   results.push(r);
 }
 if (OUT) writeFileSync(OUT, JSON.stringify(results, null, 2));

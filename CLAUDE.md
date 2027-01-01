@@ -147,7 +147,18 @@ A visitor writes a sentence or two, answers a few instant questions while five A
 - **Not measured**: whether a history gathered by interview gives the analysis as good a start as a full written one. The published accuracy figures describe the analysis given full case descriptions.
 - **Copy rules** (owner): always "AI specialists" / "your AI neurologist"; plain and professional; "you can leave this page", never "close"; every state shown on a waiting screen is a real one.
 
-### Analysis waiting screen
+#### Question rules: v1 and v2
+
+An interview runs under one of two sets of question rules, fixed at its start (`InterviewRecord.mode`, `lib/interview/rules.ts`):
+
+- **v1** (the default): two rounds of up to five questions; the selector model alone decides.
+- **v2**: the same fact is never asked twice (checked in code, not left to the model); each round keeps two places for questions that can rule IN a rare condition and two for the basic facts of the main symptoms; from round 2 each AI specialist sees the whole panel's leading possibilities and asks rule-in and rule-out questions about them; up to seven questions in rounds 1 and 2, and a third round of up to five only when the panel still needs it.
+
+`INTERVIEW_QUESTIONS` chooses: unset = v1 for everyone, `v2` = v2 for everyone, `split` = half and half at random per interview. Outside production a caller may ask for one by name (`mode` in the start request); the simulator does, with `--mode v2`. `scripts/interview-sim/cases.mjs` has the case these rules were built on (`attr`); `--terse` makes the simulated patient tap answers without typing, as most visitors do.
+
+v2 is longer (about 19 questions against 10). Do not make it the default without looking at completion as well as results.
+
+## Analysis waiting screen
 
 `components/analysis-progress.tsx` (replaced `analysis-loading.tsx`, which is left unused). Built only from the progress the analysis reports: stages in plain words, each AI specialist's state and how many references it checked, its leading possibilities when it finishes, the ranking while a separate AI double-checks it, and whole-minute time left from `lib/results/stage-timing.ts` (medians measured from 40 runs). Two reporting-only additions in `lib/pipeline/orchestrator.ts` feed it: `top` on `specialist-done` and the ranking on the double-check's `synthesis` message. Possibilities are labelled as not a diagnosis. Nothing is asked of the visitor during the wait.
 

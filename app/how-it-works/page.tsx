@@ -42,7 +42,7 @@ const SECTIONS: PageSection[] = [
     id: "what-you-enter",
     question: "What do I need to enter?",
     answer:
-      "A sentence or two about what has been happening, and your age and sex. Five AI specialists, chosen for your case, then ask you about ten questions, most of them answered with one tap. Documents such as lab reports, letters and medical records are optional and can be added at any point. Before anything runs, SecondLook shows you what it understood, in medical terms, so you can correct it.",
+      "A sentence or two about what has been happening, and your age and sex. Five AI specialists, chosen for your case, then ask you up to about twenty short questions, most of them answered with one tap. Documents such as lab reports, letters and medical records are optional and can be added at any point. Before anything runs, SecondLook shows you what it understood, in medical terms, so you can correct it.",
     body: (
       <Bullets
         items={[

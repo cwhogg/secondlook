@@ -450,7 +450,7 @@ export default function HomePage() {
             </Link>
 
             <p className="mt-5 pt-4 border-t border-[#d4c5b0] font-serif-body italic text-sm text-[#5a5a5a] max-w-[500px]">
-              SecondLook does not diagnose. It gives you and your doctor something specific to test.
+              SecondLook does not diagnose. It gives you and your doctor something specific to discuss and test.
             </p>
           </div>
 
@@ -584,7 +584,7 @@ export default function HomePage() {
       {/* Who this is for */}
       <section className="py-12 sm:py-16">
         <div className="max-w-[900px] mx-auto px-4 sm:px-8">
-          <SectionHead kicker="Who it&rsquo;s for" title="Built for the people still looking" />
+          <SectionHead kicker="Who it&rsquo;s for" title="Built for the people still looking for medical answers" />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
               { h: "Undiagnosed adults", p: "You’ve seen multiple specialists over months or years and still don’t have an answer that fits." },

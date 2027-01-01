@@ -165,7 +165,7 @@ export function MarketingPage({
                 </h2>
                 <p className="font-serif-body text-[15px] sm:text-base text-[#5a5a5a] leading-[1.7] mb-5">
                   Tell SecondLook what has been happening. The analysis takes about ten minutes and is free during early access. It does
-                  not diagnose: it gives you and your doctor something specific to test.
+                  not diagnose: it gives you and your doctor something specific to discuss and test.
                 </p>
                 <Link
                   href="/step-1"

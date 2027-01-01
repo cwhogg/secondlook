@@ -107,6 +107,9 @@ export function HeroStoryBox() {
 
   return (
     <div className="max-w-[560px]">
+      <p id="hero-story-hint" className="mb-2.5 font-sans text-[15px] font-semibold leading-snug text-[#1a1a1a] sm:text-base">
+        A sentence or two is enough to start.
+      </p>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -116,13 +119,13 @@ export function HeroStoryBox() {
       >
         <label
           htmlFor="hero-story"
-          className="flex flex-wrap justify-between gap-x-3 px-4 pt-2.5 font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#8b2500]"
+          className="block px-4 pt-2.5 font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#8b2500]"
         >
-          <span>Your story</span>
-          <span className="font-normal normal-case tracking-normal text-xs text-[#5a5a5a]">a sentence or two is enough to start</span>
+          Your symptoms and experience
         </label>
         <textarea
           id="hero-story"
+          aria-describedby="hero-story-hint"
           ref={box}
           rows={4}
           maxLength={PRIMARY_CONCERN_MAX}

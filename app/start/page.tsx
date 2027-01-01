@@ -302,7 +302,7 @@ export default function StartPage() {
           className="border border-[#d4c5b0] border-t-2 border-t-[#8b2500] bg-white focus-within:ring-2 focus-within:ring-[#8b2500]"
         >
           <label htmlFor="story" className="block px-4 pt-2.5 font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#8b2500]">
-            Your story
+            Your symptoms and experience
           </label>
           <textarea
             id="story"

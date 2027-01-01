@@ -502,38 +502,9 @@ export default function AnalysisResultsPage() {
         {/* One question, in the page: never a pop-up. */}
         <UsefulQuestion requestId={clinicalRequestId} />
 
-        <div className="mt-8 sm:mt-12">
         {/* What published sources say — renders nothing unless the report has the section */}
-        <SourcedFindingsCard findings={sourced} />
-
-        {/* Summary Statistics */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-6 mb-8 sm:mb-12">
-          <div className="bg-white rounded-none border border-gray-100 p-4 sm:p-6 md:p-8 text-center">
-            <div className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#8b2500] mb-2">
-              {analysisData.metadata.totalConditions}
-            </div>
-            <div className="text-xs sm:text-sm md:text-base text-gray-600">Conditions Analyzed</div>
-          </div>
-          <div className="bg-white rounded-none border border-gray-100 p-4 sm:p-6 md:p-8 text-center">
-            <div className="text-3xl sm:text-4xl md:text-5xl font-bold text-amber-600 mb-2">
-              {analysisData.metadata.rareDiseasesCount}
-            </div>
-            <div className="text-xs sm:text-sm md:text-base text-gray-600">Rare Diseases</div>
-          </div>
-          <div className="bg-white rounded-none border border-gray-100 p-4 sm:p-6 md:p-8 text-center">
-            <div className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#8b2500] mb-2">
-              {Math.round(analysisData.metadata.avgConfidence * 100)}%
-            </div>
-            <div className="text-xs sm:text-sm md:text-base text-gray-600">Avg Confidence</div>
-          </div>
-          <div className="bg-white rounded-none border border-gray-100 p-4 sm:p-6 md:p-8 text-center">
-            <div className="text-3xl sm:text-4xl md:text-5xl font-bold text-red-600 mb-2">
-              {analysisData.metadata.complexConditionsCount}
-            </div>
-            <div className="text-xs sm:text-sm md:text-base text-gray-600">Complex Cases</div>
-          </div>
-        </div>
-
+        <div className="mt-8 sm:mt-12">
+          <SourcedFindingsCard findings={sourced} />
         </div>
 
         {/* Integrative-medicine perspective (opt-in, complementary — never gates clinical) */}

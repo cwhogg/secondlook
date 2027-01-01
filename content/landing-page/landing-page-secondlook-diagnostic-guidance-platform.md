@@ -15,7 +15,7 @@ description: "AI-powered diagnostic guidance for patients with complex medical c
 
 **Stop the diagnostic odyssey. Start getting answers.**
 
-[Get Your Diagnostic Analysis →](/step-1)
+[Start my case →](/start)
 
 ---
 
@@ -124,6 +124,6 @@ Every day without a diagnosis is another day of uncertainty, ineffective treatme
 - Want professional-grade diagnostic analysis between appointments
 - Are preparing for major medical center consultations
 
-[Start Your Diagnostic Analysis →](/step-1)
+[Start my case →](/start)
 
 *Free during early access • No credit card required • HIPAA compliant*

@@ -133,9 +133,9 @@ function SectionHead({ kicker, title, lede }: { kicker: string; title: string; l
       <div className="inline-flex items-center gap-1.5 mb-4 px-3 py-1 bg-white border border-[#d4c5b0]">
         <span className="font-sans text-[10px] font-semibold uppercase tracking-wider text-[#8b2500]">{kicker}</span>
       </div>
-      <h2 className="font-serif text-[1.6rem] sm:text-[2.2rem] font-normal text-[#1a1a1a] leading-tight">{title}</h2>
+      <h2 className="font-serif text-[1.6rem] sm:text-[2.2rem] font-normal text-[#1a1a1a] leading-tight [text-wrap:balance]">{title}</h2>
       {lede && (
-        <p className="mt-4 font-serif-body text-base sm:text-lg text-[#5a5a5a] max-w-2xl mx-auto leading-relaxed">{lede}</p>
+        <p className="mt-4 font-serif-body text-base sm:text-lg text-[#5a5a5a] max-w-2xl mx-auto leading-relaxed [text-wrap:balance]">{lede}</p>
       )}
     </div>
   )
@@ -404,7 +404,7 @@ export default function HomePage() {
             </Link>
             <AccountLink className="font-sans text-[0.82rem] font-medium text-[#5a5a5a] uppercase tracking-[0.03em] hover:text-[#1a1a1a] transition-colors" />
             <Link
-              href="/step-1"
+              href="/start"
               className="font-sans text-[0.82rem] font-medium text-[#8b2500] uppercase tracking-[0.03em] pb-[2px] border-b border-[#8b2500] hover:text-[#6d1d00] hover:border-[#6d1d00] transition-colors"
             >
               Start my case
@@ -469,7 +469,7 @@ export default function HomePage() {
               { n: "6 in 10", t: "get the diagnosis, or the single test that would confirm it." },
               { n: "8 in 10", t: "would reach an answer within the top 5 recommended tests." },
             ].map((s, i) => (
-              <div key={s.n} className={`min-w-0 ${i > 0 ? "md:border-l md:border-[#d4c5b0] md:pl-7" : ""} md:pr-7`}>
+              <div key={s.n} className={`min-w-0 mx-auto max-w-[21rem] text-center md:mx-0 md:max-w-none md:text-left ${i > 0 ? "md:border-l md:border-[#d4c5b0] md:pl-7" : ""} md:pr-7`}>
                 <div className="font-serif text-[2rem] sm:text-[2.5rem] leading-none text-[#8b2500] mb-1.5">{s.n}</div>
                 <div className="font-serif-body text-sm sm:text-[15px] text-[#5a5a5a] leading-snug">{s.t}</div>
               </div>
@@ -510,9 +510,12 @@ export default function HomePage() {
             },
           ].map((r) => (
             <div key={r.num} className="grid grid-cols-1 md:grid-cols-[56px_1fr_1fr] gap-4 md:gap-10 items-center py-8 sm:py-10 border-t border-[#d4c5b0]">
-              <div className="font-serif text-2xl sm:text-[2.1rem] text-[#c9a96e] md:self-start leading-none">{r.num}</div>
+              <div className="hidden md:block font-serif text-[2.1rem] text-[#c9a96e] md:self-start leading-none">{r.num}</div>
               <div className="min-w-0">
-                <div className="font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#6d4c30] mb-2">{r.tag}</div>
+                <div className="flex items-baseline gap-3 mb-2">
+                  <span className="md:hidden font-serif text-2xl text-[#c9a96e] leading-none" aria-hidden="true">{r.num}</span>
+                  <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#6d4c30]">{r.tag}</span>
+                </div>
                 <h3 className="font-serif text-xl sm:text-[1.45rem] font-medium text-[#1a1a1a] leading-tight mb-2.5">{r.title}</h3>
                 <p className="font-serif-body text-[15px] sm:text-base text-[#5a5a5a] leading-[1.7]">{r.body}</p>
               </div>
@@ -653,7 +656,7 @@ export default function HomePage() {
           <p className="font-serif-body text-[1.05rem] text-[#5a5a5a] leading-relaxed mb-9">
             Ten minutes for a ranked list of what might be going on, the tests that could confirm it, and AI specialists you can keep asking. Free while SecondLook is in early access.
           </p>
-          <Link href="/step-1" data-primary-cta className={cta}>
+          <Link href="/start" data-primary-cta className={cta}>
             <Sparkles className="h-4 w-4" />
             <span>Start my case &mdash; free</span>
             <ArrowRight className="h-4 w-4" />

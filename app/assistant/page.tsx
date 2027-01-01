@@ -293,7 +293,7 @@ function AssistantInner() {
       <div className="max-w-lg mx-auto px-4 py-14 text-center">
         <h1 className="font-serif text-2xl font-bold text-gray-900">No report to ask about yet</h1>
         <p className="mt-2 text-gray-700">{loadError || "Run an analysis first. The assistant answers questions about your report."}</p>
-        <Link href="/step-1" className="mt-5 inline-block bg-[#8b2500] hover:bg-[#6d1d00] text-white font-semibold px-5 py-3">
+        <Link href="/start" className="mt-5 inline-block bg-[#8b2500] hover:bg-[#6d1d00] text-white font-semibold px-5 py-3">
           Start an analysis
         </Link>
       </div>

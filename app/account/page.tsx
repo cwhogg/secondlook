@@ -94,7 +94,7 @@ export default function AccountPage() {
                   ? "Your answers are saved. Pick up where you left off and run the analysis."
                   : "Start an analysis and the report will be saved here when it is ready."}
               </p>
-              <Link href="/step-1" className="mt-4 inline-block bg-[#8b2500] hover:bg-[#6d1d00] text-white font-semibold px-5 py-3">
+              <Link href="/start" className="mt-4 inline-block bg-[#8b2500] hover:bg-[#6d1d00] text-white font-semibold px-5 py-3">
                 {account.intake ? "Continue my analysis" : "Start an analysis"}
               </Link>
             </div>

@@ -100,7 +100,7 @@ export function MarketingPage({
               <span className="text-[#8b2500]">Look</span>
             </Link>
             <Link
-              href="/step-1"
+              href="/start"
               className="inline-flex items-center gap-2 font-sans text-[0.7rem] sm:text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-white bg-[#8b2500] px-4 sm:px-5 py-2 sm:py-2.5 hover:bg-[#6d1d00] transition-colors"
             >
               <Sparkles className="h-3.5 w-3.5" />
@@ -168,7 +168,7 @@ export function MarketingPage({
                   not diagnose: it gives you and your doctor something specific to discuss and test.
                 </p>
                 <Link
-                  href="/step-1"
+                  href="/start"
                   className="inline-flex items-center gap-2 font-sans text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-white bg-[#8b2500] px-5 py-3 hover:bg-[#6d1d00] transition-colors"
                 >
                   Start my case

@@ -102,7 +102,7 @@ STRUCTURE (do NOT include an H1 — the title is separate; do NOT include frontm
 4. In every section, the first sentence answers the heading directly. Name the disease at the start of each section instead of "it", and never write "as mentioned above" or "see below": a reader may see only that one section.
 5. A table cell holds a short phrase, not a paragraph. Put nothing in a table that is not in the fact sheet.
 
-Then a short closing line inviting the reader to run their symptoms through SecondLook: link to ${SITE}/step-1 as "start a free symptom analysis". End with a one-line disclaimer: this article is educational, not medical advice.
+Then a short closing line inviting the reader to run their symptoms through SecondLook: link to ${SITE}/start as "start a free symptom analysis". End with a one-line disclaimer: this article is educational, not medical advice.
 
 SEO: the title and body should naturally include how patients search ("<disease> symptoms", "is it <disease>", "<disease> misdiagnosis", "<disease> diagnosis") and how they ask an assistant ("what could cause <the main symptoms together>", "why are my tests normal"). Target ~1,300–1,900 words.
 

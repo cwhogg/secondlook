@@ -31,6 +31,9 @@ function shouldHide(pathname: string | null): boolean {
   // for the /admin surface. Keep the logic explicit so the hide rule
   // stays legible.
   if (pathname.startsWith("/admin")) return true
+  // The interview has a footer fixed to the bottom of every screen, which
+  // the pill would sit on top of.
+  if (pathname === "/start") return true
   return false
 }
 

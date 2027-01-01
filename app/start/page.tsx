@@ -34,7 +34,7 @@ import { redFlagForAnswer } from "@/lib/interview/red-flags"
 import { distinctWants, MAX_ROUNDS } from "@/lib/interview/rules"
 import type { RedFlagCategory } from "@/lib/interview/types"
 import { AddDocumentsSheet, DocumentList, DocumentUploader, DocumentsAsk, DOCUMENT_KINDS } from "@/components/interview/documents"
-import { btn, btnGhost, FooterButton, InterviewShell, PanelStrip, QuestionCard, RoundDots, RoundWait, specialistByline, UrgentCard, type GivenAnswer, type SpecialistState } from "@/components/interview/parts"
+import { btn, btnGhost, CardLabel, FooterButton, InterviewShell, PanelStrip, QuestionCard, RoundDots, RoundWait, specialistByline, UrgentCard, type GivenAnswer, type SpecialistState } from "@/components/interview/parts"
 
 const ONSET: [string, string][] = [
   ["less-1-month", "Less than a month ago"],
@@ -310,7 +310,7 @@ export default function StartPage() {
             maxLength={100_000}
             value={story}
             onChange={(e) => setStory(e.target.value)}
-            placeholder="Over the last 8 months I’ve had worsening fatigue, muscle weakness and dizziness…"
+            placeholder="I’ve been exhausted for months and my legs feel weak. I get dizzy when I stand up, and my tests keep coming back normal…"
             className="block w-full resize-none border-0 bg-transparent px-4 pb-3 pt-1.5 font-serif-body text-[17px] leading-relaxed text-[#1a1a1a] placeholder:text-[#94897b] focus:outline-none focus:ring-0"
           />
           <div className="border-t border-[#d4c5b0] bg-[#faf6f0] p-2.5">
@@ -418,7 +418,8 @@ export default function StartPage() {
   if (iv.phase === "opening") {
     const list = openingList(iv)
     const key = list[Math.min(iv.index, list.length - 1)]
-    const label = `While your AI specialists review your case · ${iv.index + 1} of ${list.length}`
+    const label = "First, a few questions"
+    const count = `${iv.index + 1} of ${list.length}`
     const limits = AGE_LIMITS[ageUnit]
     const ageOk = /^\d+$/.test(age) && Number(age) >= limits.min && Number(age) <= limits.max
     return (
@@ -428,7 +429,7 @@ export default function StartPage() {
         <PanelStrip panel={iv.panel} reviewing={iv.panel.length === 5} />
         {key === "agesex" && (
           <section className="border border-[#d4c5b0] border-t-2 border-t-[#8b2500] bg-white px-4 py-4 sm:px-5">
-            <p className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#8b2500]">{label}</p>
+            <CardLabel aside={count}>{label}</CardLabel>
             <h1 className="mb-4 font-serif-body text-[1.2rem] leading-snug text-[#1a1a1a] sm:text-[1.3rem]">How old are you, and what sex were you at birth?</h1>
             <div className="mb-3 flex gap-2">
               <input
@@ -470,6 +471,7 @@ export default function StartPage() {
           <QuestionCard
             key="onset"
             label={label}
+            count={count}
             question={{ text: "When did this begin?", why: "", kind: "choice", options: ONSET.map(([, l]) => l) }}
             previous={iv.openingAnswers.onset ? { value: "choice", choice: ONSET.find(([id]) => id === iv.openingAnswers.onset)?.[1] } : undefined}
             onAnswer={(a) => answerOpening("onset", { onset: ONSET.find(([, l]) => l === a.choice)?.[0] })}
@@ -479,6 +481,7 @@ export default function StartPage() {
           <QuestionCard
             key="affect"
             label={label}
+            count={count}
             question={{ text: "How much is it affecting your daily life?", why: "", kind: "choice", options: AFFECT }}
             previous={typeof iv.openingAnswers.affect === "number" ? { value: "choice", choice: AFFECT[iv.openingAnswers.affect] } : undefined}
             onAnswer={(a) => answerOpening("affect", { affect: a.choice ? Math.max(0, AFFECT.indexOf(a.choice)) : undefined })}
@@ -488,6 +491,7 @@ export default function StartPage() {
           <QuestionCard
             key="tailored"
             label={label}
+            count={count}
             question={{ text: iv.tailored.question, why: "", kind: "choice", options: iv.tailored.options }}
             onAnswer={(a) => answerOpening("tailored", { tailored: { question: iv.tailored!.question, answer: [a.choice, a.text].filter(Boolean).join(". ") || "Not sure" } })}
           />

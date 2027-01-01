@@ -128,7 +128,7 @@ export function HeroStoryBox() {
           maxLength={PRIMARY_CONCERN_MAX}
           value={story}
           onChange={(e) => setStory(e.target.value)}
-          placeholder="Over the last 8 months I’ve had worsening fatigue, muscle weakness and episodes of dizziness…"
+          placeholder="I’ve been exhausted for months and my legs feel weak. I get dizzy when I stand up, and my tests keep coming back normal…"
           className="block w-full resize-none border-0 bg-transparent px-4 pt-2 pb-3 font-serif-body text-base sm:text-[17px] leading-[1.55] text-[#1a1a1a] placeholder:text-[#94897b] focus:outline-none focus:ring-0"
         />
         <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 px-2.5 sm:pl-4 py-2.5 border-t border-[#d4c5b0] bg-[#faf6f0]">

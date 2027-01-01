@@ -81,17 +81,28 @@ export function FooterButton({ primary, children, ...rest }: React.ButtonHTMLAtt
   )
 }
 
+/**
+ * The small heading at the top of a card, with an optional note on the right
+ * (a count or a status). The note never wraps and never squeezes the heading;
+ * a heading too long for one line breaks into even lines.
+ */
+export function CardLabel({ as: Tag = "p", children, aside }: { as?: "p" | "h2"; children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <div className="mb-2 flex items-baseline justify-between gap-3">
+      <Tag className="min-w-0 font-sans text-[11px] font-semibold uppercase leading-[1.45] tracking-[0.07em] text-[#8b2500] [text-wrap:balance]">{children}</Tag>
+      {aside && <span className="shrink-0 whitespace-nowrap font-sans text-xs leading-[1.45] text-[#5a5a5a]">{aside}</span>}
+    </div>
+  )
+}
+
 /** The panel as it forms: names appear as the specialists are chosen. */
 export function PanelStrip({ panel, reviewing }: { panel: PanelMember[]; reviewing: boolean }) {
   const chosen = panel.length === 5
   return (
     <section className="border border-[#d4c5b0] bg-white px-4 py-3.5" aria-live="polite">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 className="font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#8b2500]">
-          {!chosen ? "Choosing your AI specialists" : reviewing ? "Your AI specialists are reviewing your case" : "Your AI specialists"}
-        </h2>
-        <span className="font-sans text-xs text-[#5a5a5a]">5 of 15</span>
-      </div>
+      <CardLabel as="h2" aside={!chosen ? "Choosing 5 of 15" : reviewing ? "Reviewing your case" : "5 of 15 specialties"}>
+        Your AI specialists
+      </CardLabel>
       <ul className="flex flex-wrap gap-1.5">
         {chosen
           ? panel.map((p) => (
@@ -122,12 +133,15 @@ export interface GivenAnswer {
 /** One question: who asked it, the question, one-tap answers, room to say more, and why it is asked. */
 export function QuestionCard({
   label,
+  count,
   question,
   previous,
   onAnswer,
 }: {
   /** "From your AI neurologist", or the opening-question label. */
   label: string
+  /** "2 of 4", shown on the right of the label. */
+  count?: string
   question: Pick<InterviewQuestion, "text" | "why" | "kind" | "options">
   previous?: GivenAnswer
   onAnswer: (a: GivenAnswer) => void
@@ -136,7 +150,7 @@ export function QuestionCard({
   const extra = text.trim() || undefined
   return (
     <section className="border border-[#d4c5b0] border-t-2 border-t-[#8b2500] bg-white px-4 py-4 sm:px-5">
-      <p className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-[0.07em] text-[#8b2500]">{label}</p>
+      <CardLabel aside={count}>{label}</CardLabel>
       <h1 className="mb-4 font-serif-body text-[1.2rem] leading-snug text-[#1a1a1a] sm:text-[1.3rem]">{question.text}</h1>
 
       {question.kind === "yes_no" && (

@@ -429,7 +429,7 @@ export default function HomePage() {
             </h1>
 
             <p className="font-serif-body text-base sm:text-lg leading-[1.6] sm:leading-[1.75] text-[#5a5a5a] mb-6 sm:mb-8 max-w-[520px]">
-              Write it the way you would tell a friend. Our AI specialists will review your story, ask the right next questions, then rank the rare and complex conditions that fit and name the test that would settle each one.
+              Write it the way you would tell a friend. Our AI specialists will review your story, ask the right next questions, then rank the rare and complex conditions that fit your story. They will also tell you the best next test and answer your questions about every detail.
             </p>
 
             <HeroStoryBox />
@@ -565,7 +565,7 @@ export default function HomePage() {
           <SectionHead
             kicker="How SecondLook compares"
             title="Already asked ChatGPT or Claude?"
-            lede="A chatbot gives one answer from one model. SecondLook is a diagnostic pipeline built for rare disease."
+            lede="A general AI assistant answers from one model, in one pass. SecondLook has five AI specialists review your case separately, checks each possibility against published diagnostic criteria, and has a separate AI challenge the result."
           />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 sm:mb-8">
             {[

@@ -429,7 +429,7 @@ export default function HomePage() {
             </h1>
 
             <p className="font-serif-body text-base sm:text-lg leading-[1.6] sm:leading-[1.75] text-[#5a5a5a] mb-6 sm:mb-8 max-w-[520px]">
-              Write it the way you would tell a friend. They review your story, rank the rare and complex conditions that fit, name the test that would settle each one, and stay on your case to answer your questions.
+              Write it the way you would tell a friend. Our AI specialists will review your story, ask the right next questions, then rank the rare and complex conditions that fit and name the test that would settle each one.
             </p>
 
             <HeroStoryBox />

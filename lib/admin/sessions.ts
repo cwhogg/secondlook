@@ -41,12 +41,14 @@ export type StepIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export const STEP_LABELS: Record<StepIndex, string> = {
   0: 'Homepage',
-  1: 'Step 1 — Basics',
-  2: 'Step 2 — Your history',
-  3: 'Step 3 — Labs',
-  4: 'Step 4 — Photos',
-  5: 'Step 5 — Review',
-  6: 'Step 6 — Consent',
+  // The interview (app/start), since 2026-12-31. Days before that used the
+  // five-step form: 1 basics, 2 history, 3 documents, 4 review, 5 consent.
+  1: 'Opening questions',
+  2: 'Questions from the AI specialists',
+  3: 'Documents',
+  4: 'What we understood',
+  5: 'Consent given',
+  6: 'Analysis started',
   7: 'Analysis running',
   8: 'Report delivered',
 };

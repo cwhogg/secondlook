@@ -68,6 +68,10 @@ export interface TestFeedback {
  */
 export interface RealFeedback {
   mode: 'real';
+  /** The inline "Was this useful?" question on the results screen. */
+  useful?: 'yes' | 'somewhat' | 'no';
+  /** Where it was asked, e.g. "results". Absent on the older pop-up survey. */
+  source?: string;
   usefulnessRating?: number; // 1-5 likert
   learnedSomething?: 'yes' | 'no';
   whatLearned?: string;

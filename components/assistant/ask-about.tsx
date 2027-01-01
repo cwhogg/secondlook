@@ -43,10 +43,10 @@ export function AssistantStrip() {
       <div className="flex items-start gap-3 min-w-0 flex-1">
         <MessageCircleQuestion className="h-5 w-5 text-[#8b2500] shrink-0 mt-0.5" aria-hidden="true" />
         <div className="min-w-0">
-          <p className="font-serif text-lg text-gray-900 leading-snug">Questions about this report?</p>
+          <p className="font-serif text-lg text-gray-900 leading-snug">Ask your AI specialists</p>
           <p className="text-sm text-gray-700">
-            Ask the SecondLook assistant. It answers from your report and from named sources it looks up, and says so
-            when something is not established.
+            The SecondLook assistant has everything your AI specialists found. It answers from your report and from
+            named sources it looks up, and says so when something is not established.
           </p>
         </div>
       </div>

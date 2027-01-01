@@ -22,7 +22,14 @@ const RETIRED_POSTS = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   async redirects() {
-    return RETIRED_POSTS.map((slug) => ({ source: `/blog/${slug}`, destination: "/blog", permanent: true }))
+    return [
+      ...RETIRED_POSTS.map((slug) => ({ source: `/blog/${slug}`, destination: "/blog", permanent: true })),
+      // The five-step form was replaced by the interview (app/start) on the
+      // owner's decision, 2026-12-31. Its pages are kept in the repository
+      // but no longer reachable: every address, and every old link to one,
+      // opens the interview. Not permanent, so the form can be brought back.
+      ...["/step-1", "/step-2", "/step-3", "/step-4", "/step-5"].map((source) => ({ source, destination: "/start", permanent: false })),
+    ]
   },
   images: {
     unoptimized: false,

@@ -104,7 +104,7 @@ export function MarketingPage({
               className="inline-flex items-center gap-2 font-sans text-[0.7rem] sm:text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-white bg-[#8b2500] px-4 sm:px-5 py-2 sm:py-2.5 hover:bg-[#6d1d00] transition-colors"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Get Your Analysis</span>
+              <span className="hidden sm:inline">Start my case</span>
               <span className="sm:hidden">Start</span>
             </Link>
           </div>
@@ -171,7 +171,7 @@ export function MarketingPage({
                   href="/step-1"
                   className="inline-flex items-center gap-2 font-sans text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-white bg-[#8b2500] px-5 py-3 hover:bg-[#6d1d00] transition-colors"
                 >
-                  Get your analysis
+                  Start my case
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>

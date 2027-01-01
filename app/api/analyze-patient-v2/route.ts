@@ -260,6 +260,10 @@ export async function POST(request: NextRequest) {
           id: requestId,
           createdAt: startedAtIso,
           ip: extractIp(request.headers),
+          // A benchmark batch, or a copy of the site that is not the live one
+          // (a developer's machine, a preview build): kept out of the admin
+          // list and the owner's figures. See isTestRun.
+          ...(cohortBypass || process.env.VERCEL_ENV !== 'production' ? { test: true } : {}),
           userAgent: request.headers.get('user-agent'),
           client: extractRequestInfo(request.headers, visitSource),
           durationMs: Date.now() - startTime,

@@ -9,6 +9,14 @@ const LOCAL_KEYS = [
   "step3Data",
   "step4Data",
   "mappedSymptoms",
+  // The interview that led to the last report, and what was added or read
+  // for it. Left behind, the added notes joined the next case.
+  "sl_interview",
+  "sl_interview_unknown",
+  "step5Data",
+  "step6Data",
+  "step5PreviewParse",
+  "sl_pending_run",
   // Pointer to the last delivered report (lib/results/last-run.ts). Starting
   // over is the visitor's way of discarding it from this browser.
   "sl_last_run",
@@ -29,6 +37,7 @@ const SESSION_KEYS = [
   "pendingAnalysisRequestId",
   "pendingAnalysisStartedAt",
   "feedbackShown",
+  "sl_from_interview",
 ] as const
 
 export function clearAnalysisCache(): void {
@@ -45,7 +54,7 @@ interface RouterLike {
   push: (path: string) => void
 }
 
-export function startNewAnalysis(router: RouterLike, target: string = "/step-1"): void {
+export function startNewAnalysis(router: RouterLike, target: string = "/start"): void {
   clearAnalysisCache()
   router.push(target)
 }

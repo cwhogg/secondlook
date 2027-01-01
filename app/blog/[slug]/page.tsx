@@ -188,7 +188,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
             href="/step-1"
             className="bg-[#8b2500] hover:bg-[#6d1d00] text-white px-5 py-2.5 rounded-none text-sm font-semibold hover:shadow-md transition-all"
           >
-            Start Analysis
+            Start my case
           </Link>
         </div>
       </nav>

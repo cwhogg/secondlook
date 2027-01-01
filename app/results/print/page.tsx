@@ -168,8 +168,12 @@ export default function PrintReportPage() {
     if (sessionStorage.getItem("feedbackShown") === "1") return
     if (/HeadlessChrome|Puppeteer/i.test(navigator.userAgent || "")) return
 
+    // Visitors are no longer interrupted here: they are asked one question in
+    // the page on the first results screen (components/useful-question.tsx).
+    // The survey still opens for a test patient.
     const groundTruthRaw = sessionStorage.getItem("testUserGroundTruth")
-    setFeedbackMode(groundTruthRaw ? "test" : "real")
+    if (!groundTruthRaw) return
+    setFeedbackMode("test")
 
     const timer = window.setTimeout(() => {
       setShowFeedback(true)

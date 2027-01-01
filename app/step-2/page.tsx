@@ -11,6 +11,7 @@ import { TimelineSelector } from "@/components/timeline-selector"
 import { SeveritySlider } from "@/components/severity-slider"
 import { ArrowRight, ArrowLeft, CheckCircle, AlertTriangle } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { PRIMARY_CONCERN_MAX } from "@/lib/intake/hero-story"
 
 // Maximum length for the primary-concern field after merging uploaded
 // documents. 10k chars (the prior typed-input cap) was arbitrarily low and
@@ -21,7 +22,9 @@ import { cn } from "@/lib/utils"
 // without obvious diagnostic upside; at that point a summarize-then-pass
 // preprocessing step is the right architecture. See conversation
 // 2026-06-23 for the cost/benefit analysis.
-const PRIMARY_CONCERN_MAX = 100_000
+// The limit itself lives in lib/intake/hero-story.ts, shared with the homepage
+// story box.
+
 // Minimum chars in the concern narrative before we let the user continue.
 // parse-symptoms enforces 10 server-side; 40 here matches the shortest
 // meaningful clinical vignette that still gives the model something to

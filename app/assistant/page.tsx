@@ -252,7 +252,8 @@ function AssistantInner() {
     } catch {
       /* storage unavailable */
     }
-    router.push(complete ? "/step-4" : "/step-1")
+    // The fuller history is checked on "What we understood" before anything runs.
+    router.push(complete ? "/start/review" : "/start")
   }
 
   async function openReport(path: string) {

@@ -42,14 +42,15 @@ const SECTIONS: PageSection[] = [
     id: "what-you-enter",
     question: "What do I need to enter?",
     answer:
-      "Your age and sex, and your history in your own words or as an uploaded document: what the symptoms are, when they started and how severe they are. Lab reports, photos and PDFs are optional. Before anything runs, SecondLook shows you the symptoms it read from your account so you can correct them.",
+      "A sentence or two about what has been happening, and your age and sex. Five AI specialists, chosen for your case, then ask you about ten questions, most of them answered with one tap. Documents such as lab reports, letters and medical records are optional and can be added at any point. Before anything runs, SecondLook shows you what it understood, in medical terms, so you can correct it.",
     body: (
       <Bullets
         items={[
           "You do not need medical vocabulary. Plain description works; the tool maps it to medical terms and shows you the result.",
           "What you say you do not have matters too. Findings you report as absent are kept and used.",
           "More detail gives a better result: the order things happened in, tests already done and what they showed, and family history.",
-          "If your history could only be read into a few symptoms, or it includes a test report whose results could not be read, the review screen says so and asks you to add them. You can still submit as it is.",
+          "Each question says which AI specialist asked it and why. If you are not sure of an answer, say so: it is recorded as unknown, not as a no.",
+          "If an answer suggests you may need urgent care, SecondLook says so at once instead of waiting for the report.",
         ]}
       />
     ),
@@ -67,12 +68,12 @@ const SECTIONS: PageSection[] = [
             text: "Symptoms, test results and the things you said you do not have are extracted and mapped to standard medical terms.",
           },
           {
-            title: "Five specialists are chosen from 15 possible specialties",
+            title: "Five AI specialists are chosen from 15 possible specialties",
             text: "A geneticist and a general internist review every case. The other three are the specialties, out of the 15, that best match your symptoms. Each reviews the case on its own and proposes conditions with its reasons. The 15 specialties are neurology, rheumatology, cardiology, immunology, endocrinology, gastroenterology, genetics, hematology, psychiatry, oncology, pulmonology, nephrology, ophthalmology, dermatology and general internal medicine.",
           },
           {
-            title: "Each specialist works from its own field’s references",
-            text: "A specialist is given the passages from its specialty’s reference library that match your case: published diagnostic criteria, the usual ways of telling similar conditions apart, clinical scores, and what a test does and does not show. Before it answers it can also look up a disease profile, search its library again, or search the medical literature. The general internist reviews without any of this, so one opinion on the panel is independent of it.",
+            title: "Each AI specialist works from its own field’s references",
+            text: "An AI specialist is given the passages from its specialty’s reference library that match your case: published diagnostic criteria, the usual ways of telling similar conditions apart, clinical scores, and what a test does and does not show. Before it answers it can also look up a disease profile, search its library again, or search the medical literature. The general internist reviews without any of this, so one opinion on the panel is independent of it.",
           },
           {
             title: "Candidates are scored against diagnostic criteria",
@@ -106,12 +107,12 @@ const SECTIONS: PageSection[] = [
             "There are 14 libraries, one for each specialty except general internal medicine. Together they hold more than 1,900 entries, made of nearly 16,000 statements taken from more than 800 published sources: guidelines, diagnostic-criteria papers and review articles indexed in PubMed.",
             "An entry is one of four kinds: diagnostic criteria or a guideline, a pathway for telling similar conditions apart, a validated questionnaire or clinical score, or a reference for what a test shows and when it is useful.",
             "Every statement is stored with the exact passage of the source that supports it. Before a statement is used, code confirms that the passage appears word for word in the source and that every number in the statement is in that passage. Two AI models from different companies then read it against the source independently. A statement either one rejects is rewritten once from the source and checked again; if it is still rejected, it is left out.",
-            "While reviewing your case a specialist can also look up any of the more than 9,000 disease profiles by name, gene or catalogue number, and search PubMed and other public medical references. These searches carry short medical terms only, never your account of your symptoms.",
+            "While reviewing your case an AI specialist can also look up any of the more than 9,000 disease profiles by name, gene or catalogue number, and search PubMed and other public medical references. These searches carry short medical terms only, never your account of your symptoms.",
             "The general internist has no library and no lookups, by design. It is the panel’s independent view, formed without the material the other four work from.",
           ]}
         />
         <p>
-          The libraries shape how the specialists reason about your case. They are not quoted in your report: the statements about
+          The libraries shape how the AI specialists reason about your case. They are not quoted in your report: the statements about
           published sources that you do see are looked up and checked separately, as described above. How the libraries were built,
           and their limits, are on the <TextLink href="/methodology#specialist-libraries">methodology page</TextLink>.
         </p>

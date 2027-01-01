@@ -20,6 +20,9 @@ const testSchema = z.object({
 
 const realSchema = z.object({
   mode: z.literal('real'),
+  // The one inline question on the results screen (components/useful-question.tsx).
+  useful: z.enum(['yes', 'somewhat', 'no']).optional(),
+  source: z.string().max(40).optional(),
   usefulnessRating: z.number().min(1).max(5).optional(),
   learnedSomething: z.enum(['yes', 'no']).optional(),
   whatLearned: z.string().max(5000).optional(),
@@ -40,10 +43,12 @@ const generalSchema = z.object({
 const bodySchema = z.object({
   payload: z.discriminatedUnion('mode', [testSchema, realSchema, generalSchema]),
   analysisRequestId: z.string().max(100).nullable().optional(),
+  // Sent when the same visitor adds to feedback they have just given (the
+  // "tell us why" box after a tap): the record is replaced, not duplicated.
+  feedbackId: z.string().regex(/^fb_\d{10,}_[a-z0-9]{5,9}$/).optional(),
 });
 
 export async function POST(request: NextRequest) {
-  const id = `fb_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   let body: unknown;
   try {
     body = await request.json();
@@ -60,6 +65,7 @@ export async function POST(request: NextRequest) {
       { status: 400, headers: { 'Content-Type': 'application/json' } },
     );
   }
+  const id = parsed.data.feedbackId ?? `fb_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   const ok = await saveFeedback({
     id,
     createdAt: new Date().toISOString(),

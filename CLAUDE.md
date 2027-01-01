@@ -26,12 +26,10 @@ Pre-v17 rule for reference: "Never mix providers" — formally relaxed by user d
 
 ```
 app/
-  page.tsx                    # Homepage
-  step-1/page.tsx             # Basics — age (years, or months/weeks under 1) + biological sex
-  step-2/page.tsx             # Your history — narrative or document upload + onset + severity
-  step-3/page.tsx             # Documents — labs, photos, PDFs (optional)
-  step-4/page.tsx             # Review — extracted symptoms, optional clarifications, integrative opt-in
-  step-5/page.tsx             # Submit — consent
+  page.tsx                    # Homepage. The hero is a story box (components/marketing/hero-story-box.tsx) that starts the interview, beside a short film of an example case (components/marketing/hero-video.tsx)
+  start/page.tsx              # The interview intake (see "Interview intake" below)
+  start/review/page.tsx       # "What we understood": coded findings, corrections, the full consent, then /analysis
+  step-1 … step-5/            # The old five-step form. Unreachable since 2026-12-31: next.config.mjs forwards each address to /start. Kept in case the form is brought back
   analysis/page.tsx           # Waiting screen; reuses the Review parse; resumes an in-flight run
   results/analysis/page.tsx   # Ranked diagnoses (+ common-explanations block when the gate passes)
   results/refine/page.tsx     # 1–5 yes/no clarifying questions → re-rank
@@ -131,6 +129,31 @@ Two rules that must hold:
 - **Never show the review's numbers to visitors.** The card says in words that a common condition is more likely; do not add percentages.
 
 Measured 2026-12-05 on 44 benchmark cases with known rare answers, two reviews each: a block would have shown in 0 of 86 reviews. The other direction (cases whose answer really is common) has one test case only.
+
+## Interview intake (replaced the five-step form on 2026-12-31; not yet evaluated)
+
+A visitor writes a sentence or two, answers a few instant questions while five AI specialists are chosen, then answers up to two rounds of five questions written by those specialists. Documents are optional at any point and asked for once at the end. Everything said is then written up as one history and handed to the existing intake keys, so **the analysis is unchanged**. Plan and the owner's decisions: `docs/interview-build-plan.html`; choices made during the build: `docs/interview-build-decisions.md`.
+
+- **Code**: `lib/interview/` (types, `red-flags`, `rules`, `compile`, `labels`, `store`, `agents`, `engine`, `http`, `client`; tests in `interview.test.ts`), routes under `app/api/interview/`, screens in `app/start/` and `components/interview/`, admin view at `/admin/interviews`.
+- **Flow**: `start` (records the first, light agreement; no model call) → `[id]/panel` (first read with a fast model, then the existing `TriageAgent` as it is → five specialists) → `[id]/round` (server-sent events; each specialist takes one turn in parallel, a selector keeps five questions) → `[id]/answer` → `[id]/finish` (writes the history; returns values for `step1Data`…`step5Data`) → `/start/review` (existing `/api/parse-symptoms` and `/api/umls-search`, unchanged) → `/analysis`.
+- **Why a written history**: `/api/analyze-patient-v2` drops `confirmedFindings`, and triage and the specialists never read it. An answer counts only if it is in `chiefComplaint.description`, so each yes/no question carries a first-person sentence for "yes" and for "no" and those go into the history. Making confirmed findings work is a noted future fix and needs a benchmark run.
+- **The interview specialists are not the analysis specialists.** `InterviewSpecialistAgent` (`lib/interview/agents.ts`) has its own brief on the same specialty references: what it is considering, up to three questions, a document it would like, whether it has enough. No look-ups. `lib/agents/specialist-v17.ts` is untouched.
+- **Rules**: at most two rounds of five; a second round runs unless most specialists say they have enough; "Show my result now" ends it at any point (`lib/interview/rules.ts`).
+- **Urgent signs** (`lib/interview/red-flags.ts`): six fixed categories with fixed advice, triggered by a tagged question answered "yes" or by fixed patterns in typed text; each shown once. No model writes the advice.
+- **Consent is in two stages** (owner, 2026-12-31): a line under the first box ("By pressing Start my case, or adding documents, you agree…", recorded with method `button`), then the existing tick-box consent on `/start/review` before the analysis.
+- **What the browser is told**: the questions kept, each specialist's state, and its leading possibilities (switch: `INTERVIEW_POSSIBILITIES=off`). A specialist's full reply stays in the record.
+- **Storage**: `iv:<id>` for 90 days including abandoned interviews; `ivdev:<id>` for one day outside production. Limits: 8 starts per address per hour; 4 panel choices and 4 rounds per interview per hour.
+- **Measured 2026-12-31 on three made-up patients**: panel choice 6–16 s, each round 9–12 s, about 22k tokens per round. `scripts/interview-sim/run.mjs` replays this against a dev server (spends a few cents).
+- **Not measured**: whether a history gathered by interview gives the analysis as good a start as a full written one. The published accuracy figures describe the analysis given full case descriptions.
+- **Copy rules** (owner): always "AI specialists" / "your AI neurologist"; plain and professional; "you can leave this page", never "close"; every state shown on a waiting screen is a real one.
+
+### Analysis waiting screen
+
+`components/analysis-progress.tsx` (replaced `analysis-loading.tsx`, which is left unused). Built only from the progress the analysis reports: stages in plain words, each AI specialist's state and how many references it checked, its leading possibilities when it finishes, the ranking while a separate AI double-checks it, and whole-minute time left from `lib/results/stage-timing.ts` (medians measured from 40 runs). Two reporting-only additions in `lib/pipeline/orchestrator.ts` feed it: `top` on `specialist-done` and the ranking on the double-check's `synthesis` message. Possibilities are labelled as not a diagnosis. Nothing is asked of the visitor during the wait.
+
+### Test runs in admin
+
+`isTestRun` (`lib/admin/prod-runs.ts`): a run saved by a benchmark batch or a non-production copy of the site (`test: true`), from this computer's own address, or from an address in `EXCLUDED_IPS`. Test runs are left out of `/admin/runs` (a link shows them) and of the `/api/export` figures.
 
 ## Accounts (optional login)
 

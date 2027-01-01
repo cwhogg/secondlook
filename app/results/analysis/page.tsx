@@ -1,5 +1,6 @@
 "use client"
 
+import { UsefulQuestion } from "@/components/useful-question"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -515,6 +516,9 @@ export default function AnalysisResultsPage() {
             )
           })}
         </div>
+
+        {/* One question, in the page: never a pop-up. */}
+        <UsefulQuestion requestId={clinicalRequestId} />
 
         {/* Integrative-medicine perspective (opt-in, complementary — never gates clinical) */}
         {clinicalRequestId && (

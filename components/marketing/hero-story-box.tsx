@@ -107,7 +107,7 @@ export function HeroStoryBox() {
 
   return (
     <div className="max-w-[560px]">
-      <p id="hero-story-hint" className="mb-2.5 font-sans text-[15px] font-semibold leading-snug text-[#1a1a1a] sm:text-base">
+      <p id="hero-story-hint" className="mb-2 font-sans text-[15px] font-semibold leading-snug text-[#1a1a1a] sm:text-base">
         A sentence or two is enough to start.
       </p>
       <form
@@ -127,7 +127,7 @@ export function HeroStoryBox() {
           id="hero-story"
           aria-describedby="hero-story-hint"
           ref={box}
-          rows={4}
+          rows={3}
           maxLength={PRIMARY_CONCERN_MAX}
           value={story}
           onChange={(e) => setStory(e.target.value)}

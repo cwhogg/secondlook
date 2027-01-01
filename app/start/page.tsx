@@ -31,7 +31,7 @@ import {
   type RoundEvent,
 } from "@/lib/interview/client"
 import { redFlagForAnswer } from "@/lib/interview/red-flags"
-import { distinctWants, MAX_ROUNDS } from "@/lib/interview/rules"
+import { distinctWants, ROUND_CEILING } from "@/lib/interview/rules"
 import type { RedFlagCategory } from "@/lib/interview/types"
 import { AddDocumentsSheet, DocumentList, DocumentUploader, DocumentsAsk, DOCUMENT_KINDS } from "@/components/interview/documents"
 import { btn, btnGhost, CardLabel, FooterButton, InterviewShell, PanelStrip, QuestionCard, RoundDots, RoundWait, specialistByline, UrgentCard, type GivenAnswer, type SpecialistState } from "@/components/interview/parts"
@@ -206,7 +206,8 @@ export default function StartPage() {
     update((p) => {
       const current = p.rounds.find((r) => r.round === p.round)
       if (current && p.index + 1 < current.questions.length) return { ...p, index: p.index + 1 }
-      if (current?.moreRounds && p.round < MAX_ROUNDS) return { ...p, phase: "wait", round: p.round + 1, index: 0 }
+      // Whether another round follows is the server's decision (moreRounds); the ceiling is only a guard.
+      if (current?.moreRounds && p.round < ROUND_CEILING) return { ...p, phase: "wait", round: p.round + 1, index: 0 }
       return { ...p, phase: "documents" }
     })
     const v = ref.current

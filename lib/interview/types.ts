@@ -36,6 +36,16 @@ export interface InterviewQuestion {
   redFlag?: RedFlagCategory | null;
   /** What the answer would separate. For the record and the selector; never shown. */
   separates?: string;
+  // The four below are set only under the "v2" question rules (lib/interview/rules.ts).
+  // They are for the record and for choosing questions, and are never shown.
+  /** rule_in: a yes makes the target much more likely. rule_out: an answer makes it unlikely. confirm: settles a contradiction or a "not sure". */
+  aim?: 'rule_in' | 'rule_out' | 'narrow' | 'confirm';
+  /** The one condition the question is mainly about. */
+  target?: string;
+  /** Whether that condition is rare or easily missed. */
+  rare?: boolean;
+  /** The single fact asked about, in a few plain words; two questions about one fact share it. */
+  topic?: string;
 }
 
 export interface InterviewAnswer {
@@ -132,6 +142,8 @@ export interface InterviewRecord {
   agreement: { version: string; at: string };
   /** How the visitor came in. */
   door: 'story' | 'documents';
+  /** Which question rules this interview runs under, fixed at the start. Absent means 'v1'. */
+  mode?: 'v1' | 'v2';
   opening: string;
   openingAnswers: OpeningAnswers;
   documents: InterviewDocument[];
@@ -166,7 +178,7 @@ export interface PublicSpecialist {
 /** What the browser is told when a round is ready. */
 export interface PublicRound {
   round: number;
-  questions: Omit<InterviewQuestion, 'separates'>[];
+  questions: Omit<InterviewQuestion, 'separates' | 'aim' | 'target' | 'rare' | 'topic'>[];
   specialists: PublicSpecialist[];
   /** Documents the specialists said would help most. */
   wants: string[];

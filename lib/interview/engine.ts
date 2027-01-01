@@ -16,14 +16,30 @@ import { rerankCandidatesForSpecialty } from '../agents/specialty-reference/kb-r
 import { SPECIALIST_TYPES, type SpecialistType } from '../agents/types';
 import { composeAge } from '../age';
 import type { DiseaseMatch, PatientCase } from '../types';
-import { FirstReadAgent, InterviewSpecialistAgent, QuestionSelectorAgent } from './agents';
+import { FirstReadAgent, InterviewSpecialistAgent, QuestionSelectorAgent, QuestionSelectorAgentV2 } from './agents';
 import { compileInterview, type CompiledInterview } from './compile';
 import { aiSpecialistName, panelMember, specialistLabel } from './labels';
-import { anotherRound, distinctWants, MAX_ROUNDS, pickQuestions, QUESTIONS_PER_ROUND } from './rules';
+import { anotherRound, closingRoundNeeded, distinctWants, pickQuestions, pickQuestionsV2, questionsFor, roundsFor, type QuestionMode } from './rules';
 import type { InterviewAnswer, InterviewQuestion, InterviewRecord, InterviewRound, PanelMember, PublicRound, SpecialistTurn } from './types';
 
 /** Showing each specialist's leading possibilities between rounds. On unless switched off. */
 export const showPossibilities = () => process.env.INTERVIEW_POSSIBILITIES !== 'off';
+
+/**
+ * Which question rules a new interview gets (lib/interview/rules.ts).
+ * INTERVIEW_QUESTIONS: unset or anything else = v1 for everyone; "v2" = v2 for
+ * everyone; "split" = half and half, chosen at random per interview, so the
+ * two can be compared on real visitors. Outside production a caller may ask
+ * for one by name (the simulator does).
+ */
+export function chooseMode(requested?: QuestionMode): QuestionMode {
+  if (requested && process.env.VERCEL_ENV !== 'production') return requested;
+  const setting = process.env.INTERVIEW_QUESTIONS;
+  if (setting === 'v2') return 'v2';
+  if (setting === 'split') return Math.random() < 0.5 ? 'v2' : 'v1';
+  return 'v1';
+}
+export const modeOf = (record: InterviewRecord): QuestionMode => (record.mode === 'v2' ? 'v2' : 'v1');
 
 /** One specialist gets this long before its turn is dropped from the round. */
 const SPECIALIST_TIMEOUT_MS = 90_000;
@@ -172,11 +188,35 @@ export type RoundEvent =
   | { type: 'specialist-failed'; by: string; label: string }
   | { type: 'choosing' };
 
+/**
+ * What the whole panel was considering in the round before `round`, one line
+ * per condition, most likely first. Under v2 each AI specialist is shown this
+ * from round 2, so a rare condition one of them raised can be asked about by
+ * the others.
+ */
+export function panelLeading(record: InterviewRecord, round: number): string[] {
+  const previous = record.rounds.find((r) => r.round === round - 1);
+  if (!previous) return [];
+  const merged = new Map<string, { name: string; top: number; by: Set<string> }>();
+  for (const t of previous.turns) {
+    for (const p of t.leading) {
+      const key = p.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      if (!key) continue;
+      const entry = merged.get(key) ?? { name: p.name, top: 0, by: new Set<string>() };
+      entry.top = Math.max(entry.top, p.likelihood);
+      entry.by.add(aiSpecialistName(t.by));
+      merged.set(key, entry);
+    }
+  }
+  return [...merged.values()].sort((a, b) => b.top - a.top).map((e) => `${e.name} (raised by ${[...e.by].join(', ')}; likelihood up to ${e.top})`);
+}
+
 export function publicRound(record: InterviewRecord, round: InterviewRound): PublicRound {
   const possibilities = showPossibilities();
   return {
     round: round.round,
-    questions: round.asked.map(({ separates: _separates, ...q }) => q),
+    // What a question is aimed at, and the condition it is about, stay in the record.
+    questions: round.asked.map(({ separates: _separates, aim: _aim, target: _target, rare: _rare, topic: _topic, ...q }) => q),
     specialists: round.turns.map((t) => ({
       by: t.by,
       label: specialistLabel(t.by),
@@ -187,7 +227,7 @@ export function publicRound(record: InterviewRecord, round: InterviewRound): Pub
       leading: possibilities && !t.error ? t.leading : undefined,
     })),
     wants: distinctWants(round.turns.map((t) => t.wantsDocument).filter((w): w is string => !!w)),
-    moreRounds: anotherRound(round.round, round.turns),
+    moreRounds: anotherRound(round.round, round.turns, modeOf(record)),
   };
 }
 
@@ -198,10 +238,12 @@ export function publicRound(record: InterviewRecord, round: InterviewRound): Pub
  * record; the caller saves it.
  */
 export async function runRound(record: InterviewRecord, n: number, emit: (e: RoundEvent) => void = () => {}): Promise<InterviewRound> {
-  if (n < 1 || n > MAX_ROUNDS) throw new Error(`no round ${n}`);
+  const mode = modeOf(record);
+  if (n < 1 || n > roundsFor(mode)) throw new Error(`no round ${n}`);
   if (record.panel.length === 0) throw new Error('the panel has not been chosen');
   const started = Date.now();
   const text = caseText(record);
+  const considering = mode === 'v2' ? panelLeading(record, n) : [];
   emit({ type: 'round-started', round: n, specialists: record.panel.map((p) => ({ by: p.type, label: p.label })) });
 
   const turns = await Promise.all(
@@ -210,7 +252,14 @@ export async function runRound(record: InterviewRecord, n: number, emit: (e: Rou
       try {
         if (!isSpecialist(member.type)) throw new Error(`unknown specialist ${member.type}`);
         const turn = await withTimeout(
-          new InterviewSpecialistAgent(member.type).execute({ type: member.type, round: n, caseText: text, candidates: record.candidates?.[member.type] ?? [] }),
+          new InterviewSpecialistAgent(member.type, mode).execute({
+            type: member.type,
+            round: n,
+            caseText: text,
+            candidates: record.candidates?.[member.type] ?? [],
+            panelLeading: considering,
+            maxRounds: roundsFor(mode),
+          }),
           SPECIALIST_TIMEOUT_MS,
           aiSpecialistName(member.type),
         );
@@ -225,20 +274,40 @@ export async function runRound(record: InterviewRecord, n: number, emit: (e: Rou
 
   emit({ type: 'choosing' });
   const proposed = turns.flatMap((t) => t.questions);
-  let preferred: string[] = [];
-  if (proposed.length > QUESTIONS_PER_ROUND) {
-    try {
-      preferred = await withTimeout(new QuestionSelectorAgent().execute({ caseText: text, proposed, max: QUESTIONS_PER_ROUND }), SELECTOR_TIMEOUT_MS, 'the question selector');
-    } catch {
-      preferred = []; // fall back to taking turns between specialists
+  const max = questionsFor(mode, n);
+  const before = allQuestions(record);
+  let asked: InterviewQuestion[];
+  if (mode === 'v2') {
+    // The third round asks nothing when the panel says it has what it needs.
+    if (n >= 3 && !closingRoundNeeded(turns)) asked = [];
+    else {
+      let choice: { ids: string[]; groups: string[][] } = { ids: [], groups: [] };
+      if (proposed.length > 1) {
+        try {
+          choice = await withTimeout(new QuestionSelectorAgentV2().execute({ caseText: text, proposed, asked: before, panelLeading: considering, max }), SELECTOR_TIMEOUT_MS, 'the question selector');
+        } catch {
+          // The rules in pickQuestionsV2 still hold without the selector: no repeated fact, rare rule-in questions first.
+        }
+      }
+      asked = pickQuestionsV2(turns, before, choice.ids, choice.groups, max);
     }
+  } else {
+    let preferred: string[] = [];
+    if (proposed.length > max) {
+      try {
+        preferred = await withTimeout(new QuestionSelectorAgent().execute({ caseText: text, proposed, max }), SELECTOR_TIMEOUT_MS, 'the question selector');
+      } catch {
+        preferred = []; // fall back to taking turns between specialists
+      }
+    }
+    asked = pickQuestions(turns, before, preferred, max);
   }
   const round: InterviewRound = {
     round: n,
     startedAt: new Date(started).toISOString(),
     durationMs: Date.now() - started,
     turns,
-    asked: pickQuestions(turns, allQuestions(record), preferred),
+    asked,
     answers: [],
   };
   record.rounds = [...record.rounds.filter((r) => r.round !== n), round].sort((a, b) => a.round - b.round);

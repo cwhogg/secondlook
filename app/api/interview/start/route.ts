@@ -11,6 +11,7 @@ import { allow } from '@/lib/accounts/store';
 import { saveConsent } from '@/lib/admin/consent-log';
 import { extractIp } from '@/lib/admin/prod-runs';
 import { AGREEMENT_TEXT, AGREEMENT_VERSION, flagText } from '@/lib/interview/http';
+import { chooseMode } from '@/lib/interview/engine';
 import { newInterviewId, saveInterview } from '@/lib/interview/store';
 import type { InterviewRecord } from '@/lib/interview/types';
 
@@ -22,6 +23,8 @@ const schema = z.object({
   door: z.enum(['story', 'documents']).default('story'),
   sessionId: z.string().max(80).optional(),
   agreementVersion: z.string().max(60),
+  // Which question rules to use. Honoured outside production only (the simulator asks for one by name).
+  mode: z.enum(['v1', 'v2']).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -47,6 +50,7 @@ export async function POST(request: NextRequest) {
     sessionId: sessionId ?? null,
     agreement: { version: AGREEMENT_VERSION, at: now },
     door,
+    mode: chooseMode(parsed.data.mode),
     opening: opening.trim(),
     openingAnswers: {},
     documents: [],

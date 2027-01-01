@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SecondLook film, phone screen: the Daniel example</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+/* A 960 x 1992 stage (one phone screen at 3x) that plays one made-up case on a timer, with no clicks.
+   Everything that moves is a CSS animation delayed from time zero, so a frame can be
+   taken at any moment by setting every animation's currentTime (see the recording script).
+   Only the phone screen is in the film. The step names and captions are text on the
+   homepage (components/marketing/hero-video.tsx), timed to the same beats as here. */
+:root{--ink:#1a1a1a;--mu:#5a5a5a;--ln:#d4c5b0;--ac:#8b2500;--sf:#faf1ea;--cr:#faf6f0;--gd:#c9a96e;--gn:#3d6b4f;--bg:#f5f0eb;
+  --display:"Playfair Display",Georgia,serif;--serif:"Source Serif 4",Georgia,serif;--body:"Instrument Sans",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1a1a1a;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:960px;height:1992px;background:var(--bg);color:var(--ink);font-family:var(--body);overflow:hidden;transform-origin:0 0;color-scheme:light}
+@keyframes fin{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes fout{to{opacity:0}}
+@keyframes grow{from{width:0}to{width:var(--w)}}
+@keyframes tap{0%{background:#fff;color:var(--ink);border-color:var(--ln)}45%{transform:scale(.95)}100%{background:var(--ac);color:#fff;border-color:var(--ac);transform:none}}
+@keyframes press{0%,100%{transform:none;filter:none}50%{transform:scale(.975);filter:brightness(.82)}}
+@keyframes ripple{0%{opacity:0;transform:scale(.3)}25%{opacity:.55}100%{opacity:0;transform:scale(1.5)}}
+@keyframes check{from{background:#fff;border-color:var(--mu);color:transparent}to{background:var(--ac);border-color:var(--ac);color:#fff}}
+@keyframes segon{to{background:var(--ac)}}
+@keyframes segoff{to{background:var(--gd)}}
+
+/* one phone screen, 320 x 664 logical, drawn at 3x */
+.scene{position:absolute;inset:0;opacity:0;animation:fade .35s ease var(--s) both, fout .3s ease var(--e) forwards}
+.sub{position:absolute;inset:0;opacity:0;animation:fade .35s ease var(--s) both, fout .3s ease var(--e) forwards}
+.ui{zoom:3;width:320px;height:664px;display:flex;flex-direction:column;font-size:14px;line-height:1.42;background:var(--bg)}
+.ui p{margin:0}
+.ui .status{height:32px;flex:none}
+.ui .hdr{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 14px 10px;border-bottom:1px solid var(--ln)}
+.ui .hdr b{font:600 17px/1 var(--display)}
+.ui .hdr b i{font-style:normal;color:var(--ac)}
+.ui .hdr span{font-size:10.5px;color:var(--mu);white-space:nowrap}
+.ui .body{flex:1;min-height:0;padding:13px 14px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.ui .foot{flex:none;border-top:1px solid var(--ln);background:var(--cr);padding:9px 14px;font-size:11.5px;color:var(--mu);text-align:center}
+.in{opacity:0;animation:fin .4s ease var(--d) both}
+.w{opacity:0;animation:fade .12s linear var(--d) both}
+
+.ui h2{font:500 25px/1.14 var(--display);margin:0;letter-spacing:-.01em}
+.ui h2 i{color:var(--ac)}
+.ui h3{font:600 18px/1.25 var(--serif);margin:0}
+.ui .sys{font-family:var(--serif);font-size:14.5px;color:var(--mu)}
+.ui .box{background:#fff;border:1px solid var(--ln);padding:12px}
+.ui .q{border-top:2px solid var(--ac)}
+.ui .who{font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ac);margin-bottom:5px}
+.ui .story{padding:0}
+.ui .story .who{padding:10px 12px 0;margin:0}
+.ui .story .txt{padding:6px 12px 12px;font-family:var(--serif);font-size:16.5px;line-height:1.4;min-height:88px}
+.ui .lead{font:600 14.5px/1.3 var(--body);color:var(--ink)}
+.ui h2.hl{font-size:23.5px;text-wrap:balance}
+.ui .story .sf{border-top:1px solid var(--ln);background:var(--cr);padding:9px}
+.ui .btn{position:relative;display:block;background:var(--ac);color:#fff;text-align:center;font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:12px 10px}
+.ui .btn.ghost{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+.ui .btn.press{animation:press .35s ease var(--d) both}
+.ui .fine{font-size:11px;color:var(--mu)}
+.ui .fine u{color:var(--ac)}
+.ui .st-h{display:flex;justify-content:space-between;gap:8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ac);margin-bottom:8px}
+.ui .st-h span{color:var(--mu);font-weight:400;letter-spacing:0;text-transform:none}
+.ui .pan{display:flex;flex-wrap:wrap;gap:5px;font-size:12.5px}
+.ui .pan span{border:1px solid var(--ac);color:var(--ac);border-radius:999px;padding:3px 10px;background:#fff}
+.ui .q>p{font-family:var(--serif);font-size:17px;line-height:1.36;margin-bottom:10px}
+.ui .chips{display:flex;gap:6px}
+.ui .chips>span{position:relative;border:1px solid var(--ln);background:#fff;padding:7px 14px;font-size:13.5px}
+.ui .chips>span.tap{animation:tap .35s ease var(--d) both}
+.ui .ring{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:var(--gd);opacity:0;animation:ripple .55s ease-out var(--d) both;pointer-events:none}
+.ui .why{font-size:12.5px;color:var(--mu);margin-top:10px;padding-top:9px;border-top:1px solid #eee6da}
+.ui .why b{color:var(--ink)}
+.ui .doc{background:var(--sf);border:1px solid #e3cdb8;padding:11px 12px}
+.ui .doc b{display:block;font-family:var(--serif);font-size:14.5px;font-weight:600;margin-bottom:3px}
+.ui .doc p{font-size:13px;color:var(--mu)}
+.ui table{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff;border:1px solid var(--ln)}
+.ui th,.ui td{text-align:left;padding:6px 8px;border-top:1px solid #eee6da}
+.ui thead th{border-top:0;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);background:var(--cr)}
+.ui td.hi{color:var(--ac);font-weight:600}
+.ui .find{background:#fff;border:1px solid var(--ln)}
+.ui .fh{font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ac);background:var(--cr);padding:6px 11px;border-top:1px solid var(--ln)}
+.ui .fh:first-child{border-top:0}
+.ui .fr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 11px;border-top:1px solid #eee6da}
+.ui .fr b{font-family:var(--serif);font-size:14.5px;font-weight:600}
+.ui .fr code{font:11px/1.4 ui-monospace,Menlo,monospace;color:var(--mu)}
+.ui .tick{display:grid;grid-template-columns:22px 1fr;gap:9px;font-size:12px;line-height:1.35;position:relative}
+.ui .tick i{width:20px;height:20px;border:1.5px solid var(--mu);background:#fff;color:transparent;font-style:normal;font-size:13px;display:grid;place-items:center;animation:check .25s ease var(--d) both}
+.ui .pbar{height:5px;background:#e2d8ca;flex:none}
+.ui .pbar i{display:block;height:100%;background:var(--ac);width:0;animation:grow 8.4s linear var(--d) both}
+.sub{position:absolute;left:0;right:0;top:0;opacity:0;animation:fin .4s ease var(--s) both, fout .3s ease var(--e) forwards}
+.ui .stage-t{font:600 17.5px/1.28 var(--serif)}
+.ui .stage-s{font-size:13px;color:var(--mu)}
+.ui ul{list-style:none;margin:0;padding:0}
+.ui ul.spec{background:#fff;border:1px solid var(--ln)}
+.ui ul.spec li{display:grid;grid-template-columns:1fr auto;gap:1px 10px;padding:6px 11px;border-top:1px solid #eee6da}
+.ui ul.spec li:first-child{border-top:0}
+.ui ul.spec.tight li{padding:4px 11px 3px}
+.ui ul.spec b{font-family:var(--serif);font-size:14.5px;font-weight:600}
+.ui ul.spec em{font-style:normal;font-size:10.5px;white-space:nowrap;font-weight:600;color:var(--gn);text-align:right;opacity:0;animation:fade .3s ease var(--d) both}
+.ui ul.spec span{grid-column:1/-1;position:relative;font-size:12.5px;padding-bottom:6px;opacity:0;animation:fade .3s ease var(--d) both}
+.ui ul.spec span u{position:absolute;left:0;bottom:1px;height:3px;background:var(--gd);width:0;animation:grow .6s ease var(--d) both}
+.ui ul.chk{background:#fff;border:1px solid var(--ln)}
+.ui ul.chk li{display:flex;justify-content:space-between;gap:10px;padding:8px 11px;border-top:1px solid #eee6da;font-family:var(--serif);font-size:15px;font-weight:600}
+.ui ul.chk li:first-child{border-top:0}
+.ui ul.chk em{flex:none;white-space:nowrap;font:600 11.5px/1.6 var(--body);font-style:normal;color:var(--gn);opacity:0;animation:fade .3s ease var(--d) both}
+.ui .early{font-size:12px;color:var(--mu);font-style:italic}
+.ui .rank{background:#fff;border:1px solid var(--ln)}
+.ui .rank div{position:relative;display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:baseline;padding:7px 10px 10px;border-top:1px solid #eee6da}
+.ui .rank div:first-child{border-top:0}
+.ui .rank i{font-style:normal;font-weight:600;color:var(--ac);font-size:12.5px}
+.ui .rank b{font-family:var(--serif);font-weight:600;font-size:15px}
+.ui .rank span{font-size:12.5px;color:var(--mu)}
+.ui .rank u{position:absolute;left:36px;bottom:4px;height:3px;background:var(--gd);width:0;animation:grow .7s ease var(--d) both}
+.ui .rank div:first-child u{background:var(--ac)}
+.ui .lbl{font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ac);margin-bottom:4px}
+.ui .test{background:var(--sf);padding:8px 12px;font-size:14px}
+.ui .ask{display:flex;gap:8px;align-items:center;border:1px solid var(--ln);background:#fff;padding:8px 10px;color:var(--mu);font-size:13.5px}
+.ui .ask b{margin-left:auto;background:var(--ac);color:#fff;padding:4px 11px;font-weight:500;font-size:12px}
+.ui .sugg{margin-top:7px}
+.ui .sugg span{display:inline-block;font-size:12.5px;border:1px solid var(--ln);border-radius:999px;padding:3px 10px;background:var(--cr);color:var(--mu)}
+
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- 1 · the first screen -->
+  <div class="scene" style="--s:0s;--e:4.3s"><div class="ui"><div class="status"></div><div class="hdr"><b>Second<i>Look</i></b><span>Sign in</span></div><div class="body">
+      <h2 class="hl">Still no diagnosis? Five AI specialists will give your case a <i>second look.</i></h2>
+      <p class="lead">A sentence or two is enough to start.</p>
+      <div class="box q story"><div class="who">Your symptoms and experience</div>
+        <div class="txt" id="typed" data-from="0.5" data-to="3.1">Since I was a kid my hands and feet burn, especially when I’m hot or have a fever. I hardly sweat, and lately my ankles swell.</div>
+        <div class="sf"><div class="btn press" style="--d:3.65s">Start my case<span class="ring" style="--d:3.6s"></span></div></div></div>
+      <p class="fine">By pressing Start my case, or adding documents, you agree that AI models will read what you write and add here, and to our <u>terms</u> and <u>privacy policy</u>.</p></div></div></div>
+  <!-- 2 · the panel and a question -->
+  <div class="scene" style="--s:4.45s;--e:11.3s"><div class="ui"><div class="status"></div><div class="hdr"><b>Second<i>Look</i></b><span>Round 1 · question 1 of 5</span></div><div class="body">
+      <div class="box"><div class="st-h">Your AI specialists <span>Reviewing your case</span></div>
+        <div class="pan"><span class="in" style="--d:4.9s">AI neurologist</span><span class="in" style="--d:5.2s">AI nephrologist</span><span class="in" style="--d:5.5s">AI dermatologist</span><span class="in" style="--d:5.8s">AI geneticist</span><span class="in" style="--d:6.1s">AI general internist</span></div>
+        <p class="sys in" style="--d:6.5s;font-size:13px;margin-top:9px">Each AI specialist reviews your case separately.</p></div>
+      <div class="box q in" style="--d:7.2s"><div class="who">From your AI neurologist</div>
+        <p>Is the burning set off or made worse by heat, exercise or a fever?</p>
+        <div class="chips"><span class="tap" style="--d:9.2s">Yes<span class="ring" style="--d:9.15s"></span></span><span>No</span><span>Not sure</span></div>
+        <div class="why"><b>Why we’re asking.</b> Pain that follows body temperature points to the smallest nerve fibres, and to a short list of causes.</div></div></div></div></div>
+  <!-- 3 · documents -->
+  <div class="scene" style="--s:11.45s;--e:16s">
+    <div class="sub" style="--s:11.45s;--e:13.75s"><div class="ui"><div class="status"></div><div class="hdr"><b>Second<i>Look</i></b><span>Interview complete</span></div><div class="body">
+        <h3>Do you have any documents to add?</h3>
+        <p class="sys">The more your AI specialists have to go on, the better your result. Your analysis starts either way.</p>
+        <div class="doc"><b>What counts as a document</b><p>Lab results · imaging reports · clinic letters · medical records · a medical history you have written down.</p></div>
+        <div class="btn press" style="--d:13.2s">Add documents<span class="ring" style="--d:13.15s"></span></div>
+        <div class="btn ghost">Not now, continue</div></div></div></div>
+    <div class="sub" style="--s:13.75s;--e:16s"><div class="ui"><div class="status"></div><div class="hdr"><b>Second<i>Look</i></b><span>Your documents</span></div><div class="body">
+        <h3>We read your document</h3>
+        <p class="sys">4 results read. Your AI specialists will have them.</p>
+        <table><thead><tr><th>Test</th><th>Value</th><th>Flag</th></tr></thead><tbody>
+          <tr class="in" style="--d:14.2s"><td>Urine protein/creatinine ratio</td><td>0.8 g/g</td><td class="hi">High</td></tr>
+          <tr class="in" style="--d:14.45s"><td>Creatinine</td><td>1.18 mg/dL</td><td>–</td></tr>
+          <tr class="in" style="--d:14.7s"><td>Estimated glomerular filtration rate (eGFR)</td><td>74 mL/min/1.73m²</td><td class="hi">Low</td></tr>
+          <tr class="in" style="--d:14.95s"><td>Fasting glucose</td><td>88 mg/dL</td><td>–</td></tr>
+        </tbody></table>
+        <div class="btn">Continue</div></div></div></div>
+  </div>
+  <!-- 4 · what we understood -->
+  <div class="scene" style="--s:16.15s;--e:20s"><div class="ui"><div class="status"></div><div class="hdr"><b>Second<i>Look</i></b><span>Check before the analysis</span></div><div class="body">
+      <h3>What we understood</h3>
+      <div class="find">
+        <div class="fh">Symptoms and findings</div>
+        <div class="fr in" style="--d:16.7s"><b>Burning sensation</b><code>UMLS C0085624</code></div>
+        <div class="fr in" style="--d:16.95s"><b>Hypohidrosis</b><code>UMLS C0020620</code></div>
+        <div class="fr in" style="--d:17.2s"><b>Proteinuria</b><code>UMLS C0033687</code></div>
+        <div class="fh in" style="--d:17.5s">You told us you don’t have</div>
+        <div class="fr in" style="--d:17.7s"><b>Periorbital edema</b><code>UMLS C0151205</code></div>
+        <div class="fr in" style="--d:17.95s"><b>Orthopnea</b><code>UMLS C0085619</code></div>
+      </div>
+      <div class="tick"><i style="--d:18.6s">✓</i><span>I consent to AI analysis of the information I provided.<span class="ring" style="--d:18.5s;left:10px;top:10px"></span></span></div>
+      <div class="btn press" style="--d:19.35s">Start my analysis<span class="ring" style="--d:19.3s"></span></div></div></div></div>
+  <!-- 5 · the review -->
+  <div class="scene" style="--s:20.15s;--e:28.5s">
+    <div class="sub" style="--s:20.15s;--e:23.85s"><div class="ui"><div class="status"></div><div class="hdr"><b>Second<i>Look</i></b><span>About 5 minutes left</span></div><div class="pbar"><i style="--d:20.2s;--w:96%"></i></div><div class="body">
+        <p class="stage-t" style="font-size:16.5px">Each AI specialist is reviewing your case on its own</p>
+        <p class="early">What each AI specialist thinks so far. Nothing is final yet, and it is not a diagnosis.</p>
+        <ul class="spec tight">
+          <li><b>AI neurologist</b><em style="--d:20.9s">Done · 7 references</em><span style="--d:20.9s"><u style="--d:21s;--w:70%"></u>Fabry disease · 70%</span></li>
+          <li><b>AI nephrologist</b><em style="--d:21.4s">Done · 9 references</em><span style="--d:21.4s"><u style="--d:21.5s;--w:65%"></u>Fabry kidney disease · 65%</span></li>
+          <li><b>AI dermatologist</b><em style="--d:21.9s">Done · 6 references</em><span style="--d:21.9s"><u style="--d:22s;--w:80%"></u>Fabry disease · 80%</span></li>
+          <li><b>AI geneticist</b><em style="--d:22.4s">Done · 10 references</em><span style="--d:22.4s"><u style="--d:22.5s;--w:85%"></u>Fabry disease · 85%</span></li>
+          <li><b>AI general internist</b><em style="--d:22.9s">Done</em><span style="--d:22.9s"><u style="--d:23s;--w:35%"></u>Kidney disease, cause unclear · 35%</span></li>
+        </ul></div><div class="foot">You can leave this page. The analysis keeps going.</div></div></div>
+    <div class="sub" style="--s:23.85s;--e:26.1s"><div class="ui"><div class="status"></div><div class="hdr"><b>Second<i>Look</i></b><span>About 3 minutes left</span></div><div class="pbar"><i style="--d:20.2s;--w:96%"></i></div><div class="body">
+        <p class="stage-t">Check each possible diagnosis against the criteria doctors use to confirm it</p>
+        <ul class="chk">
+          <li>Fabry disease<em style="--d:24.4s">✓ Checked</em></li>
+          <li>Small-fibre neuropathy, other cause<em style="--d:24.7s">✓ Checked</em></li>
+          <li>IgA nephropathy<em style="--d:25s">✓ Checked</em></li>
+          <li>Hereditary sensory neuropathy<em style="--d:25.3s">✓ Checked</em></li>
+        </ul>
+        <p class="stage-s">12 possible diagnoses in all.</p></div><div class="foot">You can leave this page. The analysis keeps going.</div></div></div>
+    <div class="sub" style="--s:26.1s;--e:28.5s"><div class="ui"><div class="status"></div><div class="hdr"><b>Second<i>Look</i></b><span>About 1 minute left</span></div><div class="pbar"><i style="--d:20.2s;--w:96%"></i></div><div class="body">
+        <p class="stage-t">A separate AI is double-checking these possible diagnoses</p>
+        <p class="stage-s">It challenges the reasoning behind each one and looks for anything the AI specialists missed.</p>
+        <div class="rank">
+          <div><i>1</i><b>Fabry disease</b><span>90%</span><u style="--d:26.6s;--w:82%"></u></div>
+          <div><i>2</i><b>Small-fibre neuropathy, other cause</b><span>30%</span><u style="--d:26.8s;--w:28%"></u></div>
+          <div><i>3</i><b>IgA nephropathy</b><span>18%</span><u style="--d:27s;--w:17%"></u></div>
+        </div>
+        <p class="early">These can still change before your report. They are possibilities to test, not a diagnosis.</p></div><div class="foot">You can leave this page. The analysis keeps going.</div></div></div>
+  </div>
+  <!-- 6 · the result -->
+  <div class="scene" style="--s:28.65s;--e:33.45s"><div class="ui"><div class="status"></div><div class="hdr"><b>Second<i>Look</i></b><span>Your result</span></div><div class="body">
+      <h3>Your ranked list of possible diagnoses</h3>
+      <div class="rank">
+        <div><i>1</i><b>Fabry disease</b><span>90%</span><u style="--d:29.1s;--w:82%"></u></div>
+        <div><i>2</i><b>Small-fibre neuropathy, other cause</b><span>30%</span><u style="--d:29.25s;--w:28%"></u></div>
+        <div><i>3</i><b>IgA nephropathy</b><span>18%</span><u style="--d:29.4s;--w:17%"></u></div>
+      </div>
+      <div class="test in" style="--d:30.2s"><div class="lbl">The test that would confirm it</div>Alpha-galactosidase A enzyme blood test. Ask a kidney specialist or a genetics clinic.</div>
+      <div class="box in" style="--d:31.3s;padding:9px 12px"><div class="lbl">Ask your AI specialists</div><div class="ask"><span>Ask anything about your case…</span><b>Ask</b></div><div class="sugg"><span>Could my mother be a carrier?</span></div></div></div></div></div>
+</div>
+
+<script>
+(function(){
+  var DURATION=33600;
+  // "Typing": each word of the story appears in turn.
+  var t=document.getElementById("typed"), words=t.textContent.trim().split(/\s+/), a=+t.dataset.from, b=+t.dataset.to;
+  t.innerHTML=words.map(function(w,i){ return '<span class="w" style="--d:'+(a+(b-a)*i/(words.length-1)).toFixed(3)+'s">'+w+'</span>'; }).join(" ");
+  // Fit the stage to the window when watched in a browser; the recording uses 960 x 1992 exactly.
+  function fit(){ var s=Math.min(innerWidth/960, innerHeight/1992), el=document.getElementById("stage"); el.style.transform="scale("+s+")"; el.style.left=Math.max(0,(innerWidth-960*s)/2)+"px"; el.style.top=Math.max(0,(innerHeight-1992*s)/2)+"px"; }
+  fit(); addEventListener("resize",fit);
+  // For the recording script: show the film as it is at t milliseconds.
+  window.__seek=function(ms){ document.getAnimations().forEach(function(x){ x.pause(); x.currentTime=ms; }); };
+  window.__duration=DURATION;
+  // Loop when watched live.
+  if(!/[?&]still/.test(location.search)) setInterval(function(){ document.getAnimations().forEach(function(x){ x.currentTime=0; x.play(); }); }, DURATION);
+})();
+</script>
+</body>
+</html>

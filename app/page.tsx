@@ -425,11 +425,11 @@ export default function HomePage() {
             </div>
 
             <h1 className="font-serif text-[2rem] sm:text-[2.6rem] md:text-[3.1rem] font-normal leading-[1.12] text-[#1a1a1a] mb-4 sm:mb-6 tracking-[-0.01em]">
-              What has no one been able to <em className="text-[#8b2500]">explain?</em>
+              Still no diagnosis? Five AI specialists will give your case a <em className="text-[#8b2500]">second look.</em>
             </h1>
 
             <p className="font-serif-body text-base sm:text-lg leading-[1.6] sm:leading-[1.75] text-[#5a5a5a] mb-6 sm:mb-8 max-w-[520px]">
-              Write it the way you would tell a friend. Five AI specialists review your story, rank the rare and complex conditions that fit, name the test that would settle each one, and stay on your case to answer your questions.
+              Write it the way you would tell a friend. They review your story, rank the rare and complex conditions that fit, name the test that would settle each one, and stay on your case to answer your questions.
             </p>
 
             <HeroStoryBox />

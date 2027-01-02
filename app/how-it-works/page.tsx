@@ -139,12 +139,14 @@ const SECTIONS: PageSection[] = [
     id: "afterwards",
     question: "What can I do after I get the report?",
     answer:
-      "With a free account (an email address and a password) your case is saved, and you can keep working on it: ask questions about your report, add new test results, and have the analysis updated to show what changed.",
+      "With a free account (an email address and a password) your case is saved on your own Home page, and you can keep working on it: ask questions about your report, answer more questions from your AI specialists, add new test results, and have the analysis updated to show what changed.",
     body: (
       <Bullets
         items={[
           "The assistant answers from your own report and from sources it looks up for your question, including PubMed, ClinVar, ClinicalTrials.gov and FDA drug labels. Each answer shows its sources, and when nothing settles a question it says so.",
-          "Adding a result or a change in symptoms sends your case back through the same analysis, and you are shown what moved.",
+          "Your Home page keeps your report, your record of symptoms and findings, and your conversations in one place. Each item has a button that starts a conversation about it.",
+          "Your AI specialists can ask you more questions after the report. Each answer is added to your record. The report changes only when you ask for the analysis to be updated.",
+          "Updating sends your case, with what you added, back through the same analysis, and you are shown what moved. An account can update its analysis five times.",
           "You can open your reports on any device, download everything, or delete a report or your whole account.",
           "An account is optional. You can see your result without one.",
         ]}

@@ -28,6 +28,14 @@ export interface AccountRecord {
   activeDays: string[];
   /** Set when the "your account will be deleted" notice was emailed. Cleared on next visit. */
   inactivityWarnedAt?: string;
+  /**
+   * How many times the analysis has been run again from "Update my analysis"
+   * (at most UPDATE_LIMIT, lib/assistant/followup.ts). Counted when the new
+   * report is saved to the account, not when the button is pressed.
+   */
+  updatesUsed?: number;
+  /** Set when "Update my analysis" hands the fuller history back; the next report saved within two days counts as that update. */
+  pendingUpdate?: { fromRunId: string; at: string };
 }
 
 /** What the browser is told about the signed-in person. Never includes the password hash. */
@@ -70,14 +78,18 @@ export type AccountStat =
   | 'assistant_thumbs_down'
   | 'assistant_addition' // new information saved
   | 'assistant_checklist_tick'
-  | 'analysis_update'; // "Update my analysis" started
+  | 'analysis_update' // "Update my analysis" started
+  | 'analysis_update_done' // the report of an updated analysis was saved
+  | 'more_questions_round' // a set of further questions was prepared
+  | 'more_questions_answer' // one further question answered
+  | 'home_view'; // the Home page opened by someone signed in
 
 export const ACCOUNT_STATS: AccountStat[] = [
   'card_shown', 'gate_shown', 'skipped', 'signup', 'signup_after_result', 'signin',
   'return_visit', 'report_reopened', 'reset_requested', 'account_deleted', 'export',
   'assistant_question', 'assistant_ask_about', 'assistant_statements_kept', 'assistant_statements_removed',
   'assistant_not_established', 'assistant_thumbs_up', 'assistant_thumbs_down', 'assistant_addition',
-  'assistant_checklist_tick', 'analysis_update',
+  'assistant_checklist_tick', 'analysis_update', 'analysis_update_done', 'more_questions_round', 'more_questions_answer', 'home_view',
 ];
 
 /** One entry in an account's timeline (admin view). */

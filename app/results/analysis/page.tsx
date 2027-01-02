@@ -13,6 +13,7 @@ import { CommonExplanationsCard } from "@/components/common-explanations-card"
 import { SourcedFindingsCard } from "@/components/sourced-findings-card"
 import type { CommonExplanationsBlock, SourcedFindings } from "@/lib/types"
 import { AskAbout, AssistantStrip } from "@/components/assistant/ask-about"
+import { HomeCard, HomeLink } from "@/components/home/home-card"
 
 interface FamilyEnrichmentData {
   familyName: string
@@ -234,10 +235,11 @@ export default function AnalysisResultsPage() {
       {/* Header Section */}
       <div className="bg-[#8b2500] text-white py-5 sm:py-7 px-4 sm:px-6 lg:px-8">
         <div className="max-w-5xl mx-auto">
-          <div className="mb-4">
+          <div className="mb-4 flex items-center justify-between gap-4">
             <Link href="/" className="text-white/80 hover:text-white text-sm font-medium transition-colors">
               SecondLook
             </Link>
+            <HomeLink className="text-white/90 hover:text-white" />
           </div>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center space-x-3 sm:space-x-4">
@@ -511,6 +513,9 @@ export default function AnalysisResultsPage() {
         {clinicalRequestId && (
           <IntegrativeCTACard clinicalRequestId={clinicalRequestId} optedIn={integrativeOptIn} />
         )}
+
+        {/* After the report: the person's Home page (owner, 2027-01-01). */}
+        <HomeCard className="mt-8 sm:mt-12" />
       </div>
 
       {/* Fixed Bottom Navigation */}

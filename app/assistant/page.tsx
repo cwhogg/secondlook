@@ -17,6 +17,7 @@ import { SaveCard } from "@/components/account/save-card"
 import { UnifiedFileUpload } from "@/components/unified-file-upload"
 import { currentRunId, getMe, openSavedReport, saveCurrentRun, type Me } from "@/lib/accounts/client"
 import { listConversations, messagesOf } from "@/lib/assistant/conversations"
+import { startUpdate } from "@/lib/assistant/home-client"
 import type { Addition, AssistantMessage, ConversationSummary, Statement } from "@/lib/types/assistant"
 
 interface CaseState {
@@ -127,7 +128,7 @@ function AssistantInner() {
   const router = useRouter()
   const params = useSearchParams()
   // What the address asked for when the page opened. Read once: the address is rewritten as conversations are opened.
-  const arrived = useRef({ run: params.get("run"), conversation: params.get("c"), about: params.get("about") })
+  const arrived = useRef({ run: params.get("run"), conversation: params.get("c"), about: params.get("about"), add: params.get("add") === "1" })
   const [me, setMe] = useState<Me | null>(null)
   const [runId, setRunId] = useState<string | null>(null)
   const [state, setState] = useState<CaseState | null>(null)
@@ -143,10 +144,12 @@ function AssistantInner() {
   const [askError, setAskError] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
   const [leaving, setLeaving] = useState(false)
-  const [adding, setAdding] = useState(false)
+  // "Add a new result or document" on the Home page opens this page with the dialog already open.
+  const [adding, setAdding] = useState(arrived.current.add)
   const [draft, setDraft] = useState<{ kind: "note" | "document"; text: string; sourceName?: string } | null>(null)
   const [savingDraft, setSavingDraft] = useState(false)
   const [updating, setUpdating] = useState(false)
+  const [updateError, setUpdateError] = useState<string | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
   /** Which conversation to open once a report has loaded: an id, "new", or null for the most recent. */
   const wanted = useRef<string | null>(arrived.current.about ? "new" : arrived.current.conversation)
@@ -293,20 +296,12 @@ function AssistantInner() {
   async function updateAnalysis() {
     if (!runId) return
     setUpdating(true)
-    const res = await post(`/api/assistant/${encodeURIComponent(runId)}/update`, {})
-    if (res.status !== 200) return setUpdating(false)
-    const { intake, complete } = await res.json()
-    try {
-      // Put the fuller answers back into the intake; the Review step re-reads them.
-      for (const k of ["step1Data", "step2Data", "step3Data"] as const) if (intake[k]) localStorage.setItem(k, JSON.stringify(intake[k]))
-      localStorage.removeItem("step5Data")
-      localStorage.removeItem("step5PreviewParse")
-      for (const k of ["analysisResults", "analysisInputsKey", "originalAnalysisResults", "clinicalRequestId"]) sessionStorage.removeItem(k)
-    } catch {
-      /* storage unavailable */
-    }
+    setUpdateError(null)
+    const result = await startUpdate(runId)
     // The fuller history is checked on "What we understood" before anything runs.
-    router.push(complete ? "/start/review" : "/start")
+    if ("next" in result) return router.push(result.next)
+    setUpdating(false)
+    setUpdateError(result.error === "limit" ? "You have used all five updates of your analysis. What you add is still kept in your record, and you can ask about it here." : "Your analysis could not be updated. Please try again.")
   }
 
   async function backToReport() {
@@ -430,6 +425,10 @@ function AssistantInner() {
         })}
       </div>
       <div className="border-t border-[#d4c5b0] p-3 text-sm">
+        <Link href={`/home?run=${encodeURIComponent(runId)}`} data-home-link className="font-semibold text-[#8b2500] underline underline-offset-2">
+          Your Home
+        </Link>
+        <span className="text-gray-400"> · </span>
         <Link href="/account" className="text-gray-700 underline underline-offset-2">
           My reports and data
         </Link>
@@ -670,7 +669,12 @@ function AssistantInner() {
                 <button onClick={updateAnalysis} disabled={updating} className="w-full bg-[#1a1a1a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-black disabled:opacity-60">
                   {updating ? "Preparing…" : "Update my analysis with this"}
                 </button>
-                <p className="mt-2 text-xs text-gray-600">Runs a new analysis on your original answers plus what you added. You review what was read first. It takes about five minutes and your earlier report is kept.</p>
+                {updateError && (
+                  <p role="alert" className="mt-2 text-sm text-red-700">
+                    {updateError}
+                  </p>
+                )}
+                <p className="mt-2 text-xs text-gray-600">Runs a new analysis on your original answers plus what you added, including your answers to more questions. You review what was read first. It takes about six minutes and your earlier report is kept. An account can update its analysis five times; an update is used when the new report is ready.</p>
               </div>
             )}
           </div>

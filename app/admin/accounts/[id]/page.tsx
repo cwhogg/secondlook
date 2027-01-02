@@ -16,6 +16,10 @@ const LABEL: Record<string, string> = {
   assistant_question: "Asked the assistant a question",
   assistant_addition: "Added new information",
   analysis_update: "Started an updated analysis",
+  analysis_update_done: "An updated report was saved (uses one of five updates)",
+  more_questions_round: "Asked for more questions from the AI specialists",
+  more_questions_answer: "Answered a further question",
+  home_view: "Opened the Home page",
 }
 
 export default function AdminAccountPage({ params }: { params: { id: string } }) {

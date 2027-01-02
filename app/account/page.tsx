@@ -77,6 +77,13 @@ export default function AccountPage() {
         <div>
           <h1 className="font-serif text-3xl font-bold text-gray-900">My reports</h1>
           <p className="mt-1 text-sm text-gray-600 break-words">Signed in as {account.email}</p>
+          {account.runs.length > 0 && (
+            <p className="mt-2 text-sm">
+              <Link href="/home" className="font-semibold text-[#8b2500] underline underline-offset-2">
+                Go to your Home page
+              </Link>
+            </p>
+          )}
         </div>
 
         {notice && (

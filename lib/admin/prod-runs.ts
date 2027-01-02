@@ -330,7 +330,7 @@ export async function saveProdRun(record: ProdRunRecord): Promise<boolean> {
     await withRetry(`index ${record.id}`, () =>
       redis.zadd(KEY_INDEX, { score, member: record.id }),
     );
-    if (claimedBy) await addRunToAccount(claimedBy, record.id);
+    if (claimedBy) await addRunToAccount(claimedBy, record.id, record.createdAt);
     console.log(`[prod-runs] saved ${record.id}`);
     return true;
   } catch (err: any) {
@@ -516,7 +516,7 @@ export async function attachRunToAccount(
   }
   // Integrative reports made from this run are kept with it.
   for (const intId of record.integrativeIds || []) await persistIntegrativeRun(intId).catch(() => {});
-  await addRunToAccount(accountId, id);
+  await addRunToAccount(accountId, id, record.createdAt);
   return 'attached';
 }
 

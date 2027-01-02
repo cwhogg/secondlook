@@ -34,6 +34,8 @@ function shouldHide(pathname: string | null): boolean {
   // The interview has a footer fixed to the bottom of every screen, which
   // the pill would sit on top of.
   if (pathname === "/start") return true
+  // The same question screens, used after the report ("Answer more questions").
+  if (pathname === "/home/questions") return true
   // The analysis waiting screen has the same kind of fixed footer.
   if (pathname === "/analysis") return true
   // The conversation page keeps the question box at the bottom of the screen;

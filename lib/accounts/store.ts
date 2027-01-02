@@ -14,6 +14,7 @@
  * Tokens are stored hashed: reading the database does not yield a usable
  * session or reset link.
  */
+import { countsAsUpdate } from '../assistant/followup';
 import { Redis } from '@upstash/redis';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import type { AccountEvent, AccountRecord, AccountStat, SavedIntake } from '../types/account';
@@ -200,13 +201,27 @@ export async function getRunClaim(requestId: string): Promise<string | null> {
   return id ? String(id) : null;
 }
 
-/** Put a run at the front of the account's list (idempotent). */
-export async function addRunToAccount(accountId: string, runId: string): Promise<void> {
+/**
+ * Put a run at the front of the account's list (idempotent). A report saved
+ * after "Update my analysis" was pressed uses one of the account's updates
+ * (lib/assistant/followup.ts): counted here, when the report exists, so an
+ * update that was started and abandoned, or that failed, costs nothing.
+ */
+export async function addRunToAccount(accountId: string, runId: string, runCreatedAt?: string): Promise<void> {
   const account = await getAccount(accountId);
   if (!account || account.runIds.includes(runId)) return;
   account.runIds = [runId, ...account.runIds];
+  const updated = countsAsUpdate(account.pendingUpdate, runId, runCreatedAt);
+  if (updated) {
+    account.updatesUsed = (account.updatesUsed ?? 0) + 1;
+    delete account.pendingUpdate;
+  }
   await saveAccount(account);
   await logAccountEvent(accountId, 'run_saved', runId);
+  if (updated) {
+    await bumpStat('analysis_update_done');
+    await logAccountEvent(accountId, 'analysis_update_done', runId);
+  }
 }
 
 export async function saveIntake(accountId: string, intake: Omit<SavedIntake, 'savedAt'>): Promise<void> {

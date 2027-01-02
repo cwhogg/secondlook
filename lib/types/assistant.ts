@@ -1,4 +1,5 @@
 /** The post-report assistant: conversations about one saved report. See lib/assistant/. */
+import type { InterviewAnswer, InterviewQuestion, Possibility } from '../interview/types';
 
 /** A piece of the visitor's own record (what they entered, or what the report says). Ids look like "C12". */
 export interface RecordItem {
@@ -99,6 +100,24 @@ export interface ConversationSummary {
   questions: number;
 }
 
+/**
+ * One set of further questions from the AI specialists, asked after the
+ * report ("Answer more questions", lib/assistant/followup.ts). The answers
+ * are part of the person's record; they reach a ranking only when the person
+ * asks for the analysis to be updated.
+ */
+export interface FollowupRound {
+  /** 1, 2, 3… for this report. */
+  n: number;
+  at: string; // ISO
+  durationMs: number;
+  /** What each AI specialist was looking at and considering. Its full reply is not kept. */
+  specialists: { by: string; focus?: string; leading: Possibility[]; enough: boolean; failed?: boolean }[];
+  /** The questions kept and shown, in order. */
+  asked: InterviewQuestion[];
+  answers: InterviewAnswer[];
+}
+
 /** Everything the assistant keeps for one account + one report. */
 export interface AssistantCase {
   runId: string;
@@ -106,6 +125,8 @@ export interface AssistantCase {
   additions: Addition[];
   /** Ticked next steps: key = stable id of the test / referral / action. */
   checklist: Record<string, { done: boolean; at: string }>;
+  /** Further questions asked after the report, oldest first. Absent on cases saved before 2027-01. */
+  followups?: FollowupRound[];
 }
 
 export type AskEvent =

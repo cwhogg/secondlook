@@ -175,9 +175,9 @@ export function WhySave() {
         stay in this browser only.
       </p>
       <ul className="list-disc pl-5 space-y-1">
-        <li>Your report is kept, and you can open it again on any device.</li>
+        <li>Your report is kept on your own Home page, with your record, and you can open it again on any device.</li>
         <li>You can ask questions about it and get answers that show their sources.</li>
-        <li>You can come back before an appointment, add new test results and update the analysis.</li>
+        <li>Your AI specialists can ask you more questions later, and you can add new test results and update the analysis.</li>
         <li>You can download or delete everything at any time.</li>
       </ul>
       <p className="text-sm text-gray-600">

@@ -1,5 +1,6 @@
 import { getProdRun } from '@/lib/admin/prod-runs';
 import { getIntegrativeRun } from '@/lib/admin/integrative-runs';
+import { answeredQuestions } from '@/lib/assistant/followup';
 import { getAssistantCase } from '@/lib/assistant/store';
 import { bumpStat, logAccountEvent } from '@/lib/accounts/store';
 import { currentAccount, json } from '@/lib/accounts/session';
@@ -34,6 +35,8 @@ export async function GET(request: Request) {
             conversation: c.messages.map(({ removed, lookups, ...m }) => m),
             additions: c.additions,
             checklist: c.checklist,
+            // Your answers to further questions from the AI specialists, asked after this report.
+            furtherQuestions: answeredQuestions(c.followups).map(({ by, question, answer, at }) => ({ askedBy: by, question, answer, at })),
           };
         })(),
       });

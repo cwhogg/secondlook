@@ -4,13 +4,14 @@
  * they added afterwards. Nothing here is looked up; it is all theirs.
  */
 import type { ProdRunRecord } from '../admin/prod-runs';
-import type { Addition, RecordItem } from '../types/assistant';
+import type { Addition, FollowupRound, RecordItem } from '../types/assistant';
+import { answeredQuestions } from './followup';
 import { ageAdjective } from '../age';
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const role = (agent?: string) => (agent ? agent.replace(/-/g, ' ').replace(/\bagent\b/i, '').trim() : '');
 
-export function buildRecordItems(run: ProdRunRecord, additions: Addition[] = []): RecordItem[] {
+export function buildRecordItems(run: ProdRunRecord, additions: Addition[] = [], followups: FollowupRound[] = []): RecordItem[] {
   const items: RecordItem[] = [];
   const add = (label: string, text: string) => {
     const t = text.trim();
@@ -102,6 +103,14 @@ export function buildRecordItems(run: ProdRunRecord, additions: Addition[] = [])
     add(
       `You added on ${a.at.slice(0, 10)}${a.sourceName ? ` (${a.sourceName})` : ''}`,
       clip(a.text, 4000),
+    );
+  }
+  // Answers to the AI specialists' further questions: part of the record, not yet part of any ranking.
+  const answered = answeredQuestions(followups);
+  if (answered.length) {
+    add(
+      'Your answers to further questions since the report (not yet part of the ranking)',
+      clip(answered.map((a) => `${a.question} — ${a.answer}`).join(' | '), 6000),
     );
   }
   return items;

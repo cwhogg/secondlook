@@ -35,7 +35,7 @@ export async function POST(request: Request, { params }: { params: { runId: stri
   const { question, about } = parsed.data;
   const conversationId = parsed.data.conversation ?? FIRST_CONVERSATION;
   const existing = await getAssistantCase(account.id, run.id);
-  const record = buildRecordItems(run, existing.additions);
+  const record = buildRecordItems(run, existing.additions, existing.followups);
   // Each conversation stands alone: the answer sees the earlier questions of this one only.
   const history = existing.messages
     .filter((m) => !m.error && conversationOf(m) === conversationId)

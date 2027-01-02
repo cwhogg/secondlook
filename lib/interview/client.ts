@@ -131,7 +131,7 @@ export async function apiPanel(id: string, openingAnswers: OpeningAnswers, openi
 }
 
 /** Reads a server-sent-events body, handing over each event as it arrives. */
-async function readEvents<E>(body: ReadableStream<Uint8Array>, onEvent: (e: E) => void): Promise<void> {
+export async function readEvents<E>(body: ReadableStream<Uint8Array>, onEvent: (e: E) => void): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';

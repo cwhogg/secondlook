@@ -82,3 +82,40 @@ export function publicState(record: InterviewRecord) {
     answers: allAnswers(record).map(({ qid, value, choice, text }) => ({ qid, value, choice, text })),
   };
 }
+
+/** A server-sent-events response. `run` sends each event; the stream closes when it returns. */
+export function sse(run: (send: (data: unknown) => void) => void | Promise<void>): Response {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      let open = true;
+      const send = (data: unknown) => {
+        if (!open) return;
+        try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          open = false; // the browser went away; the work still finishes and is saved
+        }
+      };
+      // A comment line every 10s keeps proxies from closing a quiet connection.
+      const beat = setInterval(() => {
+        try {
+          if (open) controller.enqueue(encoder.encode(': waiting\n\n'));
+        } catch {
+          open = false;
+        }
+      }, 10_000);
+      try {
+        await run(send);
+      } finally {
+        clearInterval(beat);
+        try {
+          controller.close();
+        } catch {
+          /* already closed */
+        }
+      }
+    },
+  });
+  return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive' } });
+}

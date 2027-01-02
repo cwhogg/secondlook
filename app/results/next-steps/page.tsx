@@ -31,6 +31,7 @@ import { startNewAnalysis } from "@/lib/results/start-new-analysis"
 import { TestUserGroundTruthBanner } from "@/components/test-user-ground-truth-banner"
 import { IntegrativeStrip } from "@/components/integrative-strip"
 import { AskAbout, AssistantStrip } from "@/components/assistant/ask-about"
+import { HomeCard } from "@/components/home/home-card"
 
 interface RecommendedTest {
   testType: string
@@ -339,6 +340,9 @@ export default function NextStepsPage() {
             </ul>
           </section>
         )}
+
+        {/* After the report: the person's Home page (owner, 2027-01-01). */}
+        <HomeCard />
       </div>
 
       {/* Bottom nav */}

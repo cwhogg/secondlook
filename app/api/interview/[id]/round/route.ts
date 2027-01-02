@@ -18,7 +18,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { allow } from '@/lib/accounts/store';
 import { publicRound, runRound, modeOf } from '@/lib/interview/engine';
-import { answerSchema, mergeAnswers, mergeOpening, openingAnswersSchema } from '@/lib/interview/http';
+import { answerSchema, mergeAnswers, mergeOpening, openingAnswersSchema, sse } from '@/lib/interview/http';
 import { anotherRound, ROUND_CEILING } from '@/lib/interview/rules';
 import { getInterview, saveInterview } from '@/lib/interview/store';
 
@@ -63,40 +63,4 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       send({ type: 'error', error: 'The panel could not finish this round. You can continue to your result.' });
     }
   });
-}
-
-function sse(run: (send: (data: unknown) => void) => void | Promise<void>): Response {
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    async start(controller) {
-      let open = true;
-      const send = (data: unknown) => {
-        if (!open) return;
-        try {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
-        } catch {
-          open = false; // the browser went away; the round still finishes and is saved
-        }
-      };
-      // A comment line every 10s keeps proxies from closing a quiet connection.
-      const beat = setInterval(() => {
-        try {
-          if (open) controller.enqueue(encoder.encode(': waiting\n\n'));
-        } catch {
-          open = false;
-        }
-      }, 10_000);
-      try {
-        await run(send);
-      } finally {
-        clearInterval(beat);
-        try {
-          controller.close();
-        } catch {
-          /* already closed */
-        }
-      }
-    },
-  });
-  return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive' } });
 }

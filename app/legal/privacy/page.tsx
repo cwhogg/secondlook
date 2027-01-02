@@ -300,7 +300,8 @@ export default function PrivacyPage() {
                 inactivity.
               </li>
               <li>
-                <strong>Assistant conversations and the information you add</strong>: kept with
+                <strong>Assistant conversations and the information you add</strong> (including
+                your answers to further questions from the AI specialists): kept with
                 the report they belong to, and deleted when you delete that report or your
                 account.
               </li>

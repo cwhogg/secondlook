@@ -9,7 +9,7 @@ import { getMe, restoreIntake } from "@/lib/accounts/client"
 export default function SignInPage() {
   const router = useRouter()
   useEffect(() => {
-    getMe().then((me) => me.signedIn && router.replace("/account"))
+    getMe().then((me) => me.signedIn && router.replace("/home"))
   }, [router])
   return (
     <Layout>
@@ -17,11 +17,11 @@ export default function SignInPage() {
         <SaveCard
           source="page"
           startMode="signin"
-          heading="Sign in to your reports"
+          heading="Sign in to your Home page"
           onDone={(account) => {
             restoreIntake(account.intake)
-            // With a saved report, land where it can be read and asked about.
-            router.push(account.runs.length > 0 ? "/assistant" : "/account")
+            // With a saved report, land on Home: the report, the record and the conversations.
+            router.push(account.runs.length > 0 ? "/home" : "/account")
           }}
         />
       </div>

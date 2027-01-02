@@ -104,6 +104,10 @@ export default function AdminAccountsPage() {
                       ["New information saved", t.assistant_addition || 0, "Notes and uploads"],
                       ["Next steps ticked off", t.assistant_checklist_tick || 0, ""],
                       ["\"Update my analysis\" started", t.analysis_update || 0, ""],
+                      ["Updated reports saved", t.analysis_update_done || 0, "Each uses one of an account's five updates"],
+                      ["Home page opened", t.home_view || 0, ""],
+                      ["Sets of further questions prepared", t.more_questions_round || 0, "\"Answer more questions\""],
+                      ["Further questions answered", t.more_questions_answer || 0, ""],
                     ] as [string, number, string][]
                   ).map(([label, n, note]) => (
                     <tr key={label}>

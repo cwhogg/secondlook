@@ -96,8 +96,64 @@ export function apiStart(opening: string, door: 'story' | 'documents') {
   return post<{ id: string; urgent: RedFlagCategory | null }>('/api/interview/start', { opening, door, sessionId, agreementVersion: AGREEMENT_VERSION });
 }
 
-export const apiPanel = (id: string, openingAnswers: OpeningAnswers, opening?: string) =>
-  post<{ panel: PanelMember[]; tailored: { question: string; options: string[] } | null }>(`/api/interview/${id}/panel`, { openingAnswers, ...(opening ? { opening } : {}) });
+export interface PanelChoice {
+  panel: PanelMember[];
+  tailored: { question: string; options: string[] } | null;
+}
+
+/** Has the opening words read while the age and sex question is on screen. Returns the opening question written from them. */
+export const apiFirstRead = (id: string, opening?: string) => post<{ tailored: PanelChoice['tailored'] }>(`/api/interview/${id}/first-read`, opening ? { opening } : {});
+
+/**
+ * Asks for the panel. `onChosen` is called as soon as the five are known;
+ * the promise resolves once the choice is saved and round 1 can start.
+ */
+export async function apiPanel(id: string, openingAnswers: OpeningAnswers, opening?: string, onChosen?: (choice: PanelChoice) => void): Promise<PanelChoice> {
+  const res = await fetch(`/api/interview/${id}/panel`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ openingAnswers, ...(opening ? { opening } : {}), stream: true }),
+  });
+  // A panel that was already chosen, and every refusal, comes back as plain JSON.
+  if (!res.ok || !res.body || !(res.headers.get('content-type') || '').includes('text/event-stream')) {
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((json as { error?: string })?.error || `Something went wrong (${res.status}).`);
+    return json as PanelChoice;
+  }
+  let done: PanelChoice | null = null;
+  await readEvents<{ type: 'panel' | 'done'; panel: PanelMember[]; tailored: PanelChoice['tailored'] } | { type: 'error'; error: string }>(res.body, (e) => {
+    if (e.type === 'error') throw new Error(e.error);
+    if (e.type === 'panel') onChosen?.({ panel: e.panel, tailored: e.tailored });
+    if (e.type === 'done') done = { panel: e.panel, tailored: e.tailored };
+  });
+  if (!done) throw new Error('Your AI specialists could not be chosen. Please try again.');
+  return done;
+}
+
+/** Reads a server-sent-events body, handing over each event as it arrives. */
+export async function readEvents<E>(body: ReadableStream<Uint8Array>, onEvent: (e: E) => void): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let i: number;
+    while ((i = buffer.indexOf('\n\n')) >= 0) {
+      const frame = buffer.slice(0, i);
+      buffer = buffer.slice(i + 2);
+      if (!frame.startsWith('data: ')) continue;
+      let event: E;
+      try {
+        event = JSON.parse(frame.slice(6));
+      } catch {
+        continue;
+      }
+      onEvent(event);
+    }
+  }
+}
 
 export const apiAnswer = (id: string, body: { openingAnswers?: OpeningAnswers; answers?: Omit<InterviewAnswer, 'at'>[] }) =>
   post<{ ok: boolean; urgent: RedFlagCategory | null }>(`/api/interview/${id}/answer`, body);
@@ -131,30 +187,12 @@ export async function apiRound(
     const json = await res.json().catch(() => ({}));
     throw new Error((json as { error?: string })?.error || `The panel could not be reached (${res.status}).`);
   }
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
   let round: PublicRound | null = null;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let i: number;
-    while ((i = buffer.indexOf('\n\n')) >= 0) {
-      const frame = buffer.slice(0, i);
-      buffer = buffer.slice(i + 2);
-      if (!frame.startsWith('data: ')) continue;
-      let event: RoundEvent;
-      try {
-        event = JSON.parse(frame.slice(6));
-      } catch {
-        continue;
-      }
-      if (event.type === 'error') throw new Error(event.error);
-      if (event.type === 'round') round = event.round;
-      onEvent(event);
-    }
-  }
+  await readEvents<RoundEvent>(res.body, (event) => {
+    if (event.type === 'error') throw new Error(event.error);
+    if (event.type === 'round') round = event.round;
+    onEvent(event);
+  });
   if (!round) throw new Error('The panel did not finish this round.');
   return round;
 }

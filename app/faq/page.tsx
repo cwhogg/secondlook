@@ -381,16 +381,17 @@ const SECTIONS: Section[] = [
         q: "What happens when I get new test results?",
         a: (
           <>
-            Add them to your case from the assistant page, as a typed note or
-            an upload. SecondLook shows you what it read so you can correct
-            it before it is saved. The assistant then uses it when answering,
-            and &ldquo;Update my analysis&rdquo; runs a fresh analysis on your
-            original answers plus what you added and shows what moved. Your
-            earlier report is kept.
+            Add them to your case from your Home page or the assistant page,
+            as a typed note or an upload. SecondLook shows you what it read so
+            you can correct it before it is saved. The assistant then uses it
+            when answering, and &ldquo;Update my analysis&rdquo; runs a fresh
+            analysis on your original answers plus what you added and shows
+            what moved. Your earlier report is kept. An account can update its
+            analysis five times.
           </>
         ),
         aPlain:
-          "Add them to your case from the assistant page, as a typed note or an upload. You check what was read before it is saved. The assistant then uses it, and 'Update my analysis' runs a fresh analysis on the fuller case and shows what moved. Your earlier report is kept.",
+          "Add them to your case from your Home page or the assistant page, as a typed note or an upload. You check what was read before it is saved. The assistant then uses it, and 'Update my analysis' runs a fresh analysis on the fuller case and shows what moved. Your earlier report is kept. An account can update its analysis five times.",
       },
       {
         q: "How much does SecondLook cost?",

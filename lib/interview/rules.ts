@@ -233,3 +233,19 @@ export function distinctWants(wants: string[], max = 2): string[] {
   return kept.map((k) => k.text);
 }
 const STOP = new Set(['your', 'from', 'with', 'that', 'this', 'showing', 'report', 'result', 'results', 'full', 'most', 'recent', 'last', 'month', 'months', 'including', 'much', 'many', 'were', 'have', 'been', 'found', 'present']);
+
+/**
+ * The triage ranking exactly as the model gave it, made usable the same way
+ * the triage step does it (lib/agents/triage-agent.ts): known names once
+ * each, in the order given, then every name that was missing. Used to show
+ * the panel as soon as the ranking exists, before the reference look-up that
+ * follows it inside the triage step.
+ */
+export function repairRanking(raw: unknown, all: readonly string[]): string[] {
+  const valid: string[] = [];
+  for (const entry of Array.isArray(raw) ? raw : []) {
+    const s = String(entry).trim().toLowerCase().replace(/[\s_]+/g, '-');
+    if (all.includes(s) && !valid.includes(s)) valid.push(s);
+  }
+  return [...valid, ...all.filter((s) => !valid.includes(s))];
+}

@@ -8,12 +8,12 @@
  * neurologist"; plain, professional words; every state shown is a real one.
  */
 import type React from "react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, ArrowRight, Check } from "lucide-react"
 import { aiSpecialistName } from "@/lib/interview/labels"
 import { RED_FLAG_ADVICE, RED_FLAG_FOOTNOTE } from "@/lib/interview/red-flags"
-import type { InterviewQuestion, PanelMember, Possibility, RedFlagCategory } from "@/lib/interview/types"
+import type { InterviewQuestion, PanelMember, Possibility, PublicRound, RedFlagCategory } from "@/lib/interview/types"
 
 export const btn =
   "inline-flex w-full items-center justify-center gap-2 bg-[#8b2500] px-5 py-3.5 font-sans text-[0.78rem] font-semibold uppercase tracking-[0.13em] text-white transition-colors hover:bg-[#6d1d00] disabled:cursor-not-allowed disabled:bg-[#cbbfb0]"
@@ -95,29 +95,57 @@ export function CardLabel({ as: Tag = "p", children, aside }: { as?: "p" | "h2";
   )
 }
 
-/** The panel as it forms: names appear as the specialists are chosen. */
-export function PanelStrip({ panel, reviewing }: { panel: PanelMember[]; reviewing: boolean }) {
+/**
+ * The panel as it forms. When the choice arrives while the strip is on
+ * screen, the five names take their places one at a time, so the change is
+ * seen. A strip that opens with the panel already chosen shows it at once.
+ *
+ * The choice uses the age and sex, so it cannot start before they are given.
+ * Until then (`waiting`) no empty places are drawn: nothing could fill them
+ * on that screen (owner, 2027-01-01).
+ */
+export function PanelStrip({ panel, reviewing, waiting }: { panel: PanelMember[]; reviewing: boolean; waiting?: boolean }) {
   const chosen = panel.length === 5
+  const [filled, setFilled] = useState(chosen ? 5 : 0)
+  useEffect(() => {
+    if (!chosen) return setFilled(0)
+    if (filled >= 5) return
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return setFilled(5)
+    const t = setTimeout(() => setFilled((n) => n + 1), 240)
+    return () => clearTimeout(t)
+  }, [chosen, filled])
+  if (waiting && !chosen) {
+    return (
+      <section className="border border-[#d4c5b0] bg-white px-4 py-3.5" data-panel-waiting>
+        <CardLabel as="h2" aside="5 of 15 specialties">
+          Your AI specialists
+        </CardLabel>
+        <p className="font-sans text-[13px] leading-snug text-[#5a5a5a]">
+          Five AI specialists are chosen for your case from 15 specialties, using what you wrote and your answer to this question. A geneticist and a general internist look at every case.
+        </p>
+      </section>
+    )
+  }
   return (
     <section className="border border-[#d4c5b0] bg-white px-4 py-3.5" aria-live="polite">
       <CardLabel as="h2" aside={!chosen ? "Choosing 5 of 15" : reviewing ? "Reviewing your case" : "5 of 15 specialties"}>
         Your AI specialists
       </CardLabel>
-      <ul className="flex flex-wrap gap-1.5">
-        {chosen
-          ? panel.map((p) => (
-              <li key={p.type} className="rounded-full border border-[#8b2500] bg-white px-2.5 py-0.5 font-sans text-xs text-[#8b2500]">
-                {p.label}
-              </li>
-            ))
-          : [0, 1, 2, 3, 4].map((i) => (
-              <li key={i} className="h-[22px] w-24 animate-pulse rounded-full border border-dashed border-[#d4c5b0] bg-[#faf6f0] motion-reduce:animate-none" />
-            ))}
+      <ul className="flex flex-wrap gap-1.5" aria-label={chosen ? panel.map((p) => p.label).join(", ") : "Being chosen"}>
+        {[0, 1, 2, 3, 4].map((i) =>
+          chosen && i < filled ? (
+            <li key={panel[i].type} data-panel-name className="animate-fade-in rounded-full border border-[#8b2500] bg-white px-2.5 py-0.5 font-sans text-xs text-[#8b2500] motion-reduce:animate-none">
+              {panel[i].label}
+            </li>
+          ) : (
+            <li key={i} aria-hidden="true" data-panel-place className="h-[22px] w-24 animate-pulse rounded-full border border-dashed border-[#d4c5b0] bg-[#faf6f0] motion-reduce:animate-none" />
+          ),
+        )}
       </ul>
       <p className="mt-2.5 font-sans text-[13px] leading-snug text-[#5a5a5a]">
         {chosen
           ? "All five are going through what you have told us so far. Each works separately."
-          : "We pick the five AI specialists that best fit what you wrote, from 15 specialties. A geneticist and a general internist look at every case."}
+          : "We are picking the five AI specialists that best fit your case, from 15 specialties. A geneticist and a general internist look at every case."}
       </p>
     </section>
   )
@@ -222,6 +250,7 @@ export interface SpecialistState {
   state: "working" | "done" | "failed"
   questionCount?: number
   enough?: boolean
+  focus?: string
   leading?: Possibility[]
 }
 
@@ -240,55 +269,161 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
   )
 }
 
+const names = (leading?: Possibility[]) => (leading ?? []).map((l) => l.name).join(" · ")
+const sentence = (text: string) => text.trim().replace(/^\w/, (c) => c.toUpperCase()).replace(/[.\s]+$/, "")
+
 /**
- * The wait for a round. Every row is a specialist's real state: working
- * until its reply arrives, then done, with what it is considering so far
- * when that is switched on. Nothing here is timed or animated to look busy.
+ * The screen between the stages of the interview. It has two states, both
+ * real: the panel working (each row changes when that AI specialist's reply
+ * arrives), and the panel finished. The finished state stays until the
+ * visitor presses Continue, so there is time to read what each AI specialist
+ * is looking at (owner, 2027-01-01: the screen used to move on by itself
+ * and went by too fast to read). Nothing here is timed.
  */
-export function RoundWait({ panel, states, first }: { panel: PanelMember[]; states: Record<string, SpecialistState>; first: boolean }) {
-  const done = panel.filter((p) => states[p.type] && states[p.type].state !== "working").length
-  const anyLeading = panel.some((p) => states[p.type]?.leading?.length)
+export function RoundWait({
+  panel,
+  states,
+  round,
+  previous,
+  ready,
+  onContinue,
+  followUp,
+}: {
+  panel: PanelMember[]
+  /** Each AI specialist's state while the round is being prepared. */
+  states: Record<string, SpecialistState>
+  round: number
+  /** The round before this one: what each was considering then is shown while it works. */
+  previous?: PublicRound
+  /** The round, once it has arrived. */
+  ready?: PublicRound
+  onContinue: () => void
+  /** Further questions asked after the report ("Answer more questions"): the same two states, worded for someone who already has a report. */
+  followUp?: boolean
+}) {
+  const first = round === 1 && !followUp
+  const rows = panel.map((p) => {
+    const after = ready?.specialists.find((s) => s.by === p.type)
+    const live = states[p.type]
+    const before = previous?.specialists.find((s) => s.by === p.type)
+    if (after) {
+      return {
+        p,
+        finished: !after.failed,
+        status: after.failed ? "Could not finish" : after.questionCount ? `${after.questionCount} question${after.questionCount > 1 ? "s" : ""} for you` : after.enough ? "Has what it needs" : "No questions this round",
+        focus: after.focus,
+        considering: names(after.leading),
+        earlier: "",
+      }
+    }
+    if (live && live.state !== "working") {
+      return {
+        p,
+        finished: live.state === "done",
+        status: live.state === "failed" ? "Could not finish" : "Ready",
+        focus: live.focus,
+        considering: names(live.leading),
+        earlier: "",
+      }
+    }
+    return { p, finished: false, status: followUp ? "Going through your record" : first ? "Reviewing your case" : "Going through your answers", focus: undefined, considering: "", earlier: names(before?.leading) }
+  })
+  const done = ready ? panel.length : rows.filter((r) => r.status === "Ready" || r.status === "Could not finish").length
+  const count = ready?.questions.length ?? 0
+  const anyNames = rows.some((r) => r.considering || r.earlier)
+
   return (
     <>
       <section className="flex items-center gap-4" aria-live="polite">
         <ProgressRing done={done} total={Math.max(1, panel.length)} />
         <div>
           <h1 className="font-serif-body text-[1.15rem] font-semibold leading-snug text-[#1a1a1a]">
-            {first ? "Your AI specialists are finishing their first review" : "Your AI specialists are going through your answers"}
+            {followUp
+              ? ready
+                ? count === 0
+                  ? "Your AI specialists have no more questions for now"
+                  : "Your AI specialists have more questions for you"
+                : "Your AI specialists are going through your report and your record"
+              : ready
+                ? count === 0
+                  ? "Your AI specialists have what they need"
+                  : first
+                    ? "Your AI specialists have finished their first review"
+                    : "Your AI specialists have gone through your answers"
+                : first
+                  ? "Your AI specialists are finishing their first review"
+                  : "Your AI specialists are going through your answers"}
           </h1>
           <p className="font-sans text-[13px] text-[#5a5a5a]">
-            {done} of {panel.length} ready. This usually takes 10 to 15 seconds.
+            {ready
+              ? count === 0
+                ? followUp
+                  ? "A new result or document in your record may give them more to ask."
+                  : "They have no more questions for you."
+                : `They have ${count} ${first ? "" : "more "}question${count > 1 ? "s" : ""} for you.`
+              : done >= panel.length
+                ? "All five are ready. Choosing which of their questions to ask you."
+                : `${done} of ${panel.length} ready. This usually takes 10 to 15 seconds.`}
           </p>
         </div>
       </section>
+
+      {ready && (
+        <div className="flex flex-col gap-2">
+          <button type="button" data-primary-cta data-round-continue className={btn} onClick={onContinue}>
+            {count === 0 ? (followUp ? "Back to your Home page" : "Continue") : "Continue to the questions"} <ArrowRight className="h-4 w-4" />
+          </button>
+          <p className="font-sans text-[13px] text-[#5a5a5a]">There is no hurry. Below is what each AI specialist is looking at. This page stays until you continue.</p>
+        </div>
+      )}
+
       <ul className="border border-[#d4c5b0] bg-white">
-        {panel.map((p) => {
-          const s = states[p.type]
-          const finished = s && s.state === "done"
-          return (
-            <li key={p.type} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-[#eee6da] px-4 py-2.5 first:border-t-0">
-              <span className="font-serif-body text-[15px] font-semibold text-[#1a1a1a]">{p.label}</span>
-              <span className={`text-right font-sans text-xs font-semibold ${finished ? "text-[#3d6b4f]" : "text-[#8b2500]"}`}>
-                {!s || s.state === "working" ? (first ? "Reviewing your case" : "Going through your answers") : s.state === "failed" ? "Could not finish" : (
-                  <span className="inline-flex items-center gap-1">
-                    <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                    {s.enough || !s.questionCount ? "Has what it needs" : `${s.questionCount} question${s.questionCount > 1 ? "s" : ""}`}
-                  </span>
-                )}
+        {rows.map(({ p, finished, status, focus, considering, earlier }) => (
+          <li key={p.type} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-[#eee6da] px-4 py-2.5 first:border-t-0">
+            <span className="font-serif-body text-[15px] font-semibold text-[#1a1a1a]">{p.label}</span>
+            <span className={`text-right font-sans text-xs font-semibold ${finished ? "text-[#3d6b4f]" : "text-[#8b2500]"}`}>
+              {finished ? (
+                <span className="inline-flex items-center gap-1">
+                  <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  {status}
+                </span>
+              ) : (
+                status
+              )}
+            </span>
+            <span className="col-span-2 font-sans text-[13px] text-[#5a5a5a]">{focus ? `Looking at: ${sentence(focus)}.` : p.every ? `Looks at every case. ${p.brief}.` : `${p.brief}.`}</span>
+            {considering && (
+              <span className="col-span-2 font-sans text-[13px] text-[#1a1a1a]">
+                <span className="font-semibold">Considering:</span> {considering}
               </span>
-              <span className={`col-span-2 font-sans text-[13px] ${finished && s?.leading?.length ? "text-[#1a1a1a]" : "text-[#5a5a5a]"}`}>
-                {finished && s?.leading?.length ? `Considering: ${s.leading.map((l) => l.name).join(" · ")}` : p.every ? `Looks at every case. ${p.brief}.` : `${p.brief}.`}
-              </span>
-            </li>
-          )
-        })}
+            )}
+            {!considering && earlier && <span className="col-span-2 font-sans text-[13px] text-[#5a5a5a]">Considering before these answers: {earlier}</span>}
+          </li>
+        ))}
       </ul>
-      {anyLeading && <p className="font-sans text-[13px] italic text-[#5a5a5a]">These are early ideas, not a diagnosis. They will change as you tell us more.</p>}
+      {anyNames && <p className="font-sans text-[13px] italic text-[#5a5a5a]">{followUp ? "These are each AI specialist’s own ideas, not a diagnosis, and not the ranking in your report." : "These are early ideas, not a diagnosis. They will change as you tell us more."}</p>}
       <p className="border-l-2 border-[#c9a96e] pl-3 font-sans text-[13px] leading-relaxed text-[#5a5a5a]">
-        <span className="font-semibold text-[#1a1a1a]">What’s happening.</span>{" "}
-        {first
-          ? "Five AI specialists are each going through what you wrote. They work separately, so one cannot sway another. Each is writing the questions it most needs you to answer."
-          : "Each AI specialist is going through your answers on its own. Each one suggests new questions. We keep the ones that will narrow things down the most."}
+        {ready ? (
+          <>
+            <span className="font-semibold text-[#1a1a1a]">What happens next.</span>{" "}
+            {followUp
+              ? count === 0
+                ? "Nothing was added to your record. Your report is unchanged."
+                : "You answer their questions one at a time. One tap is enough for most. Each answer is added to your record. Your report does not change until you ask for your analysis to be updated."
+              : count === 0
+                ? "You can add any documents you have. Then you check what we understood, and the full analysis starts."
+                : "You answer their questions one at a time. One tap is enough for most. Then your AI specialists go through your answers before deciding what else to ask."}
+          </>
+        ) : (
+          <>
+            <span className="font-semibold text-[#1a1a1a]">What’s happening.</span>{" "}
+            {followUp
+              ? "The AI specialists that made your report are each going through it again, with everything now in your record. Each one suggests new questions. We keep the ones that will narrow things down the most."
+              : first
+                ? "Five AI specialists are each going through what you wrote. They work separately, so one cannot sway another. Each is writing the questions it most needs you to answer."
+                : "Each AI specialist is going through your answers on its own. Each one suggests new questions. We keep the ones that will narrow things down the most."}
+          </>
+        )}
       </p>
     </>
   )

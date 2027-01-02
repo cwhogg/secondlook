@@ -32,8 +32,8 @@ export function UnsavedBanner() {
     return (
       <div className="print:hidden bg-[#eef7f1] border-b border-[#b9dcc6] px-4 py-2.5 text-center text-sm text-[#14532d]">
         <CheckCircle2 className="inline h-4 w-4 mr-1.5 -mt-0.5" aria-hidden="true" />
-        Saved. You can open this report again from <a href="/account" className="underline font-semibold">My reports</a>, and{" "}
-        <a href="/assistant" className="underline font-semibold">ask questions about it</a>.
+        Saved. Your report, your record and your conversations are on{" "}
+        <a href="/home" className="underline font-semibold">your Home page</a>.
       </div>
     )
   }

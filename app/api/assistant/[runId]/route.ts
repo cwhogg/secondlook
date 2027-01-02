@@ -1,6 +1,7 @@
 import { getProdRun } from '@/lib/admin/prod-runs';
 import { json } from '@/lib/accounts/session';
 import { compareRuns, ownedRun, rankingSummary } from '@/lib/assistant/access';
+import { conversationOf } from '@/lib/assistant/conversations';
 import { buildChecklist } from '@/lib/assistant/record';
 import { getAssistantCase } from '@/lib/assistant/store';
 
@@ -37,7 +38,7 @@ export async function GET(request: Request, { params }: { params: { runId: strin
     checklist: buildChecklist(run).map((i) => ({ ...i, done: !!c.checklist[i.key]?.done })),
     additions: c.additions,
     // The log of removed statements and lookups is for measurement, not for the visitor.
-    messages: c.messages.map(({ removed, lookups, ...m }) => m),
+    messages: c.messages.map(({ removed, lookups, ...m }) => ({ ...m, conversationId: conversationOf(m) })),
     changes,
   });
 }

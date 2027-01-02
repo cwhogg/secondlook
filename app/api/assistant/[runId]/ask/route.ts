@@ -5,6 +5,7 @@ import { allow, bumpStat, logAccountEvent } from '@/lib/accounts/store';
 import { json, sameOrigin } from '@/lib/accounts/session';
 import { ownedRun } from '@/lib/assistant/access';
 import { answerQuestion } from '@/lib/assistant/answer';
+import { conversationOf, FIRST_CONVERSATION, isConversationId } from '@/lib/assistant/conversations';
 import { buildRecordItems } from '@/lib/assistant/record';
 import { getAssistantCase, updateAssistantCase } from '@/lib/assistant/store';
 import type { AskEvent, AssistantMessage } from '@/lib/types/assistant';
@@ -15,6 +16,8 @@ export const maxDuration = 300;
 const Body = z.object({
   question: z.string().trim().min(2).max(1500),
   about: z.string().trim().max(300).optional(),
+  /** Which conversation about this report the question belongs to. A new id starts a new one. */
+  conversation: z.string().max(40).refine(isConversationId).optional(),
 });
 
 /** Ask a question about a saved report. Streams status lines, then the checked answer. */
@@ -30,13 +33,15 @@ export async function POST(request: Request, { params }: { params: { runId: stri
   if (!okHour || !okDay) return json({ error: 'rate-limited' }, 429);
 
   const { question, about } = parsed.data;
+  const conversationId = parsed.data.conversation ?? FIRST_CONVERSATION;
   const existing = await getAssistantCase(account.id, run.id);
   const record = buildRecordItems(run, existing.additions);
+  // Each conversation stands alone: the answer sees the earlier questions of this one only.
   const history = existing.messages
-    .filter((m) => !m.error)
+    .filter((m) => !m.error && conversationOf(m) === conversationId)
     .map((m) => ({ role: m.role, text: m.role === 'user' ? m.text || '' : (m.statements || []).map((s) => s.text).join(' ') }));
 
-  const userMessage: AssistantMessage = { id: `msg_${randomUUID()}`, role: 'user', at: new Date().toISOString(), text: question, ...(about ? { about } : {}) };
+  const userMessage: AssistantMessage = { id: `msg_${randomUUID()}`, role: 'user', at: new Date().toISOString(), conversationId, text: question, ...(about ? { about } : {}) };
 
   const encoder = new TextEncoder();
   const ctl: { current: ReadableStreamDefaultController<Uint8Array> | null } = { current: null };
@@ -67,6 +72,7 @@ export async function POST(request: Request, { params }: { params: { runId: stri
       console.error('[assistant] answer failed:', err?.message);
       answer = { id: `msg_${randomUUID()}`, role: 'assistant', at: new Date().toISOString(), error: 'failed' };
     }
+    answer.conversationId = conversationId;
     try {
       await updateAssistantCase(account.id, run.id, (c) => {
         c.messages.push(userMessage, answer);

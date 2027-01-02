@@ -1,4 +1,4 @@
-/** The post-report assistant: a conversation about one saved report. See lib/assistant/. */
+/** The post-report assistant: conversations about one saved report. See lib/assistant/. */
 
 /** A piece of the visitor's own record (what they entered, or what the report says). Ids look like "C12". */
 export interface RecordItem {
@@ -56,6 +56,12 @@ export interface AssistantMessage {
   id: string;
   role: 'user' | 'assistant';
   at: string; // ISO
+  /**
+   * Which conversation about the report this belongs to. Messages saved before
+   * conversations were separate have none and form the first conversation
+   * (lib/assistant/conversations.ts).
+   */
+  conversationId?: string;
   /** The question as typed (user), or omitted (assistant). */
   text?: string;
   /** What the question was asked about, when it came from an "Ask about this" button. */
@@ -82,6 +88,15 @@ export interface Addition {
   text: string;
   /** True once it has been carried into a newer analysis. */
   usedInRunId?: string;
+}
+
+/** One conversation as it appears in the list: named by what it is about, or by its first question. */
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  startedAt: string; // ISO
+  updatedAt: string; // ISO
+  questions: number;
 }
 
 /** Everything the assistant keeps for one account + one report. */

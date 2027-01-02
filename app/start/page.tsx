@@ -456,7 +456,8 @@ export default function StartPage() {
       <InterviewShell progress="Getting started" onBack={iv.index > 0 ? back : undefined} footer={footer}>
         {iv.documents.length > 0 && <p className="self-end border border-[#d4c5b0] bg-white px-3 py-1.5 font-sans text-xs text-[#5a5a5a]">{iv.documents.length} document{iv.documents.length > 1 ? "s" : ""} added</p>}
         {iv.opening && <p className="max-w-[88%] self-end bg-[#8b2500] px-3.5 py-2.5 font-sans text-[15px] leading-relaxed text-white">{iv.opening}</p>}
-        <PanelStrip panel={panelShown} reviewing={panelShown.length === 5} />
+        {/* The choice needs the age and sex: until they are answered there is nothing to fill in. */}
+        <PanelStrip panel={panelShown} reviewing={panelShown.length === 5} waiting={!(iv.openingAnswers.age && iv.openingAnswers.sex)} />
         {key === "agesex" && (
           <section className="border border-[#d4c5b0] border-t-2 border-t-[#8b2500] bg-white px-4 py-4 sm:px-5">
             <CardLabel aside={count}>{label}</CardLabel>

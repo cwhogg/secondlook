@@ -3,8 +3,9 @@
 /**
  * The interview intake. A visitor writes a sentence or two (here or on the
  * homepage), answers a few instant questions while five AI specialists are
- * chosen and review what was written, then answers up to two rounds of
- * questions from those specialists. Documents can be added on any screen and
+ * chosen and review what was written, then answers up to three rounds of
+ * questions from those specialists. Between rounds a screen shows what each
+ * is looking at and waits for Continue. Documents can be added on any screen and
  * are asked for once at the end. Then everything said is written up and
  * handed to "What we understood" (/start/review).
  *
@@ -90,14 +91,14 @@ export default function StartPage() {
       setError(null)
       try {
         const round = await apiRound(v.id, { round: n, openingAnswers: v.openingAnswers, answers: Object.values(v.answers) }, (e: RoundEvent) => {
-          if (e.type === "specialist-done") setWaitStates((s) => ({ ...s, [e.by]: { state: "done", questionCount: e.questionCount, enough: e.enough, leading: e.leading } }))
+          if (e.type === "specialist-done") setWaitStates((s) => ({ ...s, [e.by]: { state: "done", questionCount: e.questionCount, enough: e.enough, focus: e.focus, leading: e.leading } }))
           if (e.type === "specialist-failed") setWaitStates((s) => ({ ...s, [e.by]: { state: "failed" } }))
         })
         update((p) => {
-          // No round came back (the interview is complete), or it holds no questions: go on to documents.
-          if (!round || round.questions.length === 0) return p.phase === "wait" && p.round === n ? { ...p, phase: "documents" } : p
-          const rounds = [...p.rounds.filter((r) => r.round !== n), round].sort((a, b) => a.round - b.round)
-          return p.phase === "wait" && p.round === n ? { ...p, rounds, phase: "question", index: 0 } : { ...p, rounds }
+          // No round came back (the interview is complete): go on to documents.
+          if (!round) return p.phase === "wait" && p.round === n ? { ...p, phase: "documents" } : p
+          // The round is kept, and the screen between rounds shows it until the visitor presses Continue.
+          return { ...p, rounds: [...p.rounds.filter((r) => r.round !== n), round].sort((a, b) => a.round - b.round) }
         })
       } catch (err: any) {
         setError(err?.message || "Your AI specialists could not finish this round.")
@@ -203,8 +204,9 @@ export default function StartPage() {
 
   // ---------------------------------------------------------------- moving through
 
+  // After the opening questions comes the first review: under way, or already finished and waiting to be read.
   function leaveOpening(v: ClientInterview): ClientInterview {
-    return v.rounds.some((r) => r.round === 1) ? { ...v, phase: "question", round: 1, index: 0 } : { ...v, phase: "wait", round: 1 }
+    return { ...v, phase: "wait", round: 1 }
   }
 
   function answerOpening(key: OpeningKey, patch: ClientInterview["openingAnswers"]) {
@@ -254,10 +256,8 @@ export default function StartPage() {
     update((p) => {
       if (p.phase === "opening" && p.index > 0) return { ...p, index: p.index - 1 }
       if (p.phase === "question" && p.index > 0) return { ...p, index: p.index - 1 }
-      if (p.phase === "documents" && p.rounds.length > 0) {
-        const last = p.rounds[p.rounds.length - 1]
-        return { ...p, phase: "question", round: last.round, index: Math.max(0, last.questions.length - 1) }
-      }
+      const last = p.rounds.filter((r) => r.questions.length > 0).pop()
+      if (p.phase === "documents" && last) return { ...p, phase: "question", round: last.round, index: last.questions.length - 1 }
       return p
     })
   }
@@ -534,9 +534,21 @@ export default function StartPage() {
 
   if (iv.phase === "wait") {
     const states: Record<string, SpecialistState> = Object.fromEntries(iv.panel.map((p) => [p.type, waitStates[p.type] ?? { state: "working" as const }]))
+    const ready = iv.rounds.find((r) => r.round === iv.round)
     return (
-      <InterviewShell progress={iv.round === 1 ? "Almost ready" : `Round ${iv.round - 1} complete`} footer={footer}>
-        {iv.panel.length === 5 ? <RoundWait panel={iv.panel} states={states} first={iv.round === 1} /> : <PanelStrip panel={chosen} reviewing={chosen.length === 5} />}
+      <InterviewShell progress={iv.round > 1 ? `Round ${iv.round - 1} complete` : ready ? "First review complete" : "Almost ready"} footer={footer}>
+        {iv.panel.length === 5 ? (
+          <RoundWait
+            panel={iv.panel}
+            states={states}
+            round={iv.round}
+            previous={iv.rounds.find((r) => r.round === iv.round - 1)}
+            ready={ready}
+            onContinue={() => update((p) => (ready && ready.questions.length > 0 ? { ...p, phase: "question", index: 0 } : { ...p, phase: "documents" }))}
+          />
+        ) : (
+          <PanelStrip panel={chosen} reviewing={chosen.length === 5} />
+        )}
         {error && (
           <>
             {errorBox}
@@ -578,7 +590,7 @@ export default function StartPage() {
 
   // documents
   return (
-    <InterviewShell progress="Interview complete" onBack={iv.rounds.length > 0 ? back : undefined}>
+    <InterviewShell progress="Interview complete" onBack={iv.rounds.some((r) => r.questions.length > 0) ? back : undefined}>
       <DocumentsAsk documents={iv.documents} wants={distinctWants(iv.rounds.flatMap((r) => r.wants))} busy={busy} onAdd={() => setSheet("docs")} onContinue={finish} />
       {errorBox}
       {sheets}

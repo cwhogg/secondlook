@@ -146,6 +146,7 @@ A visitor writes a sentence or two, answers a few instant questions while five A
 - **Measured 2026-12-31 on three made-up patients**: panel choice 6–16 s, each round 9–12 s, about 22k tokens per round. `scripts/interview-sim/run.mjs` replays this against a dev server (spends a few cents).
 - **Not measured**: whether a history gathered by interview gives the analysis as good a start as a full written one. The published accuracy figures describe the analysis given full case descriptions.
 - **Copy rules** (owner): always "AI specialists" / "your AI neurologist"; plain and professional; "you can leave this page", never "close"; every state shown on a waiting screen is a real one.
+- **Between rounds** (owner, 2027-01-01: the screen moved on by itself and went by too fast to read): the screen shows the panel working, then the panel finished, and the finished state stays until the visitor presses Continue. Each row says what that AI specialist is looking at (`focus`) and considering, and how many of its questions were kept; while a later round is prepared it shows what each was considering before. Nothing is timed. The first review gets the same screen, including when it finished while the opening questions were still being answered. A round that comes back with no questions is shown as "have what they need" and leads to the documents step. When the five names arrive while the strip above the opening questions is on screen, they take their places one at a time (`PanelStrip`).
 
 #### Question rules: v1 and v2
 
